@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /api/
 
 Sitemap: https://cryptolexuz-bingx-proxy.onrender.com/sitemap.xml
