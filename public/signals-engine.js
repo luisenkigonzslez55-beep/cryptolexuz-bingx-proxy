@@ -1,115 +1,447 @@
-/* CRYPTOLEXUZ PRO — signals-engine.js V1
-   Motor independiente: solo análisis de velas cerradas.
-   No modifica app.js, historial, notificaciones ni ejecuta órdenes.
+/* CRYPTOLEXUZ — signals-engine.js V2
+   Análisis de velas cerradas para señales informativas de 5m y 15m.
 */
 'use strict';
+
 (() => {
-  if (window.CryptolexuzSignalsEngine?.version === '1.0.0') return;
-  const TF = {'1m':60,'3m':180,'5m':300,'15m':900,'30m':1800,'1h':3600,'2h':7200,'4h':14400,'6h':21600,'8h':28800,'12h':43200,'1d':86400,'3d':259200,'1w':604800,'1M':2592000};
-  const CONFIG = Object.freeze({minClosedCandles:60,minADX:25,minVolRatio:1.35,minScore:80,rrTP1:1.5,rrTP2:2.5,slAtrMult:1.15});
+  const VERSION = '2.0.0';
+  if (window.CryptolexuzSignalsEngine?.version === VERSION) return;
+
+  const TF = Object.freeze({
+    '1m': 60, '3m': 180, '5m': 300, '15m': 900, '30m': 1800,
+    '1h': 3600, '2h': 7200, '4h': 14400, '6h': 21600,
+    '8h': 28800, '12h': 43200, '1d': 86400, '3d': 259200,
+    '1w': 604800, '1M': 2592000
+  });
+
+  const CONFIG = Object.freeze({
+    minClosedCandles: 60,
+    minADX: 25,
+    minContextADX: 20,
+    minVolRatio: 1.35,
+    minScore: 80,
+    rrTP1: 1.5,
+    rrTP2: 2.5,
+    slAtrMult: 1.15
+  });
+
+  const WEIGHTS = Object.freeze({
+    alignment: 25,
+    trend1h: 12,
+    adx: 15,
+    volume: 12,
+    ao: 12,
+    rsi: 10,
+    breakout: 8,
+    timing1m: 6
+  });
+
+  const REQUIRED = Object.freeze([
+    'alignment', 'adx', 'volume', 'breakout', 'atr'
+  ]);
+
+  const LABELS = Object.freeze({
+    alignment: 'Alineación entre 5m y 15m',
+    trend1h: 'Tendencia de 1h',
+    adx: 'Fuerza ADX',
+    volume: 'Volumen relativo',
+    ao: 'Confirmación del AO',
+    rsi: 'Rango del RSI',
+    breakout: 'Ruptura al cierre',
+    timing1m: 'Confirmación de 1m',
+    atr: 'ATR válido'
+  });
+
   const valid = Number.isFinite;
-  const now = () => Math.floor(Date.now()/1000);
-  function closedCandles(input,tf,asOf=now()){
-    if(!Array.isArray(input)||!TF[tf])return [];
-    const out=[];
-    for(const x of input){
-      if(!x)continue;
-      const c={time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close),volume:Number(x.volume)};
-      if(!Object.values(c).every(valid)||c.time<=0||c.low<=0||c.volume<0||c.high<Math.max(c.open,c.close,c.low)||c.low>Math.min(c.open,c.close,c.high)||c.time+TF[tf]>asOf-2)continue;
-      out.push(c);
-    }
-    out.sort((a,b)=>a.time-b.time);
-    return [...new Map(out.map(c=>[c.time,c])).values()];
+  const now = () => Math.floor(Date.now() / 1000);
+
+  function candleEnd(time, tf) {
+    if (tf !== '1M') return time + TF[tf];
+
+    const start = new Date(time * 1000);
+    return Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1) / 1000;
   }
-  function sma(v,p){const out=Array(v.length).fill(null);let sum=0;for(let i=0;i<v.length;i++){sum+=v[i];if(i>=p)sum-=v[i-p];if(i>=p-1)out[i]=sum/p;}return out;}
-  function ema(v,p){const out=Array(v.length).fill(null);if(v.length<p)return out;let x=v.slice(0,p).reduce((a,b)=>a+b,0)/p;out[p-1]=x;for(let i=p;i<v.length;i++)out[i]=x+=(v[i]-x)*2/(p+1);return out;}
-  function rsi(v,p=14){
-    const out=Array(v.length).fill(null);if(v.length<=p)return out;
-    let g=0,l=0;for(let i=1;i<=p;i++){const d=v[i]-v[i-1];g+=Math.max(0,d);l+=Math.max(0,-d);}
-    g/=p;l/=p;const calc=()=>l===0?(g===0?50:100):100-100/(1+g/l);out[p]=calc();
-    for(let i=p+1;i<v.length;i++){const d=v[i]-v[i-1];g=(g*(p-1)+Math.max(0,d))/p;l=(l*(p-1)+Math.max(0,-d))/p;out[i]=calc();}
+
+  function closedCandles(input, tf, asOf = now()) {
+    if (!Array.isArray(input) || !Object.hasOwn(TF, tf) || !valid(asOf)) {
+      return [];
+    }
+
+    const byTime = new Map();
+
+    for (const item of input) {
+      if (!item) continue;
+      const fields = ['time', 'open', 'high', 'low', 'close', 'volume'];
+      if (fields.some(key => (
+        typeof item[key] !== 'number' &&
+        (typeof item[key] !== 'string' || item[key].trim() === '')
+      ))) continue;
+
+      const candle = Object.fromEntries(fields.map(key => [key, Number(item[key])]));
+      const { time, open, high, low, close, volume } = candle;
+
+      if (!Object.values(candle).every(valid) || time <= 0 || low <= 0 ||
+          volume < 0 || high < Math.max(open, close, low) ||
+          low > Math.min(open, close) || candleEnd(time, tf) > asOf - 2) {
+        continue;
+      }
+
+      byTime.set(time, candle);
+    }
+
+    return [...byTime.values()].sort((a, b) => a.time - b.time);
+  }
+
+  function sma(values, period) {
+    const out = Array(values.length).fill(null);
+    let sum = 0;
+
+    for (let i = 0; i < values.length; i++) {
+      sum += values[i];
+      if (i >= period) sum -= values[i - period];
+      if (i >= period - 1) out[i] = sum / period;
+    }
+
     return out;
   }
-  function adx(c,p=14){
-    const n=c.length,a=Array(n).fill(null),plus=Array(n).fill(null),minus=Array(n).fill(null);
-    if(n<2*p)return {adx:a,plus,minus};
-    const tr=[],up=[],down=[],dx=[];for(let i=1;i<n;i++){
-      const h=c[i].high-c[i-1].high,l=c[i-1].low-c[i].low;
-      tr[i]=Math.max(c[i].high-c[i].low,Math.abs(c[i].high-c[i-1].close),Math.abs(c[i].low-c[i-1].close));
-      up[i]=h>l&&h>0?h:0;down[i]=l>h&&l>0?l:0;
+
+  function ema(values, period) {
+    const out = Array(values.length).fill(null);
+    if (values.length < period) return out;
+
+    let average = values.slice(0, period).reduce((sum, value) => sum + value, 0) / period;
+    out[period - 1] = average;
+
+    for (let i = period; i < values.length; i++) {
+      average += (values[i] - average) * 2 / (period + 1);
+      out[i] = average;
     }
-    let t=0,u=0,d=0;for(let i=1;i<=p;i++){t+=tr[i];u+=up[i];d+=down[i];}
-    for(let i=p;i<n;i++){
-      if(i>p){t=t-t/p+tr[i];u=u-u/p+up[i];d=d-d/p+down[i];}
-      plus[i]=t?100*u/t:0;minus[i]=t?100*d/t:0;
-      const sum=plus[i]+minus[i];dx[i]=sum?100*Math.abs(plus[i]-minus[i])/sum:0;
+
+    return out;
+  }
+
+  function rsi(values, period = 14) {
+    const out = Array(values.length).fill(null);
+    if (values.length <= period) return out;
+
+    let gain = 0;
+    let loss = 0;
+
+    for (let i = 1; i <= period; i++) {
+      const change = values[i] - values[i - 1];
+      gain += Math.max(0, change);
+      loss += Math.max(0, -change);
     }
-    a[2*p-1]=dx.slice(p,2*p).reduce((s,x)=>s+x,0)/p;
-    for(let i=2*p;i<n;i++)a[i]=(a[i-1]*(p-1)+dx[i])/p;
-    return {adx:a,plus,minus};
-  }
-  function atr(c,p=14){
-    if(c.length<p+1)return null;const t=[];
-    for(let i=1;i<c.length;i++)t.push(Math.max(c[i].high-c[i].low,Math.abs(c[i].high-c[i-1].close),Math.abs(c[i].low-c[i-1].close)));
-    let a=t.slice(0,p).reduce((s,x)=>s+x,0)/p;for(let i=p;i<t.length;i++)a=(a*(p-1)+t[i])/p;
-    return valid(a)&&a>0?a:null;
-  }
-  function ao(c){const mid=c.map(x=>(x.high+x.low)/2),fast=sma(mid,5),slow=sma(mid,34);return mid.map((_,i)=>valid(fast[i])&&valid(slow[i])?fast[i]-slow[i]:null);}
-  function analyzeTimeframe(input,tf,asOf=now()){
-    const c=closedCandles(input,tf,asOf);if(c.length<CONFIG.minClosedCandles)return null;
-    const v=c.map(x=>x.close),last=c.at(-1),e=ema(v,21).at(-1),m=sma(v,55).at(-1),r=rsi(v).at(-1);
-    const d=adx(c),strength=d.adx.at(-1),plus=d.plus.at(-1),minus=d.minus.at(-1),a=ao(c),aNow=a.at(-1),aPrev=a.at(-2),range=atr(c);
-    if(![e,m,r,strength,plus,minus,range].every(valid))return null;
-    let bull=0,bear=0;
-    if(last.close>e)bull++;if(last.close<e)bear++;
-    if(e>m)bull++;if(e<m)bear++;
-    if(r>=52)bull++;if(r<=48)bear++;
-    if(plus>minus)bull++;if(minus>plus)bear++;
-    const prev=c.slice(-7,-1),vol=c.slice(-21,-1).reduce((s,x)=>s+x.volume,0)/20;
-    return {tf,time:last.time,close:last.close,ema21:e,ma55:m,rsi:r,adx:strength,plusDI:plus,minusDI:minus,atr:range,
-      bullPts:bull,bearPts:bear,volRatio:vol>0?last.volume/vol:0,
-      aoBull:valid(aNow)&&valid(aPrev)&&aNow>0&&aNow>aPrev,
-      aoBear:valid(aNow)&&valid(aPrev)&&aNow<0&&aNow<aPrev,
-      breakoutLong:last.close>Math.max(...prev.map(x=>x.high)),
-      breakoutShort:last.close<Math.min(...prev.map(x=>x.low))};
-  }
-  function empty(symbol,reason,metrics={}){
-    return {version:'1.0.0',symbol,direction:'NEUTRAL',state:'SIN ENTRADA',ready:false,score:0,entryPrice:null,stopLoss:null,tp1:null,tp2:null,closedTime:null,confirmations:{},metrics,summary:reason,estimatedProbability:null,execution:false};
-  }
-  function evaluateSignal({symbol='BTC-USDT',candlesByTf={},asOf=now()}={}){
-    const m={};for(const tf of ['1h','15m','5m','1m'])m[tf]=analyzeTimeframe(candlesByTf?.[tf],tf,asOf);
-    const h=m['1h'],f=m['15m'],v=m['5m'],one=m['1m'];
-    if(!h||!f||!v||!one)return empty(symbol,'Faltan velas cerradas suficientes en 1h, 15m, 5m o 1m.',m);
-    const bullish=f.bullPts>=3&&v.bullPts>=3&&f.bullPts>f.bearPts&&v.bullPts>v.bearPts;
-    const bearish=f.bearPts>=3&&v.bearPts>=3&&f.bearPts>f.bullPts&&v.bearPts>v.bullPts;
-    const direction=bullish&&!bearish?'LONG':bearish&&!bullish?'SHORT':'NEUTRAL';
-    if(direction==='NEUTRAL')return empty(symbol,'Sin alineación entre 15m y 5m.',m);
-    const long=direction==='LONG';
-    const confirmations={
-      alignment:true,trend1h:long?h.bullPts>=3:h.bearPts>=3,
-      adx:v.adx>=CONFIG.minADX&&f.adx>=20,
-      volume:v.volRatio>=CONFIG.minVolRatio,
-      ao:long?v.aoBull&&one.aoBull:v.aoBear&&one.aoBear,
-      rsi:long?v.rsi>=52&&v.rsi<=70:v.rsi>=30&&v.rsi<=48,
-      breakout:long?v.breakoutLong:v.breakoutShort,
-      timing1m:long?one.bullPts>=2:one.bearPts>=2,
-      atr:valid(v.atr)&&v.atr>0
+
+    gain /= period;
+    loss /= period;
+
+    const value = () => {
+      if (!loss) return gain ? 100 : 50;
+      return 100 - 100 / (1 + gain / loss);
     };
-    const weights={alignment:25,trend1h:12,adx:15,volume:12,ao:12,rsi:10,breakout:8,timing1m:6};
-    const score=Object.entries(weights).reduce((s,[k,w])=>s+(confirmations[k]?w:0),0);
-    const ready=score>=CONFIG.minScore&&Object.values(confirmations).every(Boolean);
-    const entry=ready?v.close:null,risk=ready?v.atr*CONFIG.slAtrMult:null;
-    const stop=ready?(long?entry-risk:entry+risk):null;
-    const tp1=ready?(long?entry+risk*CONFIG.rrTP1:entry-risk*CONFIG.rrTP1):null;
-    const tp2=ready?(long?entry+risk*CONFIG.rrTP2:entry-risk*CONFIG.rrTP2):null;
-    const safe=ready&&[entry,stop,tp1,tp2].every(x=>valid(x)&&x>0);
-    return {version:'1.0.0',symbol,direction,state:safe?'CONFIRMADA':score>=70?'EN OBSERVACIÓN':'SIN ENTRADA',
-      ready:Boolean(safe),score,entryPrice:safe?entry:null,stopLoss:safe?stop:null,tp1:safe?tp1:null,tp2:safe?tp2:null,
-      closedTime:v.time,confirmations,metrics:m,summary:safe?'Condiciones técnicas completas; niveles orientativos.':'Confirmaciones incompletas.',
-      estimatedProbability:null,execution:false};
+
+    out[period] = value();
+
+    for (let i = period + 1; i < values.length; i++) {
+      const change = values[i] - values[i - 1];
+      gain = (gain * (period - 1) + Math.max(0, change)) / period;
+      loss = (loss * (period - 1) + Math.max(0, -change)) / period;
+      out[i] = value();
+    }
+
+    return out;
   }
-  window.CryptolexuzSignalsEngine=Object.freeze({
-    version:'1.0.0',CONFIG,TF,closedCandles,sma,ema,rsi,adx,atr,awesomeOscillator:ao,analyzeTimeframe,evaluateSignal
+
+  function trueRange(current, previous) {
+    return Math.max(
+      current.high - current.low,
+      Math.abs(current.high - previous.close),
+      Math.abs(current.low - previous.close)
+    );
+  }
+
+  function adx(candles, period = 14) {
+    const size = candles.length;
+    const values = Array(size).fill(null);
+    const plus = Array(size).fill(null);
+    const minus = Array(size).fill(null);
+    if (size < 2 * period) return { adx: values, plus, minus };
+
+    const ranges = [];
+    const upward = [];
+    const downward = [];
+    const dx = [];
+
+    for (let i = 1; i < size; i++) {
+      const highMove = candles[i].high - candles[i - 1].high;
+      const lowMove = candles[i - 1].low - candles[i].low;
+      ranges[i] = trueRange(candles[i], candles[i - 1]);
+      upward[i] = highMove > lowMove && highMove > 0 ? highMove : 0;
+      downward[i] = lowMove > highMove && lowMove > 0 ? lowMove : 0;
+    }
+
+    let range = 0;
+    let up = 0;
+    let down = 0;
+
+    for (let i = 1; i <= period; i++) {
+      range += ranges[i];
+      up += upward[i];
+      down += downward[i];
+    }
+
+    for (let i = period; i < size; i++) {
+      if (i > period) {
+        range += ranges[i] - range / period;
+        up += upward[i] - up / period;
+        down += downward[i] - down / period;
+      }
+
+      plus[i] = range > 0 ? 100 * up / range : 0;
+      minus[i] = range > 0 ? 100 * down / range : 0;
+      const total = plus[i] + minus[i];
+      dx[i] = total > 0 ? 100 * Math.abs(plus[i] - minus[i]) / total : 0;
+    }
+
+    values[2 * period - 1] = dx.slice(period, 2 * period)
+      .reduce((sum, value) => sum + value, 0) / period;
+
+    for (let i = 2 * period; i < size; i++) {
+      values[i] = (values[i - 1] * (period - 1) + dx[i]) / period;
+    }
+
+    return { adx: values, plus, minus };
+  }
+
+  function atr(candles, period = 14) {
+    if (candles.length <= period) return null;
+
+    let average = 0;
+    for (let i = 1; i <= period; i++) {
+      average += trueRange(candles[i], candles[i - 1]);
+    }
+    average /= period;
+
+    for (let i = period + 1; i < candles.length; i++) {
+      average = (
+        average * (period - 1) + trueRange(candles[i], candles[i - 1])
+      ) / period;
+    }
+
+    return valid(average) && average > 0 ? average : null;
+  }
+
+  function ao(candles) {
+    const mid = candles.map(candle => (candle.high + candle.low) / 2);
+    const fast = sma(mid, 5);
+    const slow = sma(mid, 34);
+
+    return mid.map((_, i) => (
+      valid(fast[i]) && valid(slow[i]) ? fast[i] - slow[i] : null
+    ));
+  }
+
+  function analyzeClosedCandles(candles, tf) {
+    if (candles.length < CONFIG.minClosedCandles) return null;
+
+    const closes = candles.map(candle => candle.close);
+    const last = candles.at(-1);
+    const fast = ema(closes, 21).at(-1);
+    const slow = sma(closes, 55).at(-1);
+    const relativeStrength = rsi(closes).at(-1);
+    const directional = adx(candles);
+    const strength = directional.adx.at(-1);
+    const plus = directional.plus.at(-1);
+    const minus = directional.minus.at(-1);
+    const oscillator = ao(candles);
+    const currentAO = oscillator.at(-1);
+    const previousAO = oscillator.at(-2);
+    const hasAO = valid(currentAO) && valid(previousAO);
+    const range = atr(candles);
+    const prior = candles.slice(-7, -1);
+    const averageVolume = candles.slice(-21, -1)
+      .reduce((sum, candle) => sum + candle.volume, 0) / 20;
+
+    if (![fast, slow, relativeStrength, strength, plus, minus].every(valid)) return null;
+
+    return {
+      tf,
+      time: last.time,
+      close: last.close,
+      ema21: fast,
+      ma55: slow,
+      rsi: relativeStrength,
+      adx: strength,
+      plusDI: plus,
+      minusDI: minus,
+      atr: range,
+      bullPts: [last.close > fast, fast > slow, relativeStrength >= 52, plus > minus]
+        .filter(Boolean).length,
+      bearPts: [last.close < fast, fast < slow, relativeStrength <= 48, minus > plus]
+        .filter(Boolean).length,
+      volRatio: averageVolume > 0 ? last.volume / averageVolume : 0,
+      aoBull: hasAO && currentAO > 0 && currentAO > previousAO,
+      aoBear: hasAO && currentAO < 0 && currentAO < previousAO,
+      breakoutLong: last.close > Math.max(...prior.map(candle => candle.high)),
+      breakoutShort: last.close < Math.min(...prior.map(candle => candle.low))
+    };
+  }
+
+  function analyzeTimeframe(input, tf, asOf = now()) {
+    return analyzeClosedCandles(closedCandles(input, tf, asOf), tf);
+  }
+
+  function evaluateSignal({ symbol = 'BTC-USDT', candlesByTf = {}, asOf = now(),
+    triggerTf = '5m' } = {}) {
+    const result = {
+      version: VERSION,
+      symbol,
+      tf: triggerTf,
+      direction: 'NEUTRAL',
+      state: 'SIN ENTRADA',
+      ready: false,
+      score: 0,
+      entryPrice: null,
+      stopLoss: null,
+      tp1: null,
+      tp2: null,
+      closedTime: null,
+      confirmations: {},
+      metrics: {},
+      dataByTf: {},
+      reasons: [],
+      summary: '',
+      estimatedProbability: null,
+      execution: false
+    };
+
+    if (triggerTf !== '5m' && triggerTf !== '15m') {
+      result.summary = 'Temporalidad de señal no admitida. Usa 5m o 15m.';
+      result.reasons.push(result.summary);
+      return result;
+    }
+
+    for (const tf of ['1h', '15m', '5m', '1m']) {
+      const candles = closedCandles(candlesByTf?.[tf], tf, asOf);
+      const metrics = analyzeClosedCandles(candles, tf);
+      result.metrics[tf] = metrics;
+      result.dataByTf[tf] = {
+        closedCandles: candles.length,
+        lastCandleTime: candles.at(-1)?.time ?? null,
+        available: Boolean(metrics)
+      };
+
+      if (!metrics) {
+        result.reasons.push(
+          candles.length < CONFIG.minClosedCandles
+            ? `${tf}: ${candles.length}/${CONFIG.minClosedCandles} velas cerradas válidas.`
+            : `${tf}: indicadores no disponibles.`
+        );
+      }
+    }
+
+    const hour = result.metrics['1h'];
+    const fifteen = result.metrics['15m'];
+    const five = result.metrics['5m'];
+    const minute = result.metrics['1m'];
+    const trigger = result.metrics[triggerTf];
+    const context = result.metrics[triggerTf === '5m' ? '15m' : '5m'];
+
+    if (!five || !fifteen) {
+      result.summary = `Datos insuficientes para evaluar ${triggerTf}.`;
+      return result;
+    }
+
+    result.closedTime = trigger.time;
+
+    const bullish = [five, fifteen].every(m => m.bullPts >= 3 && m.bullPts > m.bearPts);
+    const bearish = [five, fifteen].every(m => m.bearPts >= 3 && m.bearPts > m.bullPts);
+    if (!bullish && !bearish) {
+      result.confirmations.alignment = false;
+      result.summary = 'Sin alineación entre 5m y 15m.';
+      result.reasons.push(result.summary);
+      return result;
+    }
+
+    result.direction = bullish ? 'LONG' : 'SHORT';
+    const points = bullish ? 'bullPts' : 'bearPts';
+    const oscillator = bullish ? 'aoBull' : 'aoBear';
+
+    const confirmations = {
+      alignment: true,
+      trend1h: Boolean(hour && hour[points] >= 3),
+      adx: trigger.adx >= CONFIG.minADX && context.adx >= CONFIG.minContextADX,
+      volume: trigger.volRatio >= CONFIG.minVolRatio,
+      ao: Boolean(trigger[oscillator] && minute?.[oscillator]),
+      rsi: bullish
+        ? trigger.rsi >= 52 && trigger.rsi <= 70
+        : trigger.rsi >= 30 && trigger.rsi <= 48,
+      breakout: bullish ? trigger.breakoutLong : trigger.breakoutShort,
+      timing1m: Boolean(minute && minute[points] >= 2),
+      atr: valid(trigger.atr) && trigger.atr > 0
+    };
+
+    result.confirmations = confirmations;
+    result.score = Object.entries(WEIGHTS)
+      .reduce((score, [key, weight]) => score + (confirmations[key] ? weight : 0), 0);
+
+    for (const [key, confirmed] of Object.entries(confirmations)) {
+      if (!confirmed) result.reasons.push(`${LABELS[key]}: pendiente.`);
+    }
+
+    if (result.score < CONFIG.minScore) {
+      result.reasons.push(`Puntaje ${result.score}/${CONFIG.minScore} requerido.`);
+    }
+
+    if (result.score < CONFIG.minScore || REQUIRED.some(key => !confirmations[key])) {
+      result.state = result.score >= 70 ? 'EN OBSERVACIÓN' : 'SIN ENTRADA';
+      result.summary = 'Condiciones pendientes: ' + result.reasons.join(' ');
+      return result;
+    }
+
+    const entry = trigger.close;
+    const risk = trigger.atr * CONFIG.slAtrMult;
+    const sign = bullish ? 1 : -1;
+    const stopLoss = entry - sign * risk;
+    const tp1 = entry + sign * risk * CONFIG.rrTP1;
+    const tp2 = entry + sign * risk * CONFIG.rrTP2;
+
+    if (![entry, stopLoss, tp1, tp2].every(value => valid(value) && value > 0)) {
+      result.state = 'EN OBSERVACIÓN';
+      result.summary = 'Los niveles calculados quedan fuera del rango válido.';
+      result.reasons.push(result.summary);
+      return result;
+    }
+
+    return {
+      ...result,
+      state: 'CONFIRMADA',
+      ready: true,
+      entryPrice: entry,
+      stopLoss,
+      tp1,
+      tp2,
+      summary: `Señal ${result.direction} confirmada al cierre de ${triggerTf}.`
+    };
+  }
+
+  window.CryptolexuzSignalsEngine = Object.freeze({
+    version: VERSION,
+    CONFIG,
+    TF,
+    closedCandles,
+    sma,
+    ema,
+    rsi,
+    adx,
+    atr,
+    awesomeOscillator: ao,
+    analyzeTimeframe,
+    evaluateSignal
   });
-  window.dispatchEvent(new CustomEvent('cryptolexuz:signals-engine-ready',{detail:{version:'1.0.0'}}));
+
+  window.dispatchEvent(new CustomEvent('cryptolexuz:signals-engine-ready', {
+    detail: { version: VERSION }
+  }));
 })();
