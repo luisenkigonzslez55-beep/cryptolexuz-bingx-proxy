@@ -1,12 +1,12 @@
-/* CRYPTOLEXUZ — APP.JS V50 COMPLETO
+/* CRYPTOLEXUZ — APP.JS V51 COMPLETO
    Correcciones de sintaxis, indicadores, temporalidades, gráfico y escáner.
    Compatible con Lightweight Charts 4.2.2 y signals-engine.js V2.
    Terminal informativa: NO ejecuta órdenes.
 */
 'use strict';
 (() => {
-  if (window.__cryptolexuzAppV50) return;
-  window.__cryptolexuzAppV50 = true;
+  if (window.__cryptolexuzAppV51) return;
+  window.__cryptolexuzAppV51 = true;
   const $ = id => document.getElementById(id);
   const C = { green:'#00f5a0', red:'#ff476c', purple:'#bb52ff', orange:'#ff9a35', blue:'#36c5ff', yellow:'#ffe15a' };
   const GOLD='NCCOGOLD2USD-USDT', OIL='NCCO1OILWTI2USD-USDT';
@@ -921,12 +921,97 @@
       signal.ended&&now()-signal.ended<V27.cooldownSeconds);
   }
   function addSignal(result){if(!result.ready||result.state!=='CONFIRMADA'||!result.closedTime||hasActiveSignal(result)||inCooldown(result))return false;const id=['V34',result.tf,result.market.exchange,result.market.market,result.market.symbol,result.direction,result.closedTime].join('|');if(history.some(x=>x.id===id||(sameSignalMarket(x,result)&&x.created===result.closedTime)))return false;const entry=result.price,stop=result.stop,target=result.tp2,side=result.direction;if(![entry,stop,target].every(x=>Number.isFinite(x)&&x>0))return false;history.unshift({id,version:'V34',symbol:result.market.symbol,exchange:result.market.exchange,market:result.market.market,tf:result.tf,direction:side,created:result.closedTime,entry,stop,target,tp1:result.tp1,state:'PENDIENTE',activated:null,ended:null,reason:result.reason,score:result.score,lastChecked:result.closedTime});history=history.slice(0,300);saveHistory();renderHistory();return true;}
-  function evaluateSignal(signal,data){if(!['PENDIENTE','ACTIVADA'].includes(signal.state))return false;let changed=false;const valid=closed(data,signal.tf);for(const candle of valid){if(candle.time<=signal.lastChecked||candle.time<=signal.created)continue;signal.lastChecked=candle.time;changed=true;if(signal.state==='PENDIENTE'){if(candle.time-signal.created>V27.maxPendingSeconds){signal.state='NO ACTIVADA';signal.ended=candle.time;break;}if(!(candle.low<=signal.entry&&candle.high>=signal.entry))continue;signal.state='ACTIVADA';signal.activated=candle.time;}const stop=signal.direction==='LONG'?candle.low<=signal.stop:candle.high>=signal.stop,target=signal.direction==='LONG'?candle.high>=signal.target:candle.low<=signal.target;if(stop&&target){signal.state='NO VERIFICABLE';signal.ended=candle.time;break;}if(stop||target){signal.state=candle.time===signal.activated?'NO VERIFICABLE':target?'OBJETIVO':'STOP';signal.ended=candle.time;break;}}if(signal.state==='PENDIENTE'&&now()-signal.created>V27.maxPendingSeconds+(SEC[signal.tf]||300)){signal.state='NO ACTIVADA';signal.ended=now();changed=true;}return changed;}
-  async function verifySignals(){if(verifyBusy)return;verifyBusy=true;try{const groups=new Map();for(const signal of history.filter(x=>['PENDIENTE','ACTIVADA'].includes(x.state))){const k=key(signal);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(signal);}let dirty=false;for(const group of groups.values()){const first=group[0];try{const data=await loadCandles(first),valid=closed(data,first.tf);if(!valid.length)continue;for(const item of group){if(item.lastChecked<valid[0].time-(SEC[item.tf]||300)){item.state='NO VERIFICABLE';item.ended=now();dirty=true;continue;}if(evaluateSignal(item,data))dirty=true;}}catch(e){console.warn('Verificación:',e.message);}}if(dirty){saveHistory();renderHistory();}}finally{verifyBusy=false;}}
+  function evaluateSignal(signal, candles) {
+    const start = signal.created + (SEC[signal.tf] || 300);
+    const previous = signal.verifiedMinute ?? start - 60;
+    let changed = false;
+    let expected = previous + 60;
+    for (const candle of candles) {
+      if (candle.time < expected) continue;
+      if (candle.time !== expected) {
+        signal.state = 'NO VERIFICABLE';
+        signal.ended = expected;
+        return true;
+      }
+      if (signal.verifiedMinute == null) {
+        signal.state = 'PENDIENTE';
+        signal.activated = null;
+      }
+      signal.verifiedMinute = candle.time;
+      expected += 60;
+      changed = true;
+      let entering = false;
+      if (signal.state === 'PENDIENTE') {
+        if (candle.time >= start + V27.maxPendingSeconds) {
+          signal.state = 'NO ACTIVADA';
+          signal.ended = candle.time;
+          break;
+        }
+        if (candle.low > signal.entry || candle.high < signal.entry) continue;
+        signal.state = 'ACTIVADA';
+        signal.activated = candle.time;
+        entering = candle.open !== signal.entry;
+      }
+      const long = signal.direction === 'LONG';
+      const reaches = price => Number.isFinite(price) && price > 0 &&
+        (long ? candle.high >= price : candle.low <= price);
+      const stop = long ? candle.low <= signal.stop : candle.high >= signal.stop;
+      const second = reaches(signal.target);
+      const targetAfterEntry = !entering || (long ? candle.open < signal.entry : candle.open > signal.entry);
+      const first = reaches(signal.tp1) &&
+        (long ? signal.tp1 > signal.entry && signal.tp1 < signal.target
+              : signal.tp1 < signal.entry && signal.tp1 > signal.target);
+      if ((stop && (entering || second || (first && signal.tp1HitAt == null))) ||
+          (second && !targetAfterEntry)) {
+        signal.state = 'NO VERIFICABLE';
+        signal.ended = candle.time;
+        break;
+      }
+      if (first && targetAfterEntry && signal.tp1HitAt == null) signal.tp1HitAt = candle.time;
+      if (stop || second) {
+        signal.state = second ? 'OBJETIVO' : 'STOP';
+        signal.ended = candle.time;
+        break;
+      }
+    }
+    return changed;
+  }
+
+  async function verifySignals() {
+    if (verifyBusy) return;
+    verifyBusy = true;
+    try {
+      const groups = new Map();
+      for (const signal of history) {
+        if (!['PENDIENTE', 'ACTIVADA'].includes(signal.state)) continue;
+        const market = {...signal, tf:'1m'};
+        const id = key(market);
+        if (!groups.has(id)) groups.set(id, {market, signals:[]});
+        groups.get(id).signals.push(signal);
+      }
+      let dirty = false;
+      for (const {market, signals} of groups.values()) {
+        try {
+          const candles = closed(await loadCandles(market), '1m');
+          for (const signal of signals) {
+            if (evaluateSignal(signal, candles)) dirty = true;
+          }
+        } catch (error) {
+          console.warn('Verificación:', error.message);
+        }
+      }
+      if (dirty) {
+        saveHistory();
+        renderHistory();
+      }
+    } finally {
+      verifyBusy = false;
+    }
+  }
   function priceText(value){if(value===null||value===undefined||!Number.isFinite(Number(value)))return '—';const v=Math.abs(Number(value));return fmt(value,v<0.01?8:v<1?6:v<10?5:v<100?4:2);}
-  function renderHistory(){const wins=history.filter(x=>x.state==='OBJETIVO').length,losses=history.filter(x=>x.state==='STOP').length;put('clTotalSignals',history.length);put('clTargetsHit',wins);put('clStopsHit',losses);put('clWinRate',wins+losses?fmt(wins/(wins+losses)*100,1)+'%':'—');let details=$('clV27Stats');if(!details){const host=$('historySection')||$('clScreenResults');if(host){details=document.createElement('p');details.id='clV27Stats';details.style.cssText='padding:12px;color:#b9c5df;font-size:13px;line-height:1.6';host.prepend(details);}}if(details){const pending=history.filter(x=>x.state==='PENDIENTE').length,active=history.filter(x=>x.state==='ACTIVADA').length,uncertain=history.filter(x=>x.state==='NO VERIFICABLE').length,notActivated=history.filter(x=>x.state==='NO ACTIVADA').length;details.textContent=`Motor V34 · Pendientes ${pending} · Activadas ${active} · No activadas ${notActivated} · No verificables ${uncertain} · Historial V26 separado: ${Array.isArray(legacyHistory)?legacyHistory.length:0} registros. Estadísticas del historial V31–V34 únicamente.`;}const body=$('signalLog');if(!body)return;body.replaceChildren();if(!history.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=7;td.textContent='Sin señales V31–V34 todavía. El historial anterior se conserva por separado.';tr.append(td);body.append(tr);return;}for(const signal of history.slice(0,30)){const tr=document.createElement('tr');for(const value of [new Date(signal.created*1000).toLocaleString('es-MX'),signal.tf,signal.symbol,signal.direction,priceText(signal.entry),signal.reason+' · TP '+priceText(signal.target)+' · SL '+priceText(signal.stop),signal.state]){const td=document.createElement('td');td.textContent=value;tr.append(td);}body.append(tr);}}
+  function renderHistory(){const wins=history.filter(x=>x.state==='OBJETIVO').length,losses=history.filter(x=>x.state==='STOP').length;put('clTotalSignals',history.length);put('clTargetsHit',wins);put('clStopsHit',losses);put('clWinRate',wins+losses?fmt(wins/(wins+losses)*100,1)+'%':'—');let details=$('clV27Stats');if(!details){const host=$('historySection')||$('clScreenResults');if(host){details=document.createElement('p');details.id='clV27Stats';details.style.cssText='padding:12px;color:#b9c5df;font-size:13px;line-height:1.6';host.prepend(details);}}if(details){const firstHits=history.filter(x=>x.tp1HitAt!=null).length;const pending=history.filter(x=>x.state==='PENDIENTE').length,active=history.filter(x=>x.state==='ACTIVADA').length,uncertain=history.filter(x=>x.state==='NO VERIFICABLE').length,notActivated=history.filter(x=>x.state==='NO ACTIVADA').length;details.textContent=`Motor V34 · TP1 verificados ${firstHits} · Objetivos del resumen: TP2 · Pendientes ${pending} · Activadas ${active} · No activadas ${notActivated} · No verificables ${uncertain} · Historial V26 separado: ${Array.isArray(legacyHistory)?legacyHistory.length:0} registros. Estadísticas del historial V31–V34 únicamente.`;}const body=$('signalLog');if(!body)return;body.replaceChildren();if(!history.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=7;td.textContent='Sin señales V31–V34 todavía. El historial anterior se conserva por separado.';tr.append(td);body.append(tr);return;}for(const signal of history.slice(0,30)){const tr=document.createElement('tr');for(const value of [new Date(signal.created*1000).toLocaleString('es-MX'),signal.tf,signal.symbol,signal.direction,priceText(signal.entry),signal.reason+' · TP1 '+priceText(signal.tp1)+' · TP2 '+priceText(signal.target)+' · SL '+priceText(signal.stop),signal.tp1HitAt==null?signal.state:'TP1 ALCANZADO · '+new Date(signal.tp1HitAt*1000).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})+' · '+(signal.state==='OBJETIVO'?'TP2 ALCANZADO':signal.state==='ACTIVADA'?'TP2 PENDIENTE':signal.state)]){const td=document.createElement('td');td.textContent=value;tr.append(td);}body.append(tr);}}
   function notifySignal(result){if(result.state!=='CONFIRMADA'||!('Notification'in window)||Notification.permission!=='granted')return;try{new Notification('CRYPTOLEXUZ V34 · '+result.market.label+' · '+result.tf+' · '+result.direction,{body:'Señal técnica '+result.score+'/100 · Precio '+priceText(result.price),tag:[result.market.exchange,result.market.market,result.market.symbol,result.tf].join('|')+'|'+result.direction+'|'+result.closedTime});}catch(e){console.warn('Notificación:',e);}}
-  async function scan(force=false){if(document.hidden)return;if(scanBusy){if(force)scanAgain=true;return;}if(!force&&Date.now()-scanLast<55000)return;scanBusy=true;const id=scanRequest,items=markets(),results=[],errors=[];put('clScanStatus',selection().exchange==='combined'?'Escáner · BingX de referencia':'V50 · Analizando ocho activos...');let cursor=0;async function worker(){while(cursor<items.length){const market=items[cursor++];try{const {dataByTf,errors:frameErrors}=await frames(market);for(const tf of SIGNAL_TF)results.push(rank(market,dataByTf,frameErrors,tf));}catch(e){errors.push(market.label+': '+e.message);}}}try{await Promise.all([worker(),worker()]);if(id!==scanRequest)return;results.sort((a,b)=>b.score-a.score);const body=$('clScanBody');if(body){body.classList.add('cl-scan-grid');body.replaceChildren();for(const r of results){const box=document.createElement('article');box.className='cl-scan-tile';if(r.ready&&r.state==='CONFIRMADA'){
+  async function scan(force=false){if(document.hidden)return;if(scanBusy){if(force)scanAgain=true;return;}if(!force&&Date.now()-scanLast<55000)return;scanBusy=true;const id=scanRequest,items=markets(),results=[],errors=[];put('clScanStatus',selection().exchange==='combined'?'Escáner · BingX de referencia':'V51 · Analizando ocho activos...');let cursor=0;async function worker(){while(cursor<items.length){const market=items[cursor++];try{const {dataByTf,errors:frameErrors}=await frames(market);for(const tf of SIGNAL_TF)results.push(rank(market,dataByTf,frameErrors,tf));}catch(e){errors.push(market.label+': '+e.message);}}}try{await Promise.all([worker(),worker()]);if(id!==scanRequest)return;results.sort((a,b)=>b.score-a.score);const body=$('clScanBody');if(body){body.classList.add('cl-scan-grid');body.replaceChildren();for(const r of results){const box=document.createElement('article');box.className='cl-scan-tile';if(r.ready&&r.state==='CONFIRMADA'){
       Object.assign(box.dataset,{planCandidate:'true',symbol:r.market.symbol,exchange:r.market.exchange,
         market:r.market.market,tf:r.tf,side:r.direction,score:String(r.score),label:r.market.label});
     }const direction=r.direction==='LONG'?'long':r.direction==='SHORT'?'short':'neutral',state=r.state==='CONFIRMADA'?'CONFIRMADA':r.state==='EN OBSERVACIÓN'?'EN OBSERVACIÓN':r.state==='SIN DATOS'?'SIN DATOS':'SIN SEÑAL';box.classList.add('cl-tile-'+direction);const name=document.createElement('strong');name.className='cl-tile-symbol';name.textContent=r.market.label+' · '+r.tf;const badge=document.createElement('span');badge.className='cl-tile-status';badge.textContent=state;const dir=document.createElement('span');dir.className='cl-tile-direction';dir.textContent=r.direction;const top=document.createElement('div');top.className='cl-tile-head';top.append(name,badge);const valid=r.ready&&r.state==='CONFIRMADA'&&['LONG','SHORT'].includes(r.direction)&&[r.price,r.stop,r.tp1,r.tp2].every(x=>Number.isFinite(x)&&x>0);const levels=document.createElement('div');levels.className='cl-tile-levels';for(const [label,value,kind] of [['Entrada',valid?r.price:null,'entry'],['Stop',valid?r.stop:null,'stop'],['TP1',valid?r.tp1:null,'tp'],['TP2',valid?r.tp2:null,'tp']]){const cell=document.createElement('div');cell.className='cl-tile-level '+kind;const cap=document.createElement('small');cap.textContent=label;const price=document.createElement('b');price.textContent=value===null?'—':priceText(value);cell.append(cap,price);levels.append(cell);}const score=document.createElement('div');score.className='cl-tile-stat';score.textContent='Puntos: '+r.score+'/100';const p1=document.createElement('div');p1.className='cl-tile-stat';p1.textContent='Prob. TP1: —';const p2=document.createElement('div');p2.className='cl-tile-stat';p2.textContent='Prob. TP2: —';const detail=document.createElement('details');detail.className='cl-tile-details';const summary=document.createElement('summary');summary.textContent='Confirmaciones';const desc=document.createElement('p');desc.textContent=r.confirmations;detail.append(summary,desc);
@@ -934,11 +1019,11 @@
       why.className='cl-notice';
       why.textContent='Por qué. '+r.reason.replace(/^Motor V2: /,'');
       const audio=voiceButton(()=>name.textContent+'. '+state+'. '+why.textContent+' '+desc.textContent,'Escuchar '+name.textContent);
-      box.append(top,dir,levels,score,p1,p2,why,audio,detail);body.append(box);}if(!results.length)body.textContent='Sin resultados disponibles.';}put('clScanErrors',errors.length?'Sin datos: '+errors.join(' · '):'');put('clScanStatus',(selection().exchange==='combined'?'Escáner BingX · ':'V50 · ')+'Última revisión: '+new Date().toLocaleTimeString('es-MX')+' · '+new Set(results.filter(r=>r.state!=='SIN DATOS').map(r=>r.market.symbol)).size+'/'+items.length+' activos');scanLast=Date.now();await verifySignals();if(id!==scanRequest)return;for(const r of results)if(addSignal(r))notifySignal(r);}catch(e){put('clScanStatus','Error del escáner: '+e.message);console.warn('Escáner:',e);}finally{scanBusy=false;if(scanAgain){scanAgain=false;queueMicrotask(()=>scan(true));}}}
+      box.append(top,dir,levels,score,p1,p2,why,audio,detail);body.append(box);}if(!results.length)body.textContent='Sin resultados disponibles.';}put('clScanErrors',errors.length?'Sin datos: '+errors.join(' · '):'');put('clScanStatus',(selection().exchange==='combined'?'Escáner BingX · ':'V51 · ')+'Última revisión: '+new Date().toLocaleTimeString('es-MX')+' · '+new Set(results.filter(r=>r.state!=='SIN DATOS').map(r=>r.market.symbol)).size+'/'+items.length+' activos');scanLast=Date.now();await verifySignals();if(id!==scanRequest)return;for(const r of results)if(addSignal(r))notifySignal(r);}catch(e){put('clScanStatus','Error del escáner: '+e.message);console.warn('Escáner:',e);}finally{scanBusy=false;if(scanAgain){scanAgain=false;queueMicrotask(()=>scan(true));}}}
   function clearMarket(){chartRequest++;tickerRequest++;monitorRequest++;scanRequest++;scanLast=0;monitorLast=0;currentKey='';rows=[];zones=[];pivots=[];lastWS=0;levelSignature='';keyLevels=[];markerSignature='';for(const [name,list] of Object.entries(extraSeries))if(name!=='LSR')for(const target of list)setSeries(target,[],true);series.price?.setData([]);series.volume?.setData([]);if(series.volume)seriesCache.delete(series.volume);for(const line of moving.values()){line.setData([]);seriesCache.delete(line);}for(const name of ['rsi','adx','plus','minus','ao']){series[name]?.setData([]);if(series[name])seriesCache.delete(series[name]);}for(const line of levelLines)try{series.price?.removePriceLine(line);}catch{}levelLines.length=0;series.price?.setMarkers([]);for(const id of ['ema21Value','ma55Value','rsiValue','adxValue','rsiChartValue','adxChartValue','aoValue'])put(id,'—');lastProfileRows=null;updateLevels();updateExtremes();updateModules(true);put('price','—');put('message','Cargando nuevo mercado...');scheduleOverlay();}
   function marketChanged(){syncCommodity();syncTimeframes();clearMarket();for(const field of ['change','high','low','open','volume','bid','ask','updated'])put(field,'—');lsrRequest='';void updateLongShort();connect();refresh();refreshTicker();monitor(true);scan(true);scheduleResize();}
   function events(){document.addEventListener('click',event=>{const target=event.target instanceof Element?event.target:event.target?.parentElement;if(!target)return;const tf=target.closest('[data-tf],[data-cl-tf]');if(tf){setTimeframe(tf.dataset.tf||tf.dataset.clTf);return;}const indicator=target.closest('[data-indicator]');if(indicator){toggleIndicator(indicator.dataset.indicator);return;}const osc=target.closest('[data-osc]');if(osc){const name=osc.dataset.osc;if(indicatorMap[String(name).toLowerCase()]||namedLines[String(name).toLowerCase()])toggleIndicator(name);}},false);$('refresh')?.addEventListener('click',()=>{refresh();refreshTicker();monitor(true);});$('chartReset')?.addEventListener('click',resetView);$('rsiSpeak')?.addEventListener('click',()=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(lastRSI);utterance.lang='es-MX';speechSynthesis.speak(utterance);});if($('rsiSpeak')&&'speechSynthesis'in window)$('rsiSpeak').disabled=false;for(const id of ['symbol','interval','exchange','market'])$(id)?.addEventListener('change',marketChanged);document.addEventListener('visibilitychange',()=>{if(document.hidden)disconnect();else{connect();refresh();refreshTicker();monitor(true);scan(true);}});window.addEventListener('cryptolexuz:screen-change',e=>{if(e.detail?.screen==='charts')setTimeout(()=>{scheduleResize();if(!rows.length)refresh();},120);if(e.detail?.screen==='results')renderHistory();});window.addEventListener('cryptolexuz:indicator-settings-change',applySavedIndicators);window.addEventListener('cryptolexuz:volume-profile-ready',()=>{profileAttached=null;attachProfile();updateModules(true);});syncTimeframes();updateButtons();}
   window.CryptolexuzIndicators={getSettings:()=>readSettings(),getEnabled:()=>Object.keys(prefs.indicators).filter(k=>prefs.indicators[k]),isEnabled:indicatorActive,setIndicator,toggleIndicator,refresh:()=>{applySavedIndicators();refresh();},awesomeOscillator,sma,ema,rsi,adx};
-  function init(){const exchange=$('exchange');if(exchange&&!Array.from(exchange.options).some(option=>option.value==='combined'))exchange.add(new Option('Combinado · 4 exchanges','combined'));populateTimeframes();syncCommodity();scannerUI();renderHistory();explanationVoices();events();applySavedIndicators();if(!createCharts())return;chartLabelControls();if(!window.CryptolexuzSignalsEngine?.evaluateSignal){put('clScanStatus','Error: falta signals-engine.js');console.error('CRYPTOLEXUZ: carga signals-engine.js antes de app.js');}window.CryptolexuzApp={version:'V50',refresh,refreshTicker,scan,monitor,resize,resetView,setTimeframe,setIndicator,toggleIndicator,getRows:()=>rows,getSelection:selection};connect();refresh();refreshTicker();monitor(true);scan(true);for(const [ms,fn] of [[8000,refresh],[5000,refreshTicker],[60000,monitor],[60000,scan],[60000,verifySignals]])timers.push(setInterval(()=>{if(!document.hidden)Promise.resolve(fn()).catch(console.warn);},ms));window.addEventListener('beforeunload',()=>{disconnect();for(const t of timers)clearInterval(t);});console.info('CRYPTOLEXUZ — APP.JS V50 iniciado');}
+  function init(){const exchange=$('exchange');if(exchange&&!Array.from(exchange.options).some(option=>option.value==='combined'))exchange.add(new Option('Combinado · 4 exchanges','combined'));populateTimeframes();syncCommodity();scannerUI();renderHistory();explanationVoices();events();applySavedIndicators();if(!createCharts())return;chartLabelControls();if(!window.CryptolexuzSignalsEngine?.evaluateSignal){put('clScanStatus','Error: falta signals-engine.js');console.error('CRYPTOLEXUZ: carga signals-engine.js antes de app.js');}window.CryptolexuzApp={version:'V51',refresh,refreshTicker,scan,monitor,resize,resetView,setTimeframe,setIndicator,toggleIndicator,getRows:()=>rows,getSelection:selection};connect();refresh();refreshTicker();monitor(true);scan(true);for(const [ms,fn] of [[8000,refresh],[5000,refreshTicker],[60000,monitor],[60000,scan],[60000,verifySignals]])timers.push(setInterval(()=>{if(!document.hidden)Promise.resolve(fn()).catch(console.warn);},ms));window.addEventListener('beforeunload',()=>{disconnect();for(const t of timers)clearInterval(t);});console.info('CRYPTOLEXUZ — APP.JS V51 iniciado');}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
