@@ -1,7 +1,6 @@
-
 /*
  CRYPTOLEXUZ PRO
- SCALPING RÁPIDO V3 COMPLETO
+ SCALPING RÁPIDO V5 COMPLETO
 
  BTC: LONG / SHORT 100x
  ORO: LONG / SHORT 100x
@@ -24,8 +23,8 @@
 "use strict";
 
 (() => {
-  if (window.__clScalpingRapidoV3) return;
-  window.__clScalpingRapidoV3 = true;
+  if (window.__clScalpingRapidoV5) return;
+  window.__clScalpingRapidoV5 = true;
 
   const $ = id => document.getElementById(id);
 
@@ -897,19 +896,8 @@
       return false;
     }
 
-    let section =
-      $("clQuickScalp");
-
-    if (section) {
-      if (
-        section.parentElement !== host &&
-        $("clQuickScalpHost")
-      ) {
-        host.appendChild(section);
-      }
-
-      return true;
-    }
+    let section=$("clQuickScalpDashboard");
+    if(section)return true;
 
     addStyles();
 
@@ -919,7 +907,7 @@
     );
 
     section.id =
-      "clQuickScalp";
+      "clQuickScalpDashboard";
 
     const top =
       el("div", "clqs-top");
@@ -1041,7 +1029,8 @@
 
     section.append(status);
 
-    host.appendChild(section);
+    if(host.id==="clQuickScalpHost")host.replaceChildren(section);
+    else host.appendChild(section);
 
     render();
 
@@ -1441,12 +1430,12 @@
 
     console.info(
       "CRYPTOLEXUZ PRO — " +
-      "Scalping Rápido V3 cargado"
+      "Scalping Rápido V5 cargado"
     );
   }
 
   window.CryptolexuzScalpingRapido = {
-    version: "3",
+    version: "5",
     refresh: () => run(true),
     getState: () =>
       Object.fromEntries(state),
