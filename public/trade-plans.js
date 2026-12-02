@@ -1,4 +1,3 @@
-
 /*
  CRYPTOLEXUZ PRO — TRADE PLANS V6 COMPLETO
  Estructura 5m/15m, ruptura, retesteo y volumen.
