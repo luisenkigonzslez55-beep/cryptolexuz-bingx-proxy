@@ -1,6 +1,6 @@
 
 /*
- CRYPTOLEXUZ PRO — PATTERNS.JS V3 COMPLETO
+ CRYPTOLEXUZ PRO — PATTERNS.JS V4 COMPLETO
 
  Compatible con Lightweight Charts 4.2.2.
 
@@ -23,7 +23,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzPatterns?.version === "3") {
+  if (window.CryptolexuzPatterns?.version === "4") {
     return;
   }
 
@@ -416,10 +416,17 @@
   }
 
   function detectWedges(points, data) {
+    const ordered = alternate(points);
+    for (let end = 6; end <= ordered.length; end++) {
+      detectWedgeWindow(ordered.slice(end - 6, end), data);
+    }
+  }
+
+  function detectWedgeWindow(points, data) {
     const highs = points.filter(p => p.type === "H");
     const lows = points.filter(p => p.type === "L");
 
-    if (highs.length < 3 || lows.length < 3) return;
+    if (highs.length !== 3 || lows.length !== 3) return;
 
     const h = highs.slice(-3);
     const l = lows.slice(-3);
@@ -434,8 +441,6 @@
 
     const startIndex = Math.max(h[0].index, l[0].index);
     const endIndex = Math.max(h[2].index, l[2].index);
-    const lastIndex = data.length - 1;
-
     function upperAt(index) {
       return h[2].price + slopeH * (index - h[2].index);
     }
@@ -478,12 +483,16 @@
       (a, b) => a.index - b.index
     );
 
-    const after = data.slice(endIndex + 1);
+    let breakout = 0;
+    for(let index=endIndex+1;index<data.length;index++){
+      const upper=upperAt(index), lower=lowerAt(index);
+      if(upper<=lower)break;
+      if(data[index].close>upper){breakout=1;break;}
+      if(data[index].close<lower){breakout=-1;break;}
+    }
 
     if (descending) {
-      const confirmed = after.some((bar, offset) =>
-        bar.close > upperAt(endIndex + 1 + offset)
-      );
+      const confirmed = breakout===1;
 
       add(
         "fallingwedge",
@@ -495,9 +504,7 @@
     }
 
     if (ascending) {
-      const confirmed = after.some((bar, offset) =>
-        bar.close < lowerAt(endIndex + 1 + offset)
-      );
+      const confirmed = breakout===-1;
 
       add(
         "risingwedge",
@@ -882,7 +889,8 @@
       return bIndex - aIndex;
     });
 
-    findings = findings.slice(0, 35);
+    let otherCount=0;
+    findings=findings.filter(item=>item.key==="fallingwedge"||item.key==="risingwedge"||otherCount++<35);
 
     const confirmed = findings.filter(
       finding => finding.confirmed
@@ -1020,25 +1028,33 @@
 
     if (highs.length < 2 || lows.length < 2) return;
 
-    const color = COLORS[finding.direction] || COLORS.neutral;
+    const descending=finding.key==="fallingwedge";
+    const color=descending?"#54e9ca":"#ffad61";
+    const upper=highs.map(point=>coordinate(point,indexByTime));
+    const lower=lows.map(point=>coordinate(point,indexByTime));
+    const polygon=[upper[0],upper.at(-1),lower.at(-1),lower[0]];
+    if(polygon.some(point=>!point))return;
 
-    line(
-      ctx,
-      coordinate(highs[0], indexByTime),
-      coordinate(highs.at(-1), indexByTime),
-      color,
-      !finding.confirmed,
-      2
-    );
-
-    line(
-      ctx,
-      coordinate(lows[0], indexByTime),
-      coordinate(lows.at(-1), indexByTime),
-      color,
-      !finding.confirmed,
-      2
-    );
+    ctx.save();
+    ctx.fillStyle=color;
+    ctx.globalAlpha=.10;
+    ctx.beginPath();
+    polygon.forEach((point,index)=>index?ctx.lineTo(point.x,point.y):ctx.moveTo(point.x,point.y));
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha=1;
+    line(ctx,polygon[0],polygon[1],color,!finding.confirmed,2);
+    line(ctx,polygon[3],polygon[2],color,!finding.confirmed,2);
+    ctx.globalAlpha=.78;
+    ctx.fillStyle=color;
+    ctx.font="bold 11px system-ui";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    const x=polygon.reduce((total,point)=>total+point.x,0)/4;
+    const y=polygon.reduce((total,point)=>total+point.y,0)/4;
+    const width=Math.min(polygon[1].x,polygon[2].x)-Math.max(polygon[0].x,polygon[3].x);
+    if(width>30)ctx.fillText(descending?"Descendente":"Ascendente",x,y,width);
+    ctx.restore();
   }
 
   function drawFinding(ctx, finding, indexByTime) {
@@ -1231,6 +1247,11 @@
     const used = new Set();
 
     for (const finding of findings) {
+      if(finding.key==="fallingwedge"||finding.key==="risingwedge"){
+        displayed.push(finding);
+        continue;
+      }
+      if(used.size>=4)continue;
       const group = ["abc", "zigzag", "flat"].includes(
         finding.key
       )
@@ -1242,7 +1263,7 @@
       used.add(group);
       displayed.push(finding);
 
-      if (displayed.length >= 4) break;
+
     }
 
     ctx.save();
@@ -1344,6 +1365,12 @@
   }
 
   function setupButtons() {
+    const menu=$("clWedgeMode");
+    if(menu){
+      const falling=enabled.has("fallingwedge"),rising=enabled.has("risingwedge");
+      menu.value=falling&&rising?"both":falling?"fallingwedge":rising?"risingwedge":"";
+      menu.disabled=false;
+    }
     document.querySelectorAll("[data-pattern]").forEach(
       button => {
         const key = button.dataset.pattern;
@@ -1398,6 +1425,16 @@
       resizeObserver.observe(area);
     }
 
+    $("clWedgeMode")?.addEventListener("change",event=>{
+      const mode=event.target.value;
+      for(const type of ["fallingwedge","risingwedge"]){
+        if(mode==="both"||mode===type)enabled.add(type);
+        else enabled.delete(type);
+      }
+      save();
+      setupButtons();
+      analyze();
+    });
     window.addEventListener("resize", redraw);
 
     document.addEventListener("click", event => {
@@ -1511,7 +1548,7 @@
   load();
 
   window.CryptolexuzPatterns = {
-    version: "3",
+    version: "4",
     attach,
     analyze,
     redraw,
