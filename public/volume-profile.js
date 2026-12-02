@@ -1015,20 +1015,15 @@
       area.append(canvas);
     }
 
-    /*
-     Los controles se colocan
-     después del contenedor
-     de la gráfica de precios.
-    */
-
-    if (
-      controls.previousElementSibling !==
-      area
-    ) {
-      area.insertAdjacentElement(
-        "afterend",
-        controls
-      );
+    const settings = $("clChartVisualSettings");
+    const overlay = $("clSettingsOverlay");
+    const destination = settings && !overlay?.hidden
+      ? settings
+      : $("clChartSettingsParking");
+    if (destination) {
+      if (controls.parentElement !== destination) destination.append(controls);
+    } else if (controls.previousElementSibling !== area) {
+      area.insertAdjacentElement("afterend", controls);
     }
 
     if (
