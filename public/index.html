@@ -132,7 +132,7 @@ body.cl-theme-open{overflow:hidden}
 #clSettingsOverlay{align-items:flex-end;justify-content:flex-end;background:rgba(0,0,0,.18);backdrop-filter:none;padding-bottom:max(14px,env(safe-area-inset-bottom))}
 #clSettingsOverlay .cl-settings-sheet{max-height:min(55dvh,560px);background:rgba(18,21,34,.93)}
 #clChartVisualSettings label{max-width:100%}
-.cl-order-list{display:grid;gap:8px;margin:12px 0}.cl-order-row{display:grid;grid-template-columns:minmax(80px,1fr) auto auto;align-items:center;gap:8px;padding:9px 10px;border:1px solid #343b50;border-radius:12px;background:rgba(25,31,47,.8)}.cl-order-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cl-order-visible{display:flex;align-items:center;gap:3px;font-size:12px}.cl-order-actions{display:flex;gap:4px}.cl-order-actions button{min-width:34px;padding:6px;border:1px solid #48516b;border-radius:8px;background:#202638;color:#fff}.cl-order-actions button:disabled{opacity:.35}
+.cl-order-list{display:grid;gap:8px;margin:12px 0}.cl-order-row{display:grid;grid-template-columns:minmax(80px,1fr) auto 38px;align-items:center;gap:8px;padding:9px 10px;border:1px solid #343b50;border-radius:12px;background:rgba(25,31,47,.8)}.cl-order-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cl-order-visible{display:flex;align-items:center;gap:3px;font-size:12px}.cl-order-handle{width:36px;height:36px;border:1px solid #48516b;border-radius:9px;background:#202638;color:#d9c5ff;font-size:20px;touch-action:none;cursor:grab}.cl-order-row.is-dragging{opacity:.55;border-color:#bb52ff}.cl-order-row{touch-action:pan-y}
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=8"></script>
@@ -357,12 +357,14 @@ function mountChartControls(){
     if(control&&!settings.contains(control))settings.append(control);
   }
 }
-function openSettings(page="main"){if(!overlay||!content)return;if(overlay.hidden)lastFocus=document.activeElement;settingsPage=page;overlay.hidden=false;document.body.classList.add("cl-settings-open");parkChartControls();content.replaceChildren();$("clSettingsBack").hidden=page==="main";if(page==="main")settingsMain();else if(page==="indicators")settingsIndicators();else if(page==="patterns"){content.append(el("h2","Patrones automáticos"),el("p","Ordénalos y elige cuáles aparecen en la fila de la gráfica."));renderOrderControls("patterns");}else if(page==="edit")settingsEdit();else settingsOther();const heading=content.querySelector("h2");if(heading)heading.id="clSettingsTitle";const sheet=overlay.querySelector(".cl-settings-sheet");if(sheet){sheet.scrollTop=0;sheet.focus({preventScroll:true});}}
+function openSettings(page="main"){if(!overlay||!content)return;if(overlay.hidden)lastFocus=document.activeElement;settingsPage=page;overlay.hidden=false;document.body.classList.add("cl-settings-open");parkChartControls();content.replaceChildren();$("clSettingsBack").hidden=page==="main";if(page==="main")settingsMain();else if(page==="indicators")settingsIndicators();else if(page==="patterns"){content.append(el("h2","Patrones automáticos"),el("p","Ordénalos y elige cuáles aparecen en la fila de la gráfica."));content.append(checkbox("Mostrar la fila de patrones",rowVisible("patterns"),value=>setRowVisible("patterns",value)));renderOrderControls("patterns");}else if(page==="edit")settingsEdit();else settingsOther();const heading=content.querySelector("h2");if(heading)heading.id="clSettingsTitle";const sheet=overlay.querySelector(".cl-settings-sheet");if(sheet){sheet.scrollTop=0;sheet.focus({preventScroll:true});}}
 function closeSettings(){if(overlay)overlay.hidden=true;parkChartControls();document.body.classList.remove("cl-settings-open");persist();notify();if(lastFocus&&typeof lastFocus.focus==="function")lastFocus.focus({preventScroll:true});lastFocus=null;}
 function settingsMain(){content.append(el("h2","Configuración del gráfico"));const grid=el("div");grid.className="cl-settings-grid";for(const [name,icon,page] of [["Indicadores","▧","indicators"],["Patrones automáticos","⌁","patterns"],["Dibujo","✎","drawing"],["Interfaz","⚙","interface"],["Guía de velas","▣","guide"]]){const tile=button(name,()=>openSettings(page),"cl-settings-tile");tile.prepend(el("span",icon));grid.append(tile);}content.append(grid,el("h3","Visualización del gráfico"));const visual=el("div");visual.id="clChartVisualSettings";content.append(visual);mountChartControls();for(const [name,key] of [["Cuenta regresiva","countdown"],["Cambios multiperíodo","multiperiod"],["Precios de compra y venta","bidask"]])content.append(checkbox(name,Boolean(prefs.options[key]),value=>{prefs.options[key]=value;persist();notify();}));content.append(el("h3","Altura de la gráfica"));const range=el("input");range.type="range";range.min="240";range.max="600";range.step="20";range.value=prefs.height;range.style.width="100%";const heightText=el("p",String(prefs.height)+" px");heightText.className="cl-settings-hint";range.addEventListener("input",()=>heightText.textContent=range.value+" px");range.addEventListener("change",()=>{prefs.height=Number(range.value);if($("chart"))$("chart").style.height=prefs.height+"px";persist();notify();refreshCharts();});content.append(range,heightText,button("Guardar",closeSettings,"cl-settings-save"));}
-function settingsIndicators(){content.append(el("h2","Indicadores"),el("p","Ordena los botones y decide cuáles quieres ver en la fila de la gráfica."));renderOrderControls("indicators");content.append(el("h3","Configuración"));for(const name of ["MA","EMA","BOLL","SAR","VWAP","FVG","IFVG","VOL","MACD","KDJ","RSI","WR","CCI","SKDJ","ADX","AO","Squeeze","LSR"])indicatorRow(name);}
+function settingsIndicators(){content.append(el("h2","Indicadores"),el("p","Ordena los botones y decide cuáles quieres ver en la fila de la gráfica."));content.append(checkbox("Mostrar la fila de indicadores",rowVisible("indicators"),value=>setRowVisible("indicators",value)));renderOrderControls("indicators");content.append(el("h3","Configuración"));for(const name of ["MA","EMA","BOLL","SAR","VWAP","FVG","IFVG","VOL","MACD","KDJ","RSI","WR","CCI","SKDJ","ADX","AO","Squeeze","LSR"])indicatorRow(name);}
 function orderStore(){try{return JSON.parse(localStorage.getItem("cryptolexuz-control-order-v1")||"{}")||{};}catch{return {};}}
 function saveOrderStore(value){try{localStorage.setItem("cryptolexuz-control-order-v1",JSON.stringify(value));}catch(e){console.warn("Orden de controles:",e);}}
+function rowVisible(type){return orderStore()[type]?.rowVisible!==false;}
+function setRowVisible(type,visible){const store=orderStore();store[type]={...(store[type]||{}),rowVisible:Boolean(visible)};saveOrderStore(store);applyControlOrder(type);}
 function controlsFor(type){return [...document.querySelectorAll(type==="indicators"?"#indicatorButtons [data-indicator]":"#patternButtons [data-pattern]")];}
 function defaultOrder(type){return controlsFor(type).map(item=>item.dataset[type==="indicators"?"indicator":"pattern"]);}
 function renderOrderControls(type){
@@ -371,27 +373,57 @@ function renderOrderControls(type){
   const order=[...saved.filter(id=>defaults.includes(id)),...defaults.filter(id=>!saved.includes(id))];
   const shown=new Set(Array.isArray(store[type]?.shown)?store[type].shown:defaults);
   const wrap=el("div");wrap.className="cl-order-list";
-  order.forEach((id,index)=>{
+  function saveCurrentOrder(){
+    const next=orderStore(),nextOrder=[...wrap.children].map(row=>row.dataset.orderId);
+    const nextShown=[...wrap.querySelectorAll(".cl-order-visible input:checked")].map(input=>input.closest(".cl-order-row").dataset.orderId);
+    next[type]={...(next[type]||{}),order:nextOrder,shown:nextShown};
+    saveOrderStore(next);
+    applyControlOrder(type);
+  }
+  order.forEach(id=>{
     const source=list.find(item=>item.dataset[key]===id);if(!source)return;
-    const row=el("div");row.className="cl-order-row";
+    const row=el("div");row.className="cl-order-row";row.dataset.orderId=id;
     const name=el("span",source.textContent.trim());name.className="cl-order-name";
     const showLabel=el("label");showLabel.className="cl-order-visible";
     const check=el("input");check.type="checkbox";check.checked=shown.has(id);
-    check.addEventListener("change",()=>{const next=orderStore();const current=new Set(next[type]?.shown||defaults);check.checked?current.add(id):current.delete(id);next[type]={...(next[type]||{}),order,shown:[...current]};saveOrderStore(next);applyControlOrder(type);});
+    check.addEventListener("change",saveCurrentOrder);
     showLabel.append(check,document.createTextNode(" En fila"));
-    const actions=el("span");actions.className="cl-order-actions";
-    for(const [caption,delta,label] of [["↑",-1,"Subir"],["↓",1,"Bajar"]]){
-      const move=el("button",caption);move.type="button";move.disabled=index+delta<0||index+delta>=order.length;move.setAttribute("aria-label",label+" "+source.textContent.trim());
-      move.addEventListener("click",()=>{const nextOrder=order.slice(),target=index+delta;[nextOrder[index],nextOrder[target]]=[nextOrder[target],nextOrder[index]];const next=orderStore();next[type]={...(next[type]||{}),order:nextOrder,shown:[...shown]};saveOrderStore(next);settingsIndicatorsOrPatterns(type);});
-      actions.append(move);
-    }
-    row.append(name,showLabel,actions);wrap.append(row);
+    const handle=el("button","☰");handle.type="button";handle.className="cl-order-handle";
+    handle.setAttribute("aria-label","Arrastrar para reordenar "+source.textContent.trim());
+    handle.title="Mantén y desliza para cambiar el orden";
+    handle.addEventListener("pointerdown",event=>{event.preventDefault();handle.setPointerCapture?.(event.pointerId);row.classList.add("is-dragging");});
+    handle.addEventListener("pointermove",event=>{
+      if(!handle.hasPointerCapture?.(event.pointerId))return;
+      const siblings=[...wrap.children].filter(item=>item!==row);
+      for(const sibling of siblings){
+        const bounds=sibling.getBoundingClientRect();
+        if(event.clientY<bounds.top+bounds.height/2){wrap.insertBefore(row,sibling);return;}
+      }
+      if(siblings.length)wrap.append(row);
+    });
+    const finishDrag=event=>{
+      if(!handle.hasPointerCapture?.(event.pointerId))return;
+      handle.releasePointerCapture?.(event.pointerId);
+      row.classList.remove("is-dragging");
+      saveCurrentOrder();
+    };
+    handle.addEventListener("pointerup",finishDrag);
+    handle.addEventListener("pointercancel",finishDrag);
+    handle.addEventListener("keydown",event=>{
+      if(!["ArrowUp","ArrowDown"].includes(event.key))return;
+      event.preventDefault();
+      const sibling=event.key==="ArrowUp"?row.previousElementSibling:row.nextElementSibling;
+      if(sibling){event.key==="ArrowUp"?wrap.insertBefore(row,sibling):wrap.insertBefore(sibling,row);saveCurrentOrder();}
+    });
+    row.append(name,showLabel,handle);wrap.append(row);
   });
   content.append(wrap);
 }
 function applyControlOrder(type){
   const key=type==="indicators"?"indicator":"pattern",strip=$(type==="indicators"?"indicatorButtons":"patternButtons"),store=orderStore()[type];
   if(!strip)return;
+  const controlRow=strip.closest(".cl-control-row");
+  if(controlRow)controlRow.hidden=store?.rowVisible===false;
   const items=controlsFor(type),ids=items.map(item=>item.dataset[key]),order=[...(store?.order||[]).filter(id=>ids.includes(id)),...ids.filter(id=>!(store?.order||[]).includes(id))],shown=new Set(store?.shown||ids);
   for(const id of order){const item=items.find(button=>button.dataset[key]===id);if(item){item.hidden=!shown.has(id);strip.append(item);}}
   if(type==="patterns"){const wedge=$("clWedgeMode");if(wedge)strip.prepend(wedge);}
