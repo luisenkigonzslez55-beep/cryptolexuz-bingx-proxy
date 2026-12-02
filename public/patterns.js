@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ PRO — PATTERNS.JS V5 COMPLETO
+ CRYPTOLEXUZ PRO — PATTERNS.JS V6 COMPLETO
 
  Compatible con Lightweight Charts 4.2.2.
 
@@ -22,7 +22,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzPatterns?.version === "5") {
+  if (window.CryptolexuzPatterns?.version === "6") {
     return;
   }
 
@@ -1282,7 +1282,8 @@
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 0, rect.width, rect.height);
+    const paneWidth=Math.max(0,rect.width-(chart.priceScale("right").width?.()||65));
+    ctx.rect(0, 0, paneWidth, rect.height);
     ctx.clip();
 
     displayed.reverse().forEach(finding => {
@@ -1293,7 +1294,7 @@
       ctx,
       data,
       indexByTime,
-      rect.width,
+      paneWidth,
       rect.height
     );
 
@@ -1562,7 +1563,7 @@
   load();
 
   window.CryptolexuzPatterns = {
-    version: "5",
+    version: "6",
     attach,
     analyze,
     redraw,
