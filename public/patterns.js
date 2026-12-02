@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ PRO — PATTERNS.JS V6 COMPLETO
+ CRYPTOLEXUZ — PATTERNS.JS V7 COMPLETO
 
  Compatible con Lightweight Charts 4.2.2.
 
@@ -21,7 +21,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzPatterns?.version === "6") {
+  if (window.CryptolexuzPatterns?.version === "7") {
     return;
   }
 
@@ -1452,7 +1452,7 @@
   load();
 
   window.CryptolexuzPatterns = {
-    version: "6",
+    version: "7",
     attach,
     analyze,
     redraw,
