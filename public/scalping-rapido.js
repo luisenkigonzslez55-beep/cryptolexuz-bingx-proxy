@@ -1,4 +1,3 @@
-JavaScript
 
 /*
  CRYPTOLEXUZ PRO
