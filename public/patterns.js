@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ — PATTERNS.JS V8 COMPLETO
+ CRYPTOLEXUZ — PATTERNS.JS V9 COMPLETO
 
  Compatible con Lightweight Charts 4.2.2.
 
@@ -21,7 +21,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzPatterns?.version === "8") {
+  if (window.CryptolexuzPatterns?.version === "9") {
     return;
   }
 
@@ -745,31 +745,51 @@
   }
 
   function detectAccumulation(data) {
-    if (data.length < 36) return;
-    const first = data.length - 36;
-    const sample = data.slice(first);
-    const low = Math.min(...sample.map(bar => bar.low));
-    const high = Math.max(...sample.map(bar => bar.high));
-    const width = high - low;
-    const middle = (high + low) / 2;
-    if (!(middle > 0) || width / middle > 0.055) return;
-    const tolerance = width * 0.13;
-    const floorTouches = sample
-      .map((bar, offset) => ({bar, index:first + offset}))
-      .filter(({bar}) => bar.low <= low + tolerance);
-    const ceilingTouches = sample
-      .map((bar, offset) => ({bar, index:first + offset}))
-      .filter(({bar}) => bar.high >= high - tolerance);
+    if (data.length < 24) return;
+
+    const quantile = (values, fraction) => {
+      const sorted = values.slice().sort((a, b) => a - b);
+      return sorted[Math.floor((sorted.length - 1) * fraction)];
+    };
     const spaced = touches => touches.some((point, index) =>
       touches.slice(index + 1).some(other => other.index - point.index >= 4)
     );
-    if (floorTouches.length < 3 || ceilingTouches.length < 3 ||
-        !spaced(floorTouches) || !spaced(ceilingTouches)) return;
-    const floor = floorTouches.reduce((sum, point) => sum + point.bar.low, 0) / floorTouches.length;
-    const ceiling = ceilingTouches.reduce((sum, point) => sum + point.bar.high, 0) / ceilingTouches.length;
+    let best = null;
+
+    // Revisa varios tamaños para no perder una base por una sola mecha extrema.
+    for (const length of [24, 30, 36, 42, 48]) {
+      if (length > data.length) continue;
+      const first = data.length - length;
+      const sample = data.slice(first);
+      const floor = quantile(sample.map(bar => bar.low), 0.15);
+      const ceiling = quantile(sample.map(bar => bar.high), 0.85);
+      const width = ceiling - floor;
+      const middle = (ceiling + floor) / 2;
+      if (!(middle > 0) || width <= 0 || width / middle > 0.055) continue;
+
+      const tolerance = width * 0.20;
+      const floorTouches = sample
+        .map((bar, offset) => ({bar, index:first + offset}))
+        .filter(({bar}) => bar.low <= floor + tolerance);
+      const ceilingTouches = sample
+        .map((bar, offset) => ({bar, index:first + offset}))
+        .filter(({bar}) => bar.high >= ceiling - tolerance);
+      if (floorTouches.length < 3 || ceilingTouches.length < 3 ||
+          !spaced(floorTouches) || !spaced(ceilingTouches)) continue;
+
+      const score = Math.min(floorTouches.length, ceilingTouches.length) * 10 +
+        floorTouches.length + ceilingTouches.length - length * 0.01;
+      if (!best || score > best.score) {
+        best = {first, sample, floor, ceiling, score};
+      }
+    }
+
+    if (!best) return;
+    const end = best.sample.at(-1);
     add("accumulation", "Posible zona de acumulación", [
-      {index:first, time:sample[0].time, price:ceiling, top:ceiling, bottom:floor, endTime:sample.at(-1).time},
-      {index:data.length-1, time:sample.at(-1).time, price:floor}
+      {index:best.first, time:best.sample[0].time, price:best.ceiling,
+        top:best.ceiling, bottom:best.floor, endTime:end.time},
+      {index:data.length - 1, time:end.time, price:best.floor}
     ], "neutral", false);
   }
 
@@ -1204,7 +1224,7 @@
     const used = new Set();
 
     for (const finding of findings) {
-      if(finding.key==="fallingwedge"||finding.key==="risingwedge"||finding.key==="orderblocks"){
+      if(finding.key==="fallingwedge"||finding.key==="risingwedge"||finding.key==="orderblocks"||finding.key==="accumulation"){
         displayed.push(finding);
         continue;
       }
@@ -1498,7 +1518,7 @@
   load();
 
   window.CryptolexuzPatterns = {
-    version: "8",
+    version: "9",
     attach,
     analyze,
     redraw,
