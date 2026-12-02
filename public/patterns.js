@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ — PATTERNS.JS V7 COMPLETO
+ CRYPTOLEXUZ — PATTERNS.JS V8 COMPLETO
 
  Compatible con Lightweight Charts 4.2.2.
 
@@ -21,7 +21,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzPatterns?.version === "7") {
+  if (window.CryptolexuzPatterns?.version === "8") {
     return;
   }
 
@@ -51,7 +51,8 @@
     headshoulders: "HCH",
     inversehs: "HCH invertido",
     risingwedge: "Cuña ascendente",
-    triple: "Triple techo / suelo"
+    triple: "Triple techo / suelo",
+    accumulation: "Zonas de acumulación"
   };
 
   const enabled = new Set();
@@ -743,6 +744,35 @@
     }
   }
 
+  function detectAccumulation(data) {
+    if (data.length < 36) return;
+    const first = data.length - 36;
+    const sample = data.slice(first);
+    const low = Math.min(...sample.map(bar => bar.low));
+    const high = Math.max(...sample.map(bar => bar.high));
+    const width = high - low;
+    const middle = (high + low) / 2;
+    if (!(middle > 0) || width / middle > 0.055) return;
+    const tolerance = width * 0.13;
+    const floorTouches = sample
+      .map((bar, offset) => ({bar, index:first + offset}))
+      .filter(({bar}) => bar.low <= low + tolerance);
+    const ceilingTouches = sample
+      .map((bar, offset) => ({bar, index:first + offset}))
+      .filter(({bar}) => bar.high >= high - tolerance);
+    const spaced = touches => touches.some((point, index) =>
+      touches.slice(index + 1).some(other => other.index - point.index >= 4)
+    );
+    if (floorTouches.length < 3 || ceilingTouches.length < 3 ||
+        !spaced(floorTouches) || !spaced(ceilingTouches)) return;
+    const floor = floorTouches.reduce((sum, point) => sum + point.bar.low, 0) / floorTouches.length;
+    const ceiling = ceilingTouches.reduce((sum, point) => sum + point.bar.high, 0) / ceilingTouches.length;
+    add("accumulation", "Posible zona de acumulación", [
+      {index:first, time:sample[0].time, price:ceiling, top:ceiling, bottom:floor, endTime:sample.at(-1).time},
+      {index:data.length-1, time:sample.at(-1).time, price:floor}
+    ], "neutral", false);
+  }
+
   function detectSqueeze(data) {
     if (data.length < 45) return;
 
@@ -880,6 +910,7 @@
     detectHeadShoulders(points);
     detectTriple(points);
     detectSqueeze(data);
+    detectAccumulation(data);
     detectOrderBlocks(data);
 
     findings.sort((a, b) => {
@@ -890,7 +921,7 @@
     });
 
     let otherCount=0;
-    findings=findings.filter(item=>item.key==="fallingwedge"||item.key==="risingwedge"||item.key==="orderblocks"||otherCount++<35);
+    findings=findings.filter(item=>item.key==="fallingwedge"||item.key==="risingwedge"||item.key==="orderblocks"||item.key==="accumulation"||otherCount++<35);
 
     const confirmed = findings.filter(
       finding => finding.confirmed
@@ -1051,6 +1082,21 @@
       finding.key === "risingwedge"
     ) {
       drawWedge(ctx, finding, indexByTime);
+      return;
+    }
+
+    if(finding.key==="accumulation"){
+      const zone=finding.points[0];
+      const start=coordinate({time:zone.time,price:zone.top},indexByTime);
+      const end=coordinate({time:zone.endTime,price:zone.bottom},indexByTime);
+      if(!start||!end)return;
+      const left=Math.min(start.x,end.x),top=Math.min(start.y,end.y);
+      const width=Math.max(2,Math.abs(end.x-start.x)),height=Math.max(2,Math.abs(end.y-start.y));
+      ctx.save();
+      ctx.fillStyle="#bb52ff";ctx.globalAlpha=.14;ctx.fillRect(left,top,width,height);
+      ctx.strokeStyle="#bb52ff";ctx.globalAlpha=.7;ctx.strokeRect(left,top,width,height);
+      if(width>50&&height>16){ctx.font="bold 10px system-ui";ctx.fillStyle="#ead2ff";ctx.globalAlpha=.9;ctx.fillText("ACUMULACIÓN",left+5,top+12);}
+      ctx.restore();
       return;
     }
 
@@ -1452,7 +1498,7 @@
   load();
 
   window.CryptolexuzPatterns = {
-    version: "7",
+    version: "8",
     attach,
     analyze,
     redraw,
