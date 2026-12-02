@@ -126,15 +126,15 @@ body.cl-theme-open{overflow:hidden}
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=8"></script>
-<script defer src="patterns.js?v=2"></script>
+<script defer src="patterns.js?v=4"></script>
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js V33. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=41"></script>
+<script defer src="app.js?v=42"></script>
 
 <script defer src="liquidity.js?v=25"></script>
 <script defer src="trade-plans.js?v=4"></script>
-<script defer src="scalping-rapido.js?v=2"></script>
+<script defer src="scalping-rapido.js?v=4"></script>
 <script defer src="range-boxes.js?v=6"></script>
 <script defer src="volume-profile.js?v=5"></script>
 <script defer src="mercado-pro.js?v=3"></script>
@@ -184,9 +184,9 @@ body.cl-theme-open{overflow:hidden}
 </div></div>
 <div class="cl-control-row"><span class="cl-control-label">Indicadores</span><div id="indicatorButtons" class="indicator-buttons cl-indicator-strip">
 <button type="button" data-indicator="ema21" aria-pressed="true">EMA 21</button><button type="button" data-indicator="ma55" aria-pressed="true">MA 55</button><button type="button" data-indicator="ma100" aria-pressed="false">MA 100</button><button type="button" data-indicator="ma200" aria-pressed="false">MA 200</button><button type="button" data-indicator="rsi" aria-pressed="true">RSI</button><button type="button" data-indicator="adx" aria-pressed="false">ADX</button><button type="button" data-indicator="ao" aria-pressed="false">AO</button><button type="button" data-indicator="fvg" aria-pressed="true">FVG</button><button type="button" data-indicator="ifvg" aria-pressed="false">IFVG</button><button type="button" data-indicator="liquidity" aria-pressed="false">Liquidez</button><button type="button" data-indicator="sweeps" aria-pressed="false">Barridos</button><button type="button" data-indicator="support" aria-pressed="false">Soportes</button><button type="button" data-indicator="resistance" aria-pressed="false">Resistencias</button>
-</div></div>
+<button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button></div></div>
 <div class="cl-control-row"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
-<button type="button" data-pattern="fallingwedge" disabled>Cuña descendente</button><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="risingwedge" disabled>Cuña ascendente</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button>
+<select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button>
 </div></div></div>
 <div class="chart-controls"><button id="refresh" type="button">↻ Actualizar</button><button id="chartReset" type="button">⟲ Restablecer</button><span id="chartTouchStatus" class="chart-control-note">Desliza las velas y utiliza dos dedos para el zoom.</span></div>
 <div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas></div>
@@ -320,7 +320,7 @@ qa("[data-book]").forEach(b=>b.addEventListener("click",()=>{const type=b.datase
 for(const id of ["clLongInfo","clShortInfo"])$(id)?.addEventListener("click",()=>activateTab("scanner","clTradePlansHost"));
 const defaultMA=[{period:55,color:"#ff9a35",width:2,enabled:true},{period:100,color:"#ff476c",width:3,enabled:false},{period:200,color:"#36c5ff",width:2,enabled:false}];
 const defaultEMA=[{period:21,color:"#bb52ff",width:2,enabled:true}];
-const availableIndicators=new Set(["MA","EMA","VOL","RSI","ADX","AO","FVG","IFVG"]);
+const availableIndicators=new Set(["MA","EMA","VOL","RSI","ADX","AO","FVG","IFVG","BOLL","SAR","MACD","KDJ","WR","CCI","SKDJ","Squeeze"]);
 const cloneLines=lines=>lines.map(x=>({...x}));
 function normalizeLines(lines,fallback){if(!Array.isArray(lines)||!lines.length)return cloneLines(fallback);return lines.slice(0,12).map(line=>({period:Math.max(1,Math.min(1000,Math.round(Number(line.period)||21))),color:/^#[0-9a-f]{6}$/i.test(line.color)?line.color:"#bb52ff",width:Math.max(1,Math.min(5,Number(line.width)||2)),enabled:line.enabled!==false}));}
 let prefs={maLines:cloneLines(defaultMA),emaLines:cloneLines(defaultEMA),height:360,options:{countdown:true,multiperiod:true,bidask:false},indicators:{MA:true,EMA:true,VOL:true,RSI:true,ADX:false,AO:false,FVG:true,IFVG:false}};
