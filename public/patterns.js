@@ -4,7 +4,6 @@
  Compatible con Lightweight Charts 4.2.2.
 
  - Análisis con velas cerradas.
- - MAX y MIN con precios exactos.
  - Cuñas descendentes y ascendentes.
  - Doble techo y doble suelo.
  - Triple techo y triple suelo.
@@ -933,20 +932,6 @@
     );
   }
 
-  function formatPrice(value) {
-    const number = Number(value);
-    const absolute = Math.abs(number);
-
-    const digits =
-      absolute >= 100 ? 2 :
-      absolute >= 1 ? 4 : 6;
-
-    return number.toLocaleString("en-US", {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits
-    });
-  }
-
   function redraw() {
     if (frame) return;
 
@@ -1136,94 +1121,6 @@
     });
   }
 
-  function drawExtremes(ctx, data, indexByTime, width, height) {
-    const closed = closedRows();
-
-    if (!closed.length) return;
-
-    let start = 0;
-    let end = closed.length - 1;
-
-    try {
-      const range = chart.timeScale().getVisibleLogicalRange();
-
-      if (range) {
-        start = Math.max(0, Math.floor(range.from));
-        end = Math.min(end, Math.ceil(range.to));
-      }
-    } catch (_) {}
-
-    if (end < start) return;
-
-    const section = closed.slice(start, end + 1);
-
-    if (!section.length) return;
-
-    let max = section[0];
-    let min = section[0];
-
-    for (const bar of section) {
-      if (bar.high > max.high) max = bar;
-      if (bar.low < min.low) min = bar;
-    }
-
-    const extremes = [
-      {
-        point: {
-          time: max.time,
-          price: max.high
-        },
-        text: "MAX " + formatPrice(max.high),
-        color: COLORS.bull,
-        above: true
-      },
-      {
-        point: {
-          time: min.time,
-          price: min.low
-        },
-        text: "MIN " + formatPrice(min.low),
-        color: COLORS.bear,
-        above: false
-      }
-    ];
-
-    for (const item of extremes) {
-      const point = coordinate(item.point, indexByTime);
-
-      if (!point) continue;
-
-      ctx.save();
-      ctx.font = "bold 11px system-ui";
-
-      const textWidth = ctx.measureText(item.text).width;
-
-      const x = Math.max(
-        5,
-        Math.min(width - textWidth - 13, point.x - textWidth / 2)
-      );
-
-      const y = Math.max(
-        3,
-        Math.min(
-          height - 22,
-          item.above ? point.y - 28 : point.y + 13
-        )
-      );
-
-      ctx.fillStyle = "rgba(0,0,0,.94)";
-      ctx.strokeStyle = item.color;
-      ctx.lineWidth = 1;
-
-      ctx.fillRect(x - 4, y, textWidth + 8, 20);
-      ctx.strokeRect(x - 4, y, textWidth + 8, 20);
-
-      ctx.fillStyle = item.color;
-      ctx.fillText(item.text, x, y + 14);
-      ctx.restore();
-    }
-  }
-
   function paint() {
     if (!canvas || !chart || !candle) return;
 
@@ -1289,14 +1186,6 @@
     displayed.reverse().forEach(finding => {
       drawFinding(ctx, finding, indexByTime);
     });
-
-    drawExtremes(
-      ctx,
-      data,
-      indexByTime,
-      paneWidth,
-      rect.height
-    );
 
     ctx.restore();
   }
