@@ -1,15 +1,14 @@
-JavaScript
 
 /*
- CRYPTOLEXUZ PRO — TRADE PLANS V5 COMPLETO
+ CRYPTOLEXUZ PRO — TRADE PLANS V6 COMPLETO
  Estructura 5m/15m, ruptura, retesteo y volumen.
  Auditoría con velas de 1m cerradas y datos reales.
  No ejecuta operaciones.
 */
 "use strict";
 (() => {
-  if (window.__CL_TRADE_PLANS_V5__) return;
-  window.__CL_TRADE_PLANS_V5__ = true;
+  if (window.__CL_TRADE_PLANS_V6__) return;
+  window.__CL_TRADE_PLANS_V6__ = true;
   const $ = id => document.getElementById(id);
   const GOLD = "NCCOGOLD2USD-USDT", OIL = "NCCO1OILWTI2USD-USDT";
   const KEY = "cryptolexuz.trade-audit.v4"; // Conserva el historial V4.
@@ -89,16 +88,16 @@ JavaScript
   }
   function scanSignals() {
     const body = $("clScanBody"); if (!body) return [];
-    const exchange = ($("exchange")?.value || "bingx").toLowerCase(), market = $("market")?.value || "perpetual";
-    const results = [];
-    for (const row of body.querySelectorAll(":scope > tr")) {
-      if (row.dataset.tradeplanRow) continue;
-      const cells = [...row.children];
-      if (cells.length < 6 || !/^\d+$/.test(cells[0].textContent.trim())) continue;
-      const label = cells[1].textContent.trim(), isGold = label.includes("GOLD"), isOil = label.includes("OIL WTI"), special = isGold || isOil;
-      results.push({ label, side: cells[2].textContent.trim().toUpperCase(), score: Number(cells[3].textContent.split("/")[0]), state: cells[4].textContent.trim().toUpperCase(), exchange: special ? "bingx" : exchange, market: special ? "perpetual" : market, symbol: isGold ? GOLD : isOil ? OIL : label.replace("/", "-") });
+    const candidates=new Map();
+    for(const card of body.querySelectorAll('[data-plan-candidate="true"]')){
+      const {symbol,exchange,market,tf,side,label}=card.dataset;
+      const score=Number(card.dataset.score);
+      if(!symbol||!exchange||!market||!["LONG","SHORT"].includes(side)||!Number.isFinite(score))continue;
+      const item={symbol,exchange,market,tf,side,score,label:label+" · "+tf,state:"CONFIRMADA"};
+      const key=marketId(item);
+      if(!candidates.has(key)||score>candidates.get(key).score)candidates.set(key,item);
     }
-    return results;
+    return [...candidates.values()];
   }
   function ema(values, length) {
     if (values.length < length) return NaN;
@@ -277,17 +276,19 @@ JavaScript
     };
   }
   function ui() {
-    let root = $("clAuditV4") || $("clAuditV5");
+    let root = $("clAuditV4") || $("clAuditV6");
     if (root) return root;
     const scanner = $("clScanner"); if (!scanner) return null;
-    root = node("section", "cl-audit"); root.id = "clAuditV5";
-    root.append(node("h3", "", "🎯 Entradas validadas · V5"), node("p", "cl-small", "Una señal CONFIRMADA en el escáner no es una entrada. Se exige alineación de cinco y quince minutos, ruptura, retesteo, volumen y espacio estructural."));
+    root = node("section", "cl-audit"); root.id = "clAuditV6";
+    root.append(node("h3", "", "🎯 Entradas validadas · V6"), node("p", "cl-small", "Una señal CONFIRMADA en el escáner no es una entrada. Se exige alineación de cinco y quince minutos, ruptura, retesteo, volumen y espacio estructural."));
     const cards = node("div", "cl-cards"); cards.id = "clAuditCards"; root.append(cards);
     root.append(node("h3", "", "📊 Auditoría de señales"), node("p", "cl-small", "Efectividad: TP1 alcanzado frente a stop antes de TP1. Los casos no activados, ambiguos o sin verificar quedan fuera del porcentaje."));
     const stats = node("div", "cl-stats"); stats.id = "clAuditStats"; root.append(stats);
     const storage = node("p", "cl-small"); storage.id = "clAuditStorage"; root.append(storage);
     const log = node("div", "cl-log"); log.id = "clAuditLog"; root.append(log);
-    scanner.append(root);
+    const host=$("clTradePlansHost");
+    if(host)host.replaceChildren(root);
+    else scanner.append(root);
     if (!$("clAuditStyle")) {
       const style = node("style"); style.id = "clAuditStyle";
       style.textContent = `
@@ -344,7 +345,7 @@ JavaScript
     for (const p of history.slice(0, 35)) log.append(node("div", "cl-row", new Date(p.createdAt).toLocaleString("es-MX") + " · " + (p.label || p.symbol) + " · " + p.side + " · " + p.status + (p.tp1Hit ? " · TP1 registrado" : "")));
     if (!history.length) log.append(node("div", "cl-small", "Aún no hay señales validadas registradas."));
   }
-  function signalSignature(signals) { return JSON.stringify(signals.map(s => [marketId(s), s.side, s.state, s.score])); }
+  function signalSignature(signals) { return JSON.stringify(signals.map(s => [marketId(s), s.side, s.tf, s.state, s.score])); }
   async function process() {
     if (document.hidden) return;
     if (busy) { rerun = true; return; }
@@ -377,7 +378,7 @@ JavaScript
       await Promise.all([worker(), worker()]);
       if (modified) save();
       render(scanSignals(), reasons);
-    } catch (e) { console.warn("Trade Plans V5:", e); render(scanSignals(), reasons); }
+    } catch (e) { console.warn("Trade Plans V6:", e); render(scanSignals(), reasons); }
     finally {
       busy = false;
       if (rerun) { rerun = false; setTimeout(process, 400); }
@@ -401,9 +402,9 @@ JavaScript
     intervalTimer = setInterval(() => { if (!document.hidden) process(); }, 60000);
     window.addEventListener("beforeunload", () => { observer?.disconnect(); clearInterval(intervalTimer); clearTimeout(recheckTimer); });
     process();
-    console.info("CRYPTOLEXUZ PRO — Trade Plans V5 cargado");
+    console.info("CRYPTOLEXUZ PRO — Trade Plans V6 cargado");
   }
-  window.CryptolexuzTradePlans = { version: "5", refresh: process, getHistory: () => JSON.parse(JSON.stringify(history)), getMetrics: metrics };
+  window.CryptolexuzTradePlans = { version: "6", refresh: process, getHistory: () => JSON.parse(JSON.stringify(history)), getMetrics: metrics };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
   else init();
 })();
