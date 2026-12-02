@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ PRO — PATTERNS.JS V4 COMPLETO
+ CRYPTOLEXUZ PRO — PATTERNS.JS V5 COMPLETO
 
  Compatible con Lightweight Charts 4.2.2.
 
@@ -22,7 +22,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzPatterns?.version === "4") {
+  if (window.CryptolexuzPatterns?.version === "5") {
     return;
   }
 
@@ -799,7 +799,7 @@
     if (data.length < 25) return;
 
     for (
-      let i = Math.max(20, data.length - 45);
+      let i = 20;
       i < data.length - 1;
       i++
     ) {
@@ -839,7 +839,9 @@
         [{
           index: i,
           time: bar.time,
-          price: (bar.high + bar.low) / 2
+          price: (bar.high + bar.low) / 2,
+          top:bar.high,bottom:bar.low,
+          endTime:data.slice(i+2).find(x=>bullish?x.close<bar.low:x.close>bar.high)?.time??data.at(-1).time
         }],
         bullish ? "bull" : "bear",
         false
@@ -889,7 +891,7 @@
     });
 
     let otherCount=0;
-    findings=findings.filter(item=>item.key==="fallingwedge"||item.key==="risingwedge"||otherCount++<35);
+    findings=findings.filter(item=>item.key==="fallingwedge"||item.key==="risingwedge"||item.key==="orderblocks"||otherCount++<35);
 
     const confirmed = findings.filter(
       finding => finding.confirmed
@@ -1067,12 +1069,25 @@
       return;
     }
 
-    if (
-      finding.key === "squeeze" ||
-      finding.key === "orderblocks"
-    ) {
+    if(finding.key==="orderblocks"){
+      const zone=finding.points[0];
+      const start=coordinate({time:zone.time,price:zone.top},indexByTime);
+      const end=coordinate({time:zone.endTime,price:zone.bottom},indexByTime);
+      if(!start||!end)return;
+      const width=Math.max(2,end.x-start.x),height=Math.max(2,end.y-start.y);
+      ctx.save();
+      ctx.fillStyle=color;ctx.globalAlpha=.21;
+      ctx.fillRect(start.x,start.y,width,height);
+      ctx.strokeStyle=color;ctx.globalAlpha=.72;
+      ctx.strokeRect(start.x,start.y,width,height);
+      if(width>=35&&height>=13){
+        ctx.font="bold 10px system-ui";
+        ctx.fillText("OB",start.x+4,start.y+10);
+      }
+      ctx.restore();
       return;
     }
+    if(finding.key==="squeeze")return;
 
     const points = finding.points.map(
       point => coordinate(point, indexByTime)
@@ -1246,7 +1261,7 @@
     const used = new Set();
 
     for (const finding of findings) {
-      if(finding.key==="fallingwedge"||finding.key==="risingwedge"){
+      if(finding.key==="fallingwedge"||finding.key==="risingwedge"||finding.key==="orderblocks"){
         displayed.push(finding);
         continue;
       }
@@ -1547,7 +1562,7 @@
   load();
 
   window.CryptolexuzPatterns = {
-    version: "4",
+    version: "5",
     attach,
     analyze,
     redraw,
