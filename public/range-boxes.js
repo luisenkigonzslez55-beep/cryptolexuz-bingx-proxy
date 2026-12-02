@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ PRO — RANGE BOXES V7 COMPLETO
+ CRYPTOLEXUZ — RANGE BOXES V8 COMPLETO
 
  Compatible con Lightweight Charts 4.2.2.
 
@@ -23,8 +23,8 @@
 
 (() => {
 
-  if (window.__clRangeBoxesV7) return;
-  window.__clRangeBoxesV7 = true;
+  if (window.__clRangeBoxesV8) return;
+  window.__clRangeBoxesV8 = true;
 
   const $ = id =>
     document.getElementById(id);
@@ -54,18 +54,20 @@
     "NCCO1OILWTI2USD-USDT";
 
   const STORE =
-    "cryptolexuz-purple-boxes-v7";
+    "cryptolexuz-purple-boxes-v8";
 
   const OLD_STORES = [
+    "cryptolexuz-purple-boxes-v7",
     "cryptolexuz-purple-boxes-v6",
     "cryptolexuz-purple-boxes-v5",
     "cryptolexuz-fixed-boxes-v3"
   ];
 
   const PREFS =
-    "cryptolexuz-purple-prefs-v7";
+    "cryptolexuz-purple-prefs-v8";
 
   const OLD_PREFS = [
+    "cryptolexuz-purple-prefs-v7",
     "cryptolexuz-purple-prefs-v6",
     "cryptolexuz-purple-prefs-v5"
   ];
@@ -79,11 +81,13 @@
   const config = {
     fixed: true,
     sideways: true,
+    supportZones: true,
     previous: false,
     midpoint: false,
     boundaries: true,
     extendRight: true,
-    lookback: 24
+    lookback: 24,
+    autoLookback: 72
   };
 
   let chart = null;
@@ -333,16 +337,11 @@
       const key of Object.keys(config)
     ) {
       if (key === "lookback") {
-        const value =
-          Number(saved[key]);
-
-        if (
-          [12, 24, 36, 48, 72]
-            .includes(value)
-        ) {
-          config.lookback = value;
-        }
-
+        const value = Number(saved[key]);
+        if ([12, 24, 36, 48, 72].includes(value)) config.lookback = value;
+      } else if (key === "autoLookback") {
+        const value = Number(saved[key]);
+        if ([36, 48, 72, 96, 120].includes(value)) config.autoLookback = value;
       } else if (
         typeof saved[key] ===
         "boolean"
@@ -416,7 +415,7 @@
     element(
       "span",
       "clrb-version",
-      "V7"
+      "V8"
     )
   );
 
@@ -464,8 +463,13 @@
   );
 
   addToggle(
-    "Lateralización",
+    "Rango lateral completo",
     "sideways"
+  );
+
+  addToggle(
+    "Zonas grises de soporte",
+    "supportZones"
   );
 
   addToggle(
@@ -560,6 +564,24 @@
     lookback.append(option);
   }
 
+  const autoLookback = document.createElement("select");
+  autoLookback.className = "clrb-select";
+  autoLookback.setAttribute("aria-label", "Velas para rango lateral completo");
+  for (const count of [36, 48, 72, 96, 120]) {
+    const option = element("option", "", "Rango: " + count + " velas");
+    option.value = String(count);
+    option.selected = count === config.autoLookback;
+    autoLookback.append(option);
+  }
+  autoLookback.addEventListener("change", () => {
+    const value = Number(autoLookback.value);
+    if ([36, 48, 72, 96, 120].includes(value)) {
+      config.autoLookback = value;
+      savePrefs();
+      redraw();
+    }
+  });
+
   const controls =
     element("div", "clrb-controls");
 
@@ -569,7 +591,8 @@
     deleteButton,
     selectBox,
     editButton,
-    lookback
+    lookback,
+    autoLookback
   );
 
   const note =
@@ -580,8 +603,8 @@
       "Editar. Arrastra su interior " +
       "para moverla o sus cuatro " +
       "bordes para ajustar el rango. " +
-      "Desactiva Editar para navegar " +
-      "libremente por la gráfica."
+      "La caja de lateralización cubre el rango completo; las zonas grises muestran soportes detectados. " +
+      "Desactiva Editar para navegar libremente."
     );
 
   panel.append(
@@ -1586,9 +1609,9 @@
     ctx.save();
 
     ctx.fillStyle =
-      options.active
+      options.fill || (options.active
         ? "rgba(187,82,255,.18)"
-        : "rgba(187,82,255,.10)";
+        : "rgba(187,82,255,.10)");
 
     ctx.fillRect(
       left,
@@ -1598,9 +1621,9 @@
     );
 
     ctx.strokeStyle =
-      options.active
+      options.stroke || (options.active
         ? PURPLE_LIGHT
-        : PURPLE;
+        : PURPLE);
 
     ctx.lineWidth =
       options.active
@@ -1669,7 +1692,7 @@
       "11px system-ui";
 
     ctx.fillStyle =
-      PURPLE_LIGHT;
+      options.labelColor || PURPLE_LIGHT;
 
     ctx.fillText(
       label,
@@ -1746,62 +1769,96 @@
   }
 
   function sidewaysSource() {
-    const data =
-      closedRows().slice(-18);
+    const all = closedRows();
+    if (all.length < 24) return null;
 
-    if (
-      data.length < 12
-    ) {
-      return null;
-    }
-
-    const high =
-      Math.max(
-        ...data.map(
-          c => c.high
-        )
-      );
-
-    const low =
-      Math.min(
-        ...data.map(
-          c => c.low
-        )
-      );
-
-    const averageRange =
-      data.reduce(
-        (sum, c) =>
-          sum +
-          c.high -
-          c.low,
-        0
-      ) / data.length;
-
-    if (
-      averageRange <= 0
-    ) {
-      return null;
-    }
-
-    const ratio =
-      (high - low) /
-      averageRange;
-
-    if (ratio > 5) {
-      return null;
-    }
-
-    return {
-      start:
-        data[0].time,
-
-      end:
-        data.at(-1).time,
-
-      high,
-      low
+    const quantile = (values, fraction) => {
+      const ordered = values.slice().sort((a, b) => a - b);
+      return ordered[Math.floor((ordered.length - 1) * fraction)];
     };
+    const maxLength = Math.min(config.autoLookback, all.length);
+    const lengths = [24, 36, 48, 60, 72, 96, 120]
+      .filter(length => length <= maxLength)
+      .sort((a, b) => b - a);
+    let best = null;
+
+    for (const length of lengths) {
+      const data = all.slice(-length);
+      const high = quantile(data.map(c => c.high), .92);
+      const low = quantile(data.map(c => c.low), .08);
+      const width = high - low;
+      const middle = (high + low) / 2;
+      if (!(middle > 0) || width <= 0 || width / middle > .10) continue;
+
+      const averageRange = data.reduce((sum, c) => sum + c.high - c.low, 0) / data.length;
+      if (!(averageRange > 0) || width / averageRange > 9) continue;
+      const tolerance = width * .18;
+      const floors = data.map((c, i) => ({c, i})).filter(x => x.c.low <= low + tolerance);
+      const ceilings = data.map((c, i) => ({c, i})).filter(x => x.c.high >= high - tolerance);
+      const spaced = touches => touches.some((point, i) =>
+        touches.slice(i + 1).some(other => other.i - point.i >= Math.max(3, Math.floor(length / 12)))
+      );
+      if (floors.length < 3 || ceilings.length < 3 || !spaced(floors) || !spaced(ceilings)) continue;
+
+      const drift = Math.abs(data.at(-1).close - data[0].close);
+      if (drift > width * 1.5) continue;
+      const candidate = {
+        start: data[0].time,
+        end: data.at(-1).time,
+        high,
+        low,
+        score: length + Math.min(floors.length, ceilings.length)
+      };
+      if (!best || candidate.score > best.score) best = candidate;
+    }
+
+    return best;
+  }
+
+  function supportSources() {
+    const data = closedRows().slice(-Math.max(120, config.autoLookback * 2));
+    if (data.length < 20) return [];
+    const current = data.at(-1).close;
+    const tolerance = current * .004;
+    const pivots = [];
+
+    for (let i = 2; i < data.length - 2; i++) {
+      const bar = data[i];
+      if ([data[i-2], data[i-1], data[i+1], data[i+2]].some(other => other.low <= bar.low)) continue;
+      const reactionHigh = Math.max(...data.slice(i + 1, Math.min(data.length, i + 9)).map(x => x.high));
+      pivots.push({index:i,time:bar.time,low:bar.low,bodyTop:Math.max(bar.open,bar.close),reaction:(reactionHigh-bar.low)/bar.low});
+    }
+
+    const groups = [];
+    for (const point of pivots.filter(x => x.low < current).sort((a,b) => a.low-b.low)) {
+      let group = groups.find(item => Math.abs(item.center-point.low) <= tolerance);
+      if (!group) {
+        group = {points:[],center:point.low};
+        groups.push(group);
+      }
+      group.points.push(point);
+      group.center = group.points.reduce((sum,x)=>sum+x.low,0)/group.points.length;
+    }
+
+    const zones = groups.map(group => {
+      const low = Math.min(...group.points.map(x=>x.low));
+      const maxHeight = Math.max(current*.008, Math.abs(data.at(-1).high-data.at(-1).low));
+      const bodyTop = Math.max(...group.points.map(x=>x.bodyTop));
+      const high = Math.max(low + current*.001, Math.min(bodyTop, low + maxHeight));
+      const reaction = Math.max(...group.points.map(x=>x.reaction));
+      if (group.points.length < 2 && reaction < .014) return null;
+      return {start:group.points[0].time,end:data.at(-1).time,high,low,
+        distance:Math.max(0,current-high),touches:group.points.length};
+    }).filter(zone => zone && zone.low < current)
+      .sort((a,b)=>a.distance-b.distance);
+
+    const selected=[];
+    for (const zone of zones) {
+      if (selected.some(other => zone.low <= other.high && zone.high >= other.low)) continue;
+      selected.push(zone);
+      if (selected.length===2) break;
+    }
+    return selected;
   }
 
   function draw() {
@@ -1886,20 +1943,26 @@
       height
     );
 
-    if (config.sideways) {
-      const source =
-        sidewaysSource();
+    if (config.supportZones) {
+      supportSources().forEach((zone, index) => {
+        drawBox(ctx, zone, "Soporte " + (index + 1), {
+          extend: config.extendRight,
+          fill: "rgba(175,180,190,.30)",
+          stroke: "rgba(220,225,235,.78)",
+          labelColor: "#e4e7ed"
+        });
+      });
+    }
 
+    if (config.sideways) {
+      const source = sidewaysSource();
       if (source) {
-        drawBox(
-          ctx,
-          source,
-          "Lateralización",
-          {
-            extend:
-              config.extendRight
-          }
-        );
+        drawBox(ctx, source, "Rango completo", {
+          extend: config.extendRight,
+          fill: "rgba(145,62,83,.20)",
+          stroke: "rgba(245,245,250,.92)",
+          labelColor: "#ffffff"
+        });
       }
     }
 
@@ -2833,13 +2896,13 @@
     );
 
     console.info(
-      "CRYPTOLEXUZ PRO — " +
-      "Range Boxes V7 cargado"
+      "CRYPTOLEXUZ — " +
+      "Range Boxes V8 cargado"
     );
   }
 
   window.CryptolexuzRangeBoxes = {
-    version: "7",
+    version: "8",
 
     redraw,
 
