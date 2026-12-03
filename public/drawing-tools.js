@@ -1,11 +1,11 @@
-/* CRYPTOLEXUZ — Herramientas de dibujo V5
-   Dibujo por dos toques, borrar dibujos guardados y rectángulos transparentes.
+/* CRYPTOLEXUZ — Herramientas de dibujo V6
+   Herramientas táctiles estilo TradingView, rectángulos movibles y ajustables.
    No ejecuta órdenes.
 */
 "use strict";
 (() => {
-  if (window.__CL_DRAWING_TOOLS_V5__) return;
-  window.__CL_DRAWING_TOOLS_V5__ = true;
+  if (window.__CL_DRAWING_TOOLS_V6__) return;
+  window.__CL_DRAWING_TOOLS_V6__ = true;
 
   const $ = id => document.getElementById(id);
   const STORE = "cryptolexuz-drawings-v1";
@@ -280,6 +280,10 @@
     return a && b ? {a,b} : null;
   }
   function pointCoords(point) { return point ? {x:xForTime(point.time),y:yForPrice(point.price)} : null; }
+  function rectCorners(c){
+    const left=Math.min(c.a.x,c.b.x),right=Math.max(c.a.x,c.b.x),top=Math.min(c.a.y,c.b.y),bottom=Math.max(c.a.y,c.b.y);
+    return {tl:{x:left,y:top},tr:{x:right,y:top},bl:{x:left,y:bottom},br:{x:right,y:bottom}};
+  }
 
   function strokeLine(a,b,selected=false,dashed=false) {
     if (!a || !b || ![a.x,a.y,b.x,b.y].every(Number.isFinite)) return;
@@ -303,9 +307,10 @@
     if (!c.a || !c.b || ![c.a.x,c.a.y,c.b.x,c.b.y].every(Number.isFinite)) return;
     if (item.type === "rect") {
       const left=Math.min(c.a.x,c.b.x), top=Math.min(c.a.y,c.b.y), w=Math.abs(c.b.x-c.a.x), h=Math.abs(c.b.y-c.a.y);
-      ctx.save(); ctx.fillStyle=selected?"rgba(135,83,166,.30)":"rgba(78,84,94,.34)"; ctx.fillRect(left,top,w,h);
-      ctx.strokeStyle=selected?"#d4a5fa":"rgba(210,215,225,.8)"; ctx.lineWidth=selected?2:1.2; ctx.strokeRect(left,top,w,h);
-      if(selected){for(const point of [c.a,c.b]){ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(point.x,point.y,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#8b42cb";ctx.lineWidth=2;ctx.stroke();}}
+      ctx.save(); ctx.fillStyle="rgba(105,108,112,.38)"; ctx.fillRect(left,top,w,h);
+      if(selected&&tool==="edit"){
+        for(const point of Object.values(rectCorners(c))){ctx.fillStyle="#c9cbd0";ctx.beginPath();ctx.arc(point.x,point.y,6,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#4b4e54";ctx.lineWidth=1.5;ctx.stroke();}
+      }
       ctx.restore(); return;
     }
     if (item.type === "ray") {
@@ -324,7 +329,7 @@
     else if (tool === "vertical") strokeLine({x:start.x,y:0},{x:start.x,y:canvas.clientHeight},false,true);
     else {
       const a=start, b=pointCoords(end); if(!b)return;
-      if(tool === "rect") {ctx.save();ctx.fillStyle="rgba(78,84,94,.22)";ctx.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(a.x-b.x),Math.abs(a.y-b.y));ctx.strokeStyle="#ddd";ctx.setLineDash([4,4]);ctx.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(a.x-b.x),Math.abs(a.y-b.y));ctx.restore();}
+      if(tool === "rect") {ctx.save();ctx.fillStyle="rgba(105,108,112,.28)";ctx.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(a.x-b.x),Math.abs(a.y-b.y));ctx.restore();}
       else strokeLine(a,b,false,true);
     }
   }
@@ -333,8 +338,9 @@
     frame=requestAnimationFrame(()=>{
       frame=0; if(!canvas||!ctx||!chart||!candle)return;
       resizeCanvas(); ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
+      ctx.save();ctx.beginPath();ctx.rect(0,0,paneWidth(),canvas.clientHeight);ctx.clip();
       for(const item of visibleDrawings())drawItem(item);
-      drawPreview(); updateDeleteButton();
+      drawPreview();ctx.restore();updateDeleteButton();
     });
   }
   function pointerXY(event) {
@@ -360,6 +366,7 @@
     if(!drawingMode||!chart||!candle)return;
     event.preventDefault(); event.stopPropagation();
     const p=pointerXY(event); pointer=p;
+    if(p.x<0||p.x>paneWidth()||p.y<0||p.y>canvas.clientHeight)return;
     if(tool==="erase"){
       const item=hitTest(p);
       if(item){drawings=drawings.filter(drawing=>drawing.id!==item.id);if(selectedId===item.id)selectedId=null;saveDrawings();priceStatus.textContent="Dibujo borrado.";updateDeleteButton();redraw();}
@@ -370,13 +377,16 @@
       selectedId=item.id;
       const c=coords(item),start=pointAt(p.x,p.y);
       let mode="move";
-      if(c?.a&&c?.b){const da=Math.hypot(p.x-c.a.x,p.y-c.a.y),db=Math.hypot(p.x-c.b.x,p.y-c.b.y);if(da<22||db<22)mode=da<db?"a":"b";}
+      if(item.type==="rect"&&c?.a&&c?.b){
+        const nearest=Object.entries(rectCorners(c)).map(([name,point])=>({name,distance:Math.hypot(p.x-point.x,p.y-point.y)})).sort((a,b)=>a.distance-b.distance)[0];
+        // Las esquinas tienen prioridad cerca del asa; dentro del rectángulo se mueve entero.
+        if(nearest?.distance<14)mode="corner:"+nearest.name;
+      }else if(c?.a&&c?.b){const da=Math.hypot(p.x-c.a.x,p.y-c.a.y),db=Math.hypot(p.x-c.b.x,p.y-c.b.y);if(da<22||db<22)mode=da<db?"a":"b";}
       editDrag={id:item.id,mode,start,original:{...item,a:item.a?{...item.a}:undefined,b:item.b?{...item.b}:undefined},pointerId:event.pointerId};
       try{canvas.setPointerCapture(event.pointerId);}catch{}
       updateDeleteButton();redraw();return;
     }
     if(tool==="select") {selectedId=hitTest(p)?.id||null; updateDeleteButton(); redraw(); return;}
-    if(p.x<0||p.x>paneWidth())return;
     const first=pointAt(p.x,p.y); if(!first)return;
     if(tool==="horizontal") {const item={id:makeId(),scope:scopeKey(),type:"horizontal",price:first.price};drawings.push(item);selectedId=item.id;finishPlace("Línea horizontal colocada en "+formatPrice(first.price)+". Ya puedes mover la gráfica.");return;}
     if(tool==="vertical") {const item={id:makeId(),scope:scopeKey(),type:"vertical",time:first.time};drawings.push(item);selectedId=item.id;finishPlace("Línea vertical colocada en la vela seleccionada. Ya puedes mover la gráfica.");return;}
@@ -393,7 +403,7 @@
   function onPointerMove(event) {
     if(!drawingMode)return;
     const p=pointerXY(event); pointer=p;
-    if(editDrag&&editDrag.pointerId===event.pointerId){event.preventDefault();event.stopPropagation();updateEdit(p);}
+    if(editDrag&&editDrag.pointerId===event.pointerId){event.preventDefault();event.stopPropagation();p.x=Math.max(0,Math.min(paneWidth(),p.x));p.y=Math.max(0,Math.min(canvas.clientHeight,p.y));updateEdit(p);}
     redraw();
   }
   function updateEdit(p){
@@ -403,6 +413,13 @@
     const {original,mode,start}=editDrag;
     if(item.type==="horizontal"){item.price=point.price;return;}
     if(item.type==="vertical"){item.time=point.time;return;}
+    if(mode.startsWith("corner:")&&item.type==="rect"){
+      const ca=pointCoords(original.a),cb=pointCoords(original.b);if(!ca||!cb)return;
+      const leftTime=ca.x<=cb.x?"a":"b",rightTime=leftTime==="a"?"b":"a";
+      const topPrice=ca.y<=cb.y?"a":"b",bottomPrice=topPrice==="a"?"b":"a";
+      const corner=mode.slice(7),timeField=corner.endsWith("l")?leftTime:rightTime,priceField=corner.startsWith("t")?topPrice:bottomPrice;
+      item[timeField].time=point.time;item[priceField].price=point.price;return;
+    }
     if(mode==="a"||mode==="b"){item[mode]=point;return;}
     if(!start||!original.a||!original.b)return;
     const dt=point.time-start.time,dp=point.price-start.price;
@@ -427,5 +444,5 @@
     window.addEventListener("cryptolexuz:screen-change",()=>redraw());
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true}); else init();
-  window.CryptolexuzDrawings={version:"5",redraw,open:()=>{if(!active)toggleMenu();},close:()=>{if(active)toggleMenu();},getDrawings:()=>visibleDrawings().map(item=>({...item}))};
+  window.CryptolexuzDrawings={version:"6",redraw,open:()=>{if(!active)toggleMenu();},close:()=>{if(active)toggleMenu();},getDrawings:()=>visibleDrawings().map(item=>({...item}))};
 })();
