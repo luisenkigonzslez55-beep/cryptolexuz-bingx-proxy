@@ -1,5 +1,5 @@
-/* CRYPTOLEXUZ PRO — SERVER.JS V14 COMPLETO
-   API multi-exchange, precios WS y profundidad Bybit Level 2.
+/* CRYPTOLEXUZ — SERVER.JS V15 COMPLETO
+   API multi-exchange, métricas globales, precios WS y profundidad Bybit Level 2.
    Historial de profundidad en RAM: se pierde al reiniciar Render.
    No mezcla libros de diferentes exchanges ni inventa liquidez.
 */
@@ -9,6 +9,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { WebSocket, WebSocketServer } from 'ws';
+import { registerGlobalMarketRoutes } from './global-market-api.js';
 
 const app=express(),server=http.createServer(app);
 const PORT=Number(process.env.PORT||3000);
@@ -17,6 +18,7 @@ app.disable('x-powered-by');
 app.use(cors({origin:origin==='*'?'*':origin.split(',').map(x=>x.trim())}));
 app.use(express.json({limit:'32kb'}));
 app.use(express.static(path.join(process.cwd(),'public')));
+registerGlobalMarketRoutes(app);
 const EXCHANGES=['bingx','binance','bybit','okx'];
 const INTERVALS=new Set(['1m','3m','5m','15m','30m','1h','2h','4h','6h','8h','12h','1d','3d','1w','1M']);
 const HOSTS={bingx:'https://open-api.bingx.com',binanceSpot:'https://api.binance.com',binanceFutures:'https://fapi.binance.com',bybit:'https://api.bybit.com',okx:'https://www.okx.com'};
@@ -43,7 +45,7 @@ function handleError(res,e){console.error('[API]',e.message);if(!res.headersSent
 
 // Los feeds de precio y de profundidad se mantienen independientes.
 const feeds=new Map(),depthFeeds=new Map();
-app.get('/health',(_req,res)=>res.json({ok:true,service:'CRYPTOLEXUZ',version:'14.0',websocket:true,depthWebsocket:true,exchanges:EXCHANGES,activeFeeds:feeds.size,activeDepthFeeds:depthFeeds.size,uptimeSeconds:Math.floor(process.uptime())}));
+app.get('/health',(_req,res)=>res.json({ok:true,service:'CRYPTOLEXUZ',version:'15.0',websocket:true,depthWebsocket:true,globalMarketMetrics:true,exchanges:EXCHANGES,activeFeeds:feeds.size,activeDepthFeeds:depthFeeds.size,uptimeSeconds:Math.floor(process.uptime())}));
 app.get('/api/exchanges',(_req,res)=>res.json({ok:true,exchanges:EXCHANGES,markets:['spot','perpetual'],features:['ticker','klines','depth','websocket','bybit-depth-websocket']}));
 app.get('/api/market/:market/:type/:symbol',async(req,res)=>{try{const market=marketCheck(req.params.market),symbol=symbolCheck(req.params.symbol),type=req.params.type;if(!['ticker','klines'].includes(type))throw fail('Consulta inválida');const interval=intervalCheck(req.query.interval),limit=limitCheck(req.query.limit,500,100);const data=await getRaw('bingx',market,type,symbol,interval,limit);res.json({source:'BingX',market,symbol,interval,data,fetchedAt:new Date().toISOString()});}catch(e){handleError(res,e);}});
 app.get('/api/exchange/:exchange/:type/:symbol',async(req,res)=>{try{const exchange=exchangeCheck(req.params.exchange),market=marketCheck(req.query.market||'perpetual'),symbol=symbolCheck(req.params.symbol),type=req.params.type;if(!['ticker','klines','depth'].includes(type))throw fail('Consulta inválida');const tf=type==='klines'?intervalCheck(req.query.interval):'15m',limit=limitCheck(req.query.limit,type==='depth'?1000:300,type==='depth'?200:300),raw=await getRaw(exchange,market,type,symbol,tf,limit),data=type==='ticker'?normalizeTicker(exchange,raw):type==='klines'?normalizeKlines(exchange,raw):normalizeDepth(exchange,raw,limit);res.json({ok:true,exchange,market,symbol,type,data,fetchedAt:new Date().toISOString()});}catch(e){handleError(res,e);}});
@@ -78,4 +80,4 @@ feed.snapshot=snapshot;return feed;}
 wss.on('connection',(client,_req,config,mode='price')=>{const isDepth=mode==='depth',registry=isDepth?depthFeeds:feeds,key=feedKey(config);let feed=registry.get(key);const fresh=!feed;if(!feed)feed=isDepth?createDepthFeed(config):createFeed(config);clearTimeout(feed.idleTimer);feed.idleTimer=null;feed.clients.add(client);send(client,{type:isDepth?'depth-status':'status',status:'connecting',...config});if(isDepth){if(feed.synced)send(client,feed.snapshot());}else if(feed.lastPrice)send(client,{type:'price',...config,price:feed.lastPrice,source:'cached',timestamp:now()});if(fresh)feed.start();let cleaned=false;const cleanup=()=>{if(cleaned)return;cleaned=true;feed.clients.delete(client);if(!feed.clients.size&&!feed.stopped)feed.idleTimer=setTimeout(()=>{if(!feed.clients.size)feed.stop();},15000);};client.on('close',cleanup);client.on('error',cleanup);});
 server.on('upgrade',(req,socket,head)=>{try{const u=new URL(req.url,'http://localhost'),mode=u.pathname==='/ws'?'price':u.pathname==='/ws/depth'?'depth':null;if(!mode){socket.destroy();return;}const config={exchange:exchangeCheck(u.searchParams.get('exchange')||'bingx'),market:marketCheck(u.searchParams.get('market')||'perpetual'),symbol:symbolCheck(u.searchParams.get('symbol')||'BTC-USDT')};if(mode==='depth'&&config.exchange!=='bybit')throw fail('El WebSocket de profundidad V14 solo admite Bybit');wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws,req,config,mode));}catch(e){console.warn('[WS UPGRADE]',e.message);socket.destroy();}});
 server.on('error',e=>{console.error('[SERVER]',e);process.exitCode=1;});
-server.listen(PORT,'0.0.0.0',()=>console.log(`CRYPTOLEXUZ PRO V14 escuchando en puerto ${PORT}`));
+server.listen(PORT,'0.0.0.0',()=>console.log(`CRYPTOLEXUZ V15 escuchando en puerto ${PORT}`));
