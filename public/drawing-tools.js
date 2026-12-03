@@ -1,11 +1,11 @@
-/* CRYPTOLEXUZ — Herramientas de dibujo V1
+/* CRYPTOLEXUZ — Herramientas de dibujo V2
    Líneas táctiles, línea por precio manual y rectángulos transparentes.
    No ejecuta órdenes.
 */
 "use strict";
 (() => {
-  if (window.__CL_DRAWING_TOOLS_V1__) return;
-  window.__CL_DRAWING_TOOLS_V1__ = true;
+  if (window.__CL_DRAWING_TOOLS_V2__) return;
+  window.__CL_DRAWING_TOOLS_V2__ = true;
 
   const $ = id => document.getElementById(id);
   const STORE = "cryptolexuz-drawings-v1";
@@ -21,7 +21,7 @@
   };
 
   let chart = null, candle = null, rows = [], canvas = null, ctx = null;
-  let active = false, tool = "select", selectedId = null, draft = null, pointer = null;
+  let active = false, drawingMode = false, tool = "select", selectedId = null, draft = null, pointer = null;
   let observer = null, frame = 0, lastSelection = "";
   let drawings = readDrawings();
   let toolbar, pencil, priceInput, priceStatus, deleteButton;
@@ -73,8 +73,10 @@
   }
   function chooseTool(name, buttonEl) {
     tool = name;
+    drawingMode = name !== "select";
+    $("priceChartArea")?.classList.toggle("cl-drawing-active", drawingMode);
     toolbar.querySelectorAll("[data-draw-tool]").forEach(el => el.classList.toggle("active", el === buttonEl));
-    if (priceStatus) priceStatus.textContent = name === "select" ? "Toca una línea o un rectángulo para seleccionarlo; usa la papelera para borrarlo." : "Toca la gráfica para colocar la herramienta. Para tendencia, rayo y rectángulo, arrastra entre dos puntos.";
+    if (priceStatus) priceStatus.textContent = name === "select" ? "La gráfica queda libre para moverla y hacer zoom." : name === "erase" ? "Toca la línea o el rectángulo que quieras borrar." : name === "horizontal" ? "Toca una vez la gráfica para poner la línea horizontal. Después podrás mover la gráfica." : "Arrastra sobre la gráfica para colocar esta herramienta. Al terminar podrás moverla.";
     redraw();
   }
   function buildUI() {
@@ -92,12 +94,13 @@
     toolbar.className = "cl-draw-toolbar";
     toolbar.setAttribute("aria-label", "Herramientas de dibujo");
     const choices = [
-      ["select", "↖", "Seleccionar"],
+      ["select", "↖", "Mover"],
       ["trend", "／", "Tendencia"],
       ["ray", "↗", "Rayo"],
       ["horizontal", "━", "Horizontal"],
       ["vertical", "┃", "Vertical"],
-      ["rect", "▱", "Rectángulo"]
+      ["rect", "▱", "Rectángulo"],
+      ["erase", "⌫", "Borrar al tocar"]
     ];
     for (const [name, icon, label] of choices) {
       const b = button(icon + " " + label, label, () => chooseTool(name, b));
@@ -156,7 +159,8 @@
   function toggleMenu() {
     active = !active;
     toolbar.classList.toggle("is-open", active);
-    $("priceChartArea")?.classList.toggle("cl-drawing-active", active);
+    if (!active) drawingMode = false;
+    $("priceChartArea")?.classList.toggle("cl-drawing-active", drawingMode);
     pencil.classList.toggle("cl-draw-open", active);
     pencil.setAttribute("aria-expanded", String(active));
     if (!active) { draft = null; pointer = null; }
@@ -193,6 +197,8 @@
     const item = {id:makeId(),scope:scopeKey(),type:"horizontal",price};
     drawings.push(item); selectedId = item.id; saveDrawings(); updateDeleteButton();
     tool = "select";
+    drawingMode = false;
+    $("priceChartArea")?.classList.remove("cl-drawing-active");
     toolbar.querySelectorAll("[data-draw-tool]").forEach(el => el.classList.toggle("active", el.dataset.drawTool === "select"));
     priceStatus.textContent = "Línea horizontal creada en " + formatPrice(price) + ".";
     redraw();
@@ -304,7 +310,7 @@
     strokeLine(c.a,c.b,selected,false);
   }
   function drawCrosshair() {
-    if (!active || !pointer || !ctx) return;
+    if (!drawingMode || !pointer || !ctx) return;
     const width=paneWidth(),height=canvas.clientHeight;
     ctx.save(); ctx.strokeStyle="rgba(255,255,255,.78)"; ctx.lineWidth=1; ctx.setLineDash([4,4]);
     ctx.beginPath(); ctx.moveTo(pointer.x,0); ctx.lineTo(pointer.x,height); ctx.moveTo(0,pointer.y); ctx.lineTo(width,pointer.y); ctx.stroke(); ctx.setLineDash([]);
@@ -351,19 +357,24 @@
     return null;
   }
   function onPointerDown(event) {
-    if(!active||!chart||!candle)return;
+    if(!drawingMode||!chart||!candle)return;
     event.preventDefault(); event.stopPropagation();
     const p=pointerXY(event); pointer=p;
+    if(tool==="erase"){
+      const item=hitTest(p);
+      if(item){drawings=drawings.filter(drawing=>drawing.id!==item.id);if(selectedId===item.id)selectedId=null;saveDrawings();priceStatus.textContent="Dibujo borrado.";updateDeleteButton();redraw();}
+      return;
+    }
     if(tool==="select") {selectedId=hitTest(p)?.id||null; updateDeleteButton(); redraw(); return;}
     const first=pointAt(p.x,p.y); if(!first)return;
-    if(tool==="horizontal") {const item={id:makeId(),scope:scopeKey(),type:"horizontal",price:first.price};drawings.push(item);selectedId=item.id;finishPlace("Línea horizontal colocada en "+formatPrice(first.price)+".");return;}
-    if(tool==="vertical") {const item={id:makeId(),scope:scopeKey(),type:"vertical",time:first.time};drawings.push(item);selectedId=item.id;finishPlace("Línea vertical colocada en la vela seleccionada.");return;}
+    if(tool==="horizontal") {const item={id:makeId(),scope:scopeKey(),type:"horizontal",price:first.price};drawings.push(item);selectedId=item.id;finishPlace("Línea horizontal colocada en "+formatPrice(first.price)+". Ya puedes mover la gráfica.");return;}
+    if(tool==="vertical") {const item={id:makeId(),scope:scopeKey(),type:"vertical",time:first.time};drawings.push(item);selectedId=item.id;finishPlace("Línea vertical colocada en la vela seleccionada. Ya puedes mover la gráfica.");return;}
     draft={point:first,x:p.x,y:p.y,pointerId:event.pointerId};
     try{canvas.setPointerCapture(event.pointerId);}catch{}
     redraw();
   }
   function onPointerMove(event) {
-    if(!active)return;
+    if(!drawingMode)return;
     const p=pointerXY(event); pointer=p;
     if(draft&&draft.pointerId===event.pointerId){event.preventDefault();event.stopPropagation();}
     redraw();
@@ -375,13 +386,13 @@
     if(end){
       const item={id:makeId(),scope:scopeKey(),type:tool,a:start,b:end};
       if((tool==="rect"||tool==="trend"||tool==="ray")&&(Math.abs(p.x-draft.x)>5||Math.abs(p.y-draft.y)>5)){
-        drawings.push(item);selectedId=item.id;saveDrawings();finishPlace(tool==="rect"?"Rectángulo gris colocado.":tool==="ray"?"Rayo colocado.":"Línea de tendencia colocada.");
+        drawings.push(item);selectedId=item.id;saveDrawings();finishPlace((tool==="rect"?"Rectángulo gris colocado.":tool==="ray"?"Rayo colocado.":"Línea de tendencia colocada.")+" Ya puedes mover la gráfica.");
       } else {draft=null;priceStatus.textContent="Desliza entre dos puntos para dibujar "+(tool==="rect"?"el rectángulo":"la línea")+".";redraw();}
     }
     draft=null;
   }
   function onPointerCancel(){draft=null;redraw();}
-  function finishPlace(message){draft=null;saveDrawings();priceStatus.textContent=message;updateDeleteButton();redraw();}
+  function finishPlace(message){draft=null;drawingMode=false;$("priceChartArea")?.classList.remove("cl-drawing-active");saveDrawings();priceStatus.textContent=message;updateDeleteButton();redraw();}
 
   function init() {
     buildUI();
@@ -389,5 +400,5 @@
     window.addEventListener("cryptolexuz:screen-change",()=>redraw());
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true}); else init();
-  window.CryptolexuzDrawings={version:"1",redraw,open:()=>{if(!active)toggleMenu();},close:()=>{if(active)toggleMenu();},getDrawings:()=>visibleDrawings().map(item=>({...item}))};
+  window.CryptolexuzDrawings={version:"2",redraw,open:()=>{if(!active)toggleMenu();},close:()=>{if(active)toggleMenu();},getDrawings:()=>visibleDrawings().map(item=>({...item}))};
 })();
