@@ -1,11 +1,11 @@
-/* CRYPTOLEXUZ — Herramientas de dibujo V2
-   Líneas táctiles, línea por precio manual y rectángulos transparentes.
+/* CRYPTOLEXUZ — Herramientas de dibujo V4
+   Dibujo por dos toques, borrar dibujos guardados y rectángulos transparentes.
    No ejecuta órdenes.
 */
 "use strict";
 (() => {
-  if (window.__CL_DRAWING_TOOLS_V2__) return;
-  window.__CL_DRAWING_TOOLS_V2__ = true;
+  if (window.__CL_DRAWING_TOOLS_V4__) return;
+  window.__CL_DRAWING_TOOLS_V4__ = true;
 
   const $ = id => document.getElementById(id);
   const STORE = "cryptolexuz-drawings-v1";
@@ -58,7 +58,7 @@
       ".cl-draw-price input{width:100%;min-width:100px;height:38px;padding:0 9px;border:1px solid #525c73;border-radius:8px;background:#080b12;color:#fff;font-size:13px}",
       ".cl-draw-status{flex:1 1 100%;margin:0;color:#c6cce0;font:12px/1.4 system-ui}",
       "#clDrawingCanvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:18;pointer-events:none;touch-action:none}",
-      "#priceChartArea.cl-drawing-active #clDrawingCanvas{pointer-events:auto;cursor:crosshair}",
+      "#priceChartArea.cl-drawing-active #clDrawingCanvas{pointer-events:auto;cursor:default}",
       "@media(max-width:430px){.cl-draw-toolbar{gap:5px;padding:7px}.cl-draw-toolbar button{min-height:36px;padding:6px 8px;font-size:11px}.cl-draw-price{flex-basis:100%}}"
     ].join("\n");
     document.head.append(style);
@@ -73,22 +73,24 @@
   }
   function chooseTool(name, buttonEl) {
     tool = name;
+    draft = null;
+    pointer = null;
     drawingMode = name !== "select";
     $("priceChartArea")?.classList.toggle("cl-drawing-active", drawingMode);
     toolbar.querySelectorAll("[data-draw-tool]").forEach(el => el.classList.toggle("active", el === buttonEl));
-    if (priceStatus) priceStatus.textContent = name === "select" ? "La gráfica queda libre para moverla y hacer zoom." : name === "erase" ? "Toca la línea o el rectángulo que quieras borrar." : name === "horizontal" ? "Toca una vez la gráfica para poner la línea horizontal. Después podrás mover la gráfica." : "Arrastra sobre la gráfica para colocar esta herramienta. Al terminar podrás moverla.";
+    if (priceStatus) priceStatus.textContent = name === "select" ? "La gráfica queda libre para moverla y hacer zoom." : name === "erase" ? "Toca la línea o el rectángulo que quieras borrar." : name === "horizontal" ? "Toca una vez la gráfica para poner la línea horizontal. Después podrás mover la gráfica." : "Toca el punto inicial y luego el punto final. No arrastres.";
     redraw();
   }
   function buildUI() {
     if (pencil || !$("chartSection")) return;
     styles();
-    const actions = $("chartSection").querySelector(".chart-heading > div:last-child");
+    const actions = $("clChartActionsLeft");
     const settingsButton = $("clChartSettings");
     if (!actions || !settingsButton) return;
 
     pencil = button("✎", "Abrir herramientas de dibujo", toggleMenu, "cl-chart-gear cl-draw-pencil");
     pencil.setAttribute("aria-expanded", "false");
-    settingsButton.before(pencil);
+    actions.append(pencil);
 
     toolbar = document.createElement("div");
     toolbar.className = "cl-draw-toolbar";
@@ -145,7 +147,6 @@
     }
     canvas?.addEventListener("pointerdown", onPointerDown);
     canvas?.addEventListener("pointermove", onPointerMove);
-    canvas?.addEventListener("pointerup", onPointerUp);
     canvas?.addEventListener("pointercancel", onPointerCancel);
     if (window.ResizeObserver && area) {
       observer = new ResizeObserver(redraw);
@@ -168,11 +169,13 @@
   }
 
   function updateDeleteButton() {
-    if (deleteButton) deleteButton.disabled = !selectedId || !visibleDrawings().some(item => item.id === selectedId);
+    if (deleteButton) deleteButton.disabled = !visibleDrawings().length;
   }
   function deleteSelected() {
-    if (!selectedId) return;
-    drawings = drawings.filter(item => item.id !== selectedId);
+    const visible = visibleDrawings();
+    if (!visible.length) return;
+    const target = visible.find(item => item.id === selectedId) || visible.at(-1);
+    drawings = drawings.filter(item => item.id !== target.id);
     selectedId = null; saveDrawings(); updateDeleteButton();
     priceStatus.textContent = "Dibujo eliminado.";
     redraw();
@@ -309,13 +312,6 @@
     }
     strokeLine(c.a,c.b,selected,false);
   }
-  function drawCrosshair() {
-    if (!drawingMode || !pointer || !ctx) return;
-    const width=paneWidth(),height=canvas.clientHeight;
-    ctx.save(); ctx.strokeStyle="rgba(255,255,255,.78)"; ctx.lineWidth=1; ctx.setLineDash([4,4]);
-    ctx.beginPath(); ctx.moveTo(pointer.x,0); ctx.lineTo(pointer.x,height); ctx.moveTo(0,pointer.y); ctx.lineTo(width,pointer.y); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(pointer.x,pointer.y,3,0,Math.PI*2); ctx.fill(); ctx.restore();
-  }
   function drawPreview() {
     if (!draft || !pointer || !ctx) return;
     const end=pointAt(pointer.x,pointer.y); if (!end) return;
@@ -334,7 +330,7 @@
       frame=0; if(!canvas||!ctx||!chart||!candle)return;
       resizeCanvas(); ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
       for(const item of visibleDrawings())drawItem(item);
-      drawPreview(); drawCrosshair(); updateDeleteButton();
+      drawPreview(); updateDeleteButton();
     });
   }
   function pointerXY(event) {
@@ -366,30 +362,24 @@
       return;
     }
     if(tool==="select") {selectedId=hitTest(p)?.id||null; updateDeleteButton(); redraw(); return;}
+    if(p.x<0||p.x>paneWidth())return;
     const first=pointAt(p.x,p.y); if(!first)return;
     if(tool==="horizontal") {const item={id:makeId(),scope:scopeKey(),type:"horizontal",price:first.price};drawings.push(item);selectedId=item.id;finishPlace("Línea horizontal colocada en "+formatPrice(first.price)+". Ya puedes mover la gráfica.");return;}
     if(tool==="vertical") {const item={id:makeId(),scope:scopeKey(),type:"vertical",time:first.time};drawings.push(item);selectedId=item.id;finishPlace("Línea vertical colocada en la vela seleccionada. Ya puedes mover la gráfica.");return;}
-    draft={point:first,x:p.x,y:p.y,pointerId:event.pointerId};
-    try{canvas.setPointerCapture(event.pointerId);}catch{}
+    if(tool==="rect"||tool==="trend"||tool==="ray"){
+      if(!draft){draft={point:first};priceStatus.textContent="Punto inicial marcado. Ahora toca el punto final.";redraw();return;}
+      const item={id:makeId(),scope:scopeKey(),type:tool,a:draft.point,b:first};
+      drawings.push(item);selectedId=item.id;
+      finishPlace(tool==="rect"?"Rectángulo gris colocado.":tool==="ray"?"Rayo colocado.":"Línea de tendencia colocada.");
+      return;
+    }
+    draft={point:first};
     redraw();
   }
   function onPointerMove(event) {
     if(!drawingMode)return;
     const p=pointerXY(event); pointer=p;
-    if(draft&&draft.pointerId===event.pointerId){event.preventDefault();event.stopPropagation();}
     redraw();
-  }
-  function onPointerUp(event) {
-    if(!draft||draft.pointerId!==event.pointerId)return;
-    event.preventDefault();event.stopPropagation();
-    const p=pointerXY(event),end=pointAt(p.x,p.y),start=draft.point;
-    if(end){
-      const item={id:makeId(),scope:scopeKey(),type:tool,a:start,b:end};
-      if((tool==="rect"||tool==="trend"||tool==="ray")&&(Math.abs(p.x-draft.x)>5||Math.abs(p.y-draft.y)>5)){
-        drawings.push(item);selectedId=item.id;saveDrawings();finishPlace((tool==="rect"?"Rectángulo gris colocado.":tool==="ray"?"Rayo colocado.":"Línea de tendencia colocada.")+" Ya puedes mover la gráfica.");
-      } else {draft=null;priceStatus.textContent="Desliza entre dos puntos para dibujar "+(tool==="rect"?"el rectángulo":"la línea")+".";redraw();}
-    }
-    draft=null;
   }
   function onPointerCancel(){draft=null;redraw();}
   function finishPlace(message){draft=null;drawingMode=false;$("priceChartArea")?.classList.remove("cl-drawing-active");saveDrawings();priceStatus.textContent=message;updateDeleteButton();redraw();}
@@ -400,5 +390,5 @@
     window.addEventListener("cryptolexuz:screen-change",()=>redraw());
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true}); else init();
-  window.CryptolexuzDrawings={version:"2",redraw,open:()=>{if(!active)toggleMenu();},close:()=>{if(active)toggleMenu();},getDrawings:()=>visibleDrawings().map(item=>({...item}))};
+  window.CryptolexuzDrawings={version:"4",redraw,open:()=>{if(!active)toggleMenu();},close:()=>{if(active)toggleMenu();},getDrawings:()=>visibleDrawings().map(item=>({...item}))};
 })();
