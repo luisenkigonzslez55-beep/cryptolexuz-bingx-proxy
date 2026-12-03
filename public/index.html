@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="CRYPTOLEXUZ | Plataforma de Trading">
 <meta name="twitter:description" content="Análisis de criptomonedas, gráficas, indicadores y mapa de liquidez.">
 <title>CRYPTOLEXUZ | Plataforma de Trading</title>
-<!-- CRYPTOLEXUZ — INDEX.HTML V39 · APP V33 · UNIVERSO Y NAVEGACIÓN TÁCTIL -->
+<!-- CRYPTOLEXUZ — INDEX.HTML V61 · APP V53 · UNIVERSO Y NAVEGACIÓN TÁCTIL -->
 <link rel="stylesheet" href="styles.css?v=31">
 <style>
 [hidden]{display:none!important}.cl-screen{display:none;min-width:0}.cl-screen.cl-active{display:block}
@@ -133,6 +133,24 @@ body.cl-theme-open{overflow:hidden}
 #clSettingsOverlay .cl-settings-sheet{max-height:min(55dvh,560px);background:rgba(18,21,34,.93)}
 #clChartVisualSettings label{max-width:100%}
 .cl-order-list{display:grid;gap:8px;margin:12px 0}.cl-order-row{display:grid;grid-template-columns:minmax(80px,1fr) auto 38px;align-items:center;gap:8px;padding:9px 10px;border:1px solid #343b50;border-radius:12px;background:rgba(25,31,47,.8)}.cl-order-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:none;cursor:grab}.cl-order-visible{display:flex;align-items:center;gap:3px;font-size:12px}.cl-order-handle{width:36px;height:36px;border:1px solid #48516b;border-radius:9px;background:#202638;color:#d9c5ff;font-size:20px;touch-action:none;cursor:grab}.cl-order-row.is-dragging{opacity:.55;border-color:#bb52ff}.cl-order-row{touch-action:pan-y}
+
+/* Barra compacta de temporalidad y acciones, en una sola línea. */
+#clChartActionBar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;margin:8px 0 10px;position:relative;z-index:20}
+.cl-chart-action-left,.cl-chart-action-right{display:flex;align-items:center;gap:6px;min-width:0}
+#clIntervalToggle{height:36px;min-width:62px;padding:0 9px;display:flex;align-items:center;justify-content:space-between;gap:7px;border:1px solid #9a53e8;border-radius:10px;background:#191625;color:#f5edff;font-size:13px}
+.cl-timeframe-picker{position:relative;display:flex;align-items:center}
+.cl-timeframe-popover{position:absolute;z-index:120;left:0;top:calc(100% + 6px);display:flex;flex-wrap:nowrap;gap:5px;max-width:min(88vw,520px);overflow-x:auto;padding:7px;border:1px solid #54446d;border-radius:11px;background:rgba(15,18,29,.98);box-shadow:0 10px 28px #000b;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+.cl-timeframe-popover{scrollbar-width:none}.cl-timeframe-popover::-webkit-scrollbar{display:none}
+.cl-timeframe-popover[hidden]{display:none!important}
+.cl-timeframe-popover button{flex:0 0 auto;min-width:37px;height:32px;padding:0 7px;border:1px solid #394157;border-radius:8px;background:#202638;color:#edf0f8;font-size:12px}
+.cl-timeframe-popover button.active{border-color:#c477ff;background:#48216c;color:#fff}
+.cl-chart-action-right button{width:35px;height:35px;padding:0;display:grid;place-items:center;border:1px solid #45435b;border-radius:9px;background:rgba(45,37,64,.8);color:#f4eaff;font-size:18px;line-height:1}
+.cl-chart-action-right .cl-chart-gear{width:38px;height:38px;border-radius:50%;font-size:20px}
+.cl-chart-action-left .cl-draw-pencil{width:36px;height:36px;font-size:18px}
+.chart-heading{margin-bottom:2px}
+.chart-help-row{margin:5px 0 8px}
+#clInternalIntervalField{display:none!important}
+@media(max-width:390px){#clChartActionBar{gap:4px}.cl-chart-action-left,.cl-chart-action-right{gap:4px}.cl-chart-action-right button{width:32px;height:32px}.cl-chart-action-right .cl-chart-gear{width:35px;height:35px}#clIntervalToggle{min-width:56px;height:34px;padding:0 7px}}
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=8"></script>
@@ -147,7 +165,7 @@ body.cl-theme-open{overflow:hidden}
 <script defer src="scalping-rapido.js?v=5"></script>
 <script defer src="range-boxes.js?v=8"></script>
 <script defer src="volume-profile.js?v=7"></script>
-<script defer src="drawing-tools.js?v=2"></script>
+<script defer src="drawing-tools.js?v=4"></script>
 <script defer src="mercado-pro.js?v=3"></script>
 <script defer src="mercados-live.js?v=2"></script>
 </head>
@@ -186,7 +204,18 @@ body.cl-theme-open{overflow:hidden}
 
 </div><div class="market-price"><strong id="price">—</strong><span id="change">—</span></div><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div></div></div></section>
 <section id="chartSection" class="chart-card">
-<div class="chart-heading"><div><h2 id="chartTitle">BTC-USDT · 15m</h2><small>VELAS · MEDIAS · VOLUMEN · INDICADORES</small></div><div style="display:flex;align-items:center;gap:6px;margin-left:auto"><label class="compact-field"><select aria-label="Temporalidad" id="interval"><option value="1m">1 minuto</option><option value="3m">3 minutos</option><option value="5m">5 minutos</option><option value="15m" selected>15 minutos</option><option value="30m">30 minutos</option><option value="1h">1 hora</option><option value="2h">2 horas</option><option value="4h">4 horas</option><option value="6h">6 horas</option><option value="8h">8 horas</option><option value="12h">12 horas</option><option value="1d">1 día</option><option value="3d">3 días</option><option value="1w">1 semana</option><option value="1M">1 mes</option></select></label><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div></div>
+<div class="chart-heading"><div><h2 id="chartTitle">BTC-USDT · 15m</h2><small>VELAS · MEDIAS · VOLUMEN · INDICADORES</small></div></div>
+<div id="clChartActionBar" class="cl-chart-actionbar" aria-label="Controles de gráfica">
+  <div id="clChartActionsLeft" class="cl-chart-action-left">
+    <div class="cl-timeframe-picker"><button id="clIntervalToggle" type="button" aria-label="Elegir temporalidad" aria-expanded="false"><span id="clIntervalLabel">15m</span><span aria-hidden="true">⌄</span></button>
+      <div id="clTfMenu" class="cl-timeframe-popover" hidden aria-label="Temporalidades">
+        <button type="button" data-tf="1m">1m</button><button type="button" data-tf="3m">3m</button><button type="button" data-tf="5m">5m</button><button type="button" data-tf="15m">15m</button><button type="button" data-tf="30m">30m</button><button type="button" data-tf="1h">1h</button><button type="button" data-tf="2h">2h</button><button type="button" data-tf="4h">4h</button><button type="button" data-tf="6h">6h</button><button type="button" data-tf="8h">8h</button><button type="button" data-tf="12h">12h</button><button type="button" data-tf="1d">1d</button><button type="button" data-tf="3d">3d</button><button type="button" data-tf="1w">1w</button><button type="button" data-tf="1M">1M</button>
+      </div>
+    </div>
+  </div>
+  <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar gráfica" title="Actualizar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
+</div>
+<label id="clInternalIntervalField" hidden><select aria-label="Temporalidad" id="interval"><option value="1m">1 minuto</option><option value="3m">3 minutos</option><option value="5m">5 minutos</option><option value="15m" selected>15 minutos</option><option value="30m">30 minutos</option><option value="1h">1 hora</option><option value="2h">2 horas</option><option value="4h">4 horas</option><option value="6h">6 horas</option><option value="8h">8 horas</option><option value="12h">12 horas</option><option value="1d">1 día</option><option value="3d">3 días</option><option value="1w">1 semana</option><option value="1M">1 mes</option></select></label>
 <div class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><button class="cl-chip" type="button" data-chart-view="coin">Info de la moneda</button><button class="cl-chip" type="button" data-chart-view="info">Información</button></div>
 <div id="clGraphContent">
 <div class="cl-chart-control-stack" id="clTradingControlRows">
@@ -197,7 +226,7 @@ body.cl-theme-open{overflow:hidden}
 <div class="cl-control-row"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
 </div></div></div>
-<div class="chart-controls"><button id="refresh" type="button">↻ Actualizar</button><button id="chartReset" type="button">⟲ Restablecer</button><span id="chartTouchStatus" class="chart-control-note">Desliza las velas y utiliza dos dedos para el zoom.</span></div>
+<div class="chart-controls chart-help-row"><span id="chartTouchStatus" class="chart-control-note">Desliza las velas y utiliza dos dedos para el zoom.</span></div>
 <div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas></div>
 <div class="volume-section"><div class="volume-heading"><strong>Volumen</strong><span id="volumeLabel">BTC</span></div><div id="volumeChart"></div><p id="volumeInterpretation">Esperando volumen...</p></div>
 <div id="rsiSection" class="oscillator-section"><div class="oscillator-heading"><strong>RSI 14</strong><span id="rsiChartValue">—</span></div><div id="rsiChart"></div><p id="rsiInterpretation">Esperando RSI...</p><button id="rsiSpeak" type="button" disabled>🔊 Escuchar RSI</button></div>
@@ -322,8 +351,11 @@ function selectAsset(asset){const symbol=$("symbol"),market=$("market"),exchange
 function renderMarkets(){const host=$("clMarketList");if(!host)return;const term=($("clMarketSearch")?.value||"").trim().toLowerCase();const fragment=document.createDocumentFragment();let count=0;for(const asset of assets){if(!asset.name.toLowerCase().includes(term)&&!asset.id.toLowerCase().includes(term))continue;if(marketFilter==="favorites"&&!favorites.includes(asset.id))continue;if(marketFilter==="commodities"&&!asset.commodity)continue;if(["spot","perpetual"].includes(marketFilter)&&asset.commodity)continue;const row=document.createElement("div");row.className="cl-market-row";row.dataset.symbol=asset.id;const star=document.createElement("button");star.type="button";star.className="cl-favorite";const favorite=favorites.includes(asset.id);star.classList.toggle("is-favorite",favorite);star.textContent=favorite?"★":"☆";star.setAttribute("aria-label",(favorite?"Quitar de":"Agregar a")+" favoritos: "+asset.name);star.addEventListener("click",()=>{favorites=favorites.includes(asset.id)?favorites.filter(x=>x!==asset.id):[...favorites,asset.id];saveFavorites();renderMarkets();});const open=document.createElement("button");open.type="button";open.className="cl-market-open";open.setAttribute("aria-label","Abrir gráfica de "+asset.name);const name=document.createElement("span");name.className="cl-asset-name";const icon=document.createElement("span");icon.className="cl-asset-icon";icon.textContent=asset.icon;const label=document.createElement("span");label.className="cl-asset-label";const strong=document.createElement("strong");strong.textContent=asset.name;const small=document.createElement("small");small.textContent=asset.commodity?"Commodities · Futuros":marketFilter==="spot"?"Spot":marketFilter==="perpetual"?"Perpetuos":"Perpetuos / Spot";label.append(strong,small);name.append(icon,label);const price=document.createElement("span");price.className="cl-market-price";price.textContent="—";const change=document.createElement("span");change.className="cl-market-change";change.textContent="—%";open.append(name,price,change);open.addEventListener("click",()=>selectAsset(asset));row.append(star,open);fragment.appendChild(row);count++;}host.replaceChildren(fragment);if($("clMarketListStatus"))$("clMarketListStatus").textContent=count?"Consultando precios reales de mercado...":"No se encontraron activos.";window.dispatchEvent(new CustomEvent("cryptolexuz:markets-rendered",{detail:{filter:marketFilter,count}}));}
 $("clMarketSearch")?.addEventListener("input",renderMarkets);
 qa("[data-market-filter]").forEach(b=>b.addEventListener("click",()=>{marketFilter=b.dataset.marketFilter;qa("[data-market-filter]").forEach(x=>x.classList.toggle("active",x===b));renderMarkets();}));
-function syncTimeframes(){const interval=$("interval");if(!interval)return;qa("[data-tf]").forEach(b=>{const active=b.dataset.tf===interval.value;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});}
+function syncTimeframes(){const interval=$("interval");if(!interval)return;qa("[data-tf]").forEach(b=>{const active=b.dataset.tf===interval.value;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});if($("clIntervalLabel"))$("clIntervalLabel").textContent=interval.value;if($("clIntervalToggle"))$("clIntervalToggle").setAttribute("aria-expanded",String(!$("clTfMenu")?.hidden));}
 $("interval")?.addEventListener("change",syncTimeframes);
+$("clIntervalToggle")?.addEventListener("click",()=>{const menu=$("clTfMenu");if(!menu)return;menu.hidden=!menu.hidden;$("clIntervalToggle").setAttribute("aria-expanded",String(!menu.hidden));});
+qa("#clTfMenu [data-tf]").forEach(button=>button.addEventListener("click",()=>{if($("clTfMenu"))$("clTfMenu").hidden=true;syncTimeframes();}));
+document.addEventListener("click",event=>{if(!event.target.closest("#clChartActionBar")&&$("clTfMenu")){ $("clTfMenu").hidden=true;$("clIntervalToggle")?.setAttribute("aria-expanded","false");}});
 qa("[data-chart-view]").forEach(b=>b.addEventListener("click",()=>{qa("[data-chart-view]").forEach(x=>x.classList.toggle("active",x===b));const v=b.dataset.chartView;$("clGraphContent").hidden=v!=="graph";$("clCoinContent").hidden=v!=="coin";$("clInfoContent").hidden=v!=="info";if(v==="graph")refreshCharts();}));
 qa("[data-book]").forEach(b=>b.addEventListener("click",()=>{const type=b.dataset.book;qa("[data-book]").forEach(x=>x.classList.toggle("active",x===b));if($("clBookView"))$("clBookView").hidden=type!=="book";if($("clBookAlternate")){$("clBookAlternate").hidden=type==="book";$("clBookAlternate").textContent=type==="trades"?"Trades: pendiente de integrar un flujo de operaciones ejecutadas.":type==="depth"?"Profundidad: consulta el libro de órdenes para ver los niveles disponibles.":"";}window.dispatchEvent(new CustomEvent("cryptolexuz:book-view",{detail:{view:type}}));}));
 for(const id of ["clLongInfo","clShortInfo"])$(id)?.addEventListener("click",()=>activateTab("scanner","clTradePlansHost"));
@@ -468,7 +500,7 @@ function init(){
 function installHorizontalNavigation(){
   const order=VALID_TABS;
   let gesture=null;
-  const interactive="button,a,input,select,textarea,label,summary,[role=slider],[contenteditable],.cl-timeframes,.cl-indicator-strip,.cl-pattern-strip,.table-wrap,#priceChartArea,#chart,#volumeChart,#rsiChart,#adxChart,#aoChart,#squeezeChart,#liquidityMap,#clVpCanvas,#zonesCanvas,.cl-theme-wheel,.cl-theme-sv";
+  const interactive="button,a,input,select,textarea,label,summary,[role=slider],[contenteditable],.cl-timeframes,.cl-indicator-strip,.cl-pattern-strip,.table-wrap,#priceChartArea,#chart,#volumeChart,#rsiChart,#adxChart,#aoChart,#squeezeChart,#liquidityMap,#clVpCanvas,#zonesCanvas,#clTfMenu,.cl-theme-wheel,.cl-theme-sv";
   document.addEventListener("touchstart",event=>{
     gesture=null;
     if(event.touches.length!==1)return;
