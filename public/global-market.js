@@ -1,11 +1,11 @@
-/* CRYPTOLEXUZ — Dominancia y capitalización global V5
+/* CRYPTOLEXUZ — Dominancia y capitalización global V6
    Panel independiente para BTC.D, USDT.D, TOTAL2 y TOTAL3.
    No ejecuta órdenes ni genera señales.
 */
 (() => {
   'use strict';
-  if (window.__CL_GLOBAL_MARKET_V5__) return;
-  window.__CL_GLOBAL_MARKET_V5__ = true;
+  if (window.__CL_GLOBAL_MARKET_V6__) return;
+  window.__CL_GLOBAL_MARKET_V6__ = true;
 
   const METRICS = {
     btcDominance: { label: 'BTC.D', short: 'Dominancia BTC', color: '#f3a712', unit: 'percent' },
@@ -79,7 +79,7 @@
     return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 0 });
   }
   function formatMetric(value, unit) {
-    if (!Number.isFinite(Number(value))) return '—';
+    if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return '—';
     return unit === 'percent' ? Number(value).toFixed(2) + '%' : compactUSD(value);
   }
   function setStatus(message, isError = false, id = 'clGlobalMarketStatus') {
