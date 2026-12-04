@@ -1,4 +1,4 @@
-/* CRYPTOLEXUZ — API de dominancia y capitalización global V4
+/* CRYPTOLEXUZ — API de dominancia y capitalización global V5
    Actual: CoinGecko con respaldo CoinMarketCap keyless.
    Histórico: CoinGecko Pro. Las claves se leen solo del entorno de Render.
    No ejecuta operaciones ni genera señales.
@@ -120,27 +120,26 @@ async function fetchCoinGeckoLatest() {
   };
 }
 
-function coinMarketCapRow(response, id) {
+function coinMarketCapRow(response, id, symbol = '') {
   const data = response?.data;
-  if (Array.isArray(data)) return data.find(row => String(row?.id) === String(id));
-  return data?.[String(id)] || null;
+  const rows = Array.isArray(data) ? data : Object.values(data || {}).flatMap(value => Array.isArray(value) ? value : [value]);
+  return rows.find(row => String(row?.id) === String(id) || (symbol && String(row?.symbol).toUpperCase() === symbol)) || null;
 }
 
 async function fetchCoinMarketCapLatest() {
   const globalResponse = await coinMarketCap('/v1/global-metrics/quotes/latest', { convert: 'USD' });
-  let quotesResponse = null;
+  let usdt = null;
   try {
-    quotesResponse = await coinMarketCap('/v3/cryptocurrency/quotes/latest', { id: '1,1027,825', convert: 'USD' });
+    const usdtResponse = await coinMarketCap('/v3/cryptocurrency/quotes/latest', { id: '825', convert: 'USD' });
+    usdt = number(coinMarketCapRow(usdtResponse, 825, 'USDT')?.quote?.USD?.market_cap);
   } catch (error) {
-    console.warn('[GLOBAL MARKET] CoinMarketCap global metrics sí respondió; faltó la cotización individual:', error.message);
+    console.warn('[GLOBAL MARKET] CoinMarketCap global metrics sí respondió; faltó la cotización de USDT:', error.message);
   }
   const global = globalResponse?.data;
   const total = number(global?.quote?.USD?.total_market_cap);
-  const btcRow = coinMarketCapRow(quotesResponse, 1), ethRow = coinMarketCapRow(quotesResponse, 1027);
   const btcPct = number(global?.btc_dominance), ethPct = number(global?.eth_dominance);
-  const btc = number(btcRow?.quote?.USD?.market_cap) ?? (btcPct > 0 && total > 0 ? total * btcPct / 100 : null);
-  const eth = number(ethRow?.quote?.USD?.market_cap) ?? (ethPct > 0 && total > 0 ? total * ethPct / 100 : null);
-  const usdt = number(coinMarketCapRow(quotesResponse, 825)?.quote?.USD?.market_cap);
+  const btc = btcPct > 0 && total > 0 ? total * btcPct / 100 : null;
+  const eth = ethPct > 0 && total > 0 ? total * ethPct / 100 : null;
   if (!(total > 0) || !(btc > 0)) {
     throw apiError('CoinMarketCap no entregó la capitalización total y la dominancia de BTC.', 502);
   }
