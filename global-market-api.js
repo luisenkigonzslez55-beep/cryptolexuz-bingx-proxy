@@ -1,9 +1,12 @@
-/* CRYPTOLEXUZ — API de dominancia y capitalización global
-   Fuente: CoinGecko. Las claves se leen solo del entorno de Render.
+/* CRYPTOLEXUZ — API de dominancia y capitalización global V2
+   Actual: CoinGecko con respaldo CoinMarketCap keyless.
+   Histórico: CoinGecko Pro. Las claves se leen solo del entorno de Render.
    No ejecuta operaciones ni genera señales.
 */
 const API_DEMO = 'https://api.coingecko.com/api/v3';
 const API_PRO = 'https://pro-api.coingecko.com/api/v3';
+const API_CMC_PUBLIC = 'https://pro-api.coinmarketcap.com/public-api';
+const API_CMC = 'https://pro-api.coinmarketcap.com';
 const ids = ['bitcoin', 'ethereum', 'tether'];
 const allowedDays = new Set(['1', '7', '30', '90', '365']);
 const number = value => Number.isFinite(Number(value)) ? Number(value) : null;
@@ -46,7 +49,35 @@ async function coinGecko(path, params = {}, historical = false) {
   catch { throw apiError('CoinGecko devolvió datos con formato no válido.', 502); }
 }
 
-function buildMetrics(globalResponse, marketRows) {
+async function coinMarketCap(path, params = {}) {
+  const apiKey = String(process.env.COINMARKETCAP_API_KEY || '').trim();
+  const base = apiKey ? API_CMC : API_CMC_PUBLIC;
+  const url = new URL(String(path).replace(/^\/+/, ''), base + '/');
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+  }
+  const headers = { Accept: 'application/json' };
+  if (apiKey) headers['X-CMC_PRO_API_KEY'] = apiKey;
+  let response;
+  try {
+    response = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
+  } catch (error) {
+    throw apiError(error?.name === 'TimeoutError' ? 'CoinMarketCap tardó demasiado en responder.' : 'No se pudo conectar con CoinMarketCap.', 502);
+  }
+  if (!response.ok) {
+    if (response.status === 429) throw apiError('CoinMarketCap limitó temporalmente las consultas públicas. Inténtalo más tarde.', 429);
+    throw apiError(`CoinMarketCap respondió HTTP ${response.status}.`, 502);
+  }
+  let result;
+  try { result = await response.json(); }
+  catch { throw apiError('CoinMarketCap devolvió datos con formato no válido.', 502); }
+  if (Number(result?.status?.error_code || 0) !== 0) {
+    throw apiError(String(result?.status?.error_message || 'CoinMarketCap no pudo entregar datos actuales.'), 502);
+  }
+  return result;
+}
+
+function buildMetrics(globalResponse, marketRows, source = 'CoinGecko') {
   const total = number(globalResponse?.data?.total_market_cap?.usd);
   const byId = new Map((Array.isArray(marketRows) ? marketRows : []).map(row => [row.id, number(row.market_cap)]));
   const btc = byId.get('bitcoin'), eth = byId.get('ethereum'), usdt = byId.get('tether');
@@ -62,18 +93,64 @@ function buildMetrics(globalResponse, marketRows) {
     usdtDominance: usdt / total * 100,
     total2: Math.max(0, total - btc),
     total3: Math.max(0, total - btc - eth),
-    source: 'CoinGecko',
+    source,
     updatedAt: number(globalResponse?.data?.updated_at) ? new Date(Number(globalResponse.data.updated_at) * 1000).toISOString() : null,
     fetchedAt: new Date().toISOString()
   };
 }
 
-async function fetchLatest() {
+async function fetchCoinGeckoLatest() {
   const [globalResponse, marketRows] = await Promise.all([
     coinGecko('/global'),
     coinGecko('/coins/markets', { vs_currency: 'usd', ids: ids.join(','), per_page: 3, page: 1, sparkline: false, precision: 'full' })
   ]);
   return buildMetrics(globalResponse, marketRows);
+}
+
+function coinMarketCapRow(response, id) {
+  const data = response?.data;
+  if (Array.isArray(data)) return data.find(row => String(row?.id) === String(id));
+  return data?.[String(id)] || null;
+}
+
+async function fetchCoinMarketCapLatest() {
+  const [globalResponse, quotesResponse] = await Promise.all([
+    coinMarketCap('/v1/global-metrics/quotes/latest', { convert: 'USD' }),
+    coinMarketCap('/v3/cryptocurrency/quotes/latest', { id: '1,1027,825', convert: 'USD' })
+  ]);
+  const global = globalResponse?.data;
+  const total = number(global?.quote?.USD?.total_market_cap);
+  const btc = number(coinMarketCapRow(quotesResponse, 1)?.quote?.USD?.market_cap);
+  const eth = number(coinMarketCapRow(quotesResponse, 1027)?.quote?.USD?.market_cap);
+  const usdt = number(coinMarketCapRow(quotesResponse, 825)?.quote?.USD?.market_cap);
+  if (!(total > 0) || !(btc > 0) || !(eth > 0) || !(usdt > 0)) {
+    throw apiError('CoinMarketCap no entregó todas las capitalizaciones necesarias para las cuatro métricas.', 502);
+  }
+  const stamp = global?.last_updated || globalResponse?.status?.timestamp || null;
+  return {
+    totalMarketCap: total,
+    btcMarketCap: btc,
+    ethMarketCap: eth,
+    usdtMarketCap: usdt,
+    btcDominance: btc / total * 100,
+    usdtDominance: usdt / total * 100,
+    total2: Math.max(0, total - btc),
+    total3: Math.max(0, total - btc - eth),
+    source: 'CoinMarketCap',
+    updatedAt: stamp && Number.isFinite(Date.parse(stamp)) ? new Date(stamp).toISOString() : null,
+    fetchedAt: new Date().toISOString()
+  };
+}
+
+async function fetchLatest() {
+  try { return await fetchCoinGeckoLatest(); }
+  catch (primaryError) {
+    console.warn('[GLOBAL MARKET] CoinGecko falló; probando CoinMarketCap:', primaryError.message);
+    try { return await fetchCoinMarketCapLatest(); }
+    catch (fallbackError) {
+      throw apiError(`No se pudieron cargar las métricas actuales. CoinGecko: ${primaryError.message} CoinMarketCap: ${fallbackError.message}`, fallbackError.status || primaryError.status || 502);
+    }
+  }
 }
 
 function latestHandler(_req, res) {
