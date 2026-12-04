@@ -1,4 +1,4 @@
-/* CRYPTOLEXUZ — API de dominancia y capitalización global V3
+/* CRYPTOLEXUZ — API de dominancia y capitalización global V4
    Actual: CoinGecko con respaldo CoinMarketCap keyless.
    Histórico: CoinGecko Pro. Las claves se leen solo del entorno de Render.
    No ejecuta operaciones ni genera señales.
@@ -9,7 +9,7 @@ const API_CMC_PUBLIC = 'https://pro-api.coinmarketcap.com/public-api';
 const API_CMC = 'https://pro-api.coinmarketcap.com';
 const ids = ['bitcoin', 'ethereum', 'tether'];
 const allowedDays = new Set(['1', '7', '30', '90', '365']);
-const number = value => Number.isFinite(Number(value)) ? Number(value) : null;
+const number = value => value === null || value === undefined || value === '' ? null : Number.isFinite(Number(value)) ? Number(value) : null;
 
 let latestCache = { expires: 0, value: null, pending: null };
 const historyCache = new Map();
@@ -106,13 +106,13 @@ async function fetchCoinGeckoLatest() {
   const percentages = market?.market_cap_percentage || {};
   const btcPct = number(percentages.bitcoin), ethPct = number(percentages.ethereum);
   const usdtPct = number(percentages.tether ?? percentages.usdt);
-  if (!(total > 0) || !(btcPct > 0) || !(ethPct > 0) || !(usdtPct > 0)) {
-    throw apiError('CoinGecko no incluyó capitalización total y porcentajes de BTC, ETH y USDT en la respuesta global.', 502);
+  if (!(total > 0) || !(btcPct > 0) || !(ethPct > 0)) {
+    throw apiError('CoinGecko no incluyó capitalización total y porcentajes de BTC y ETH en la respuesta global.', 502);
   }
-  const btc = total * btcPct / 100, eth = total * ethPct / 100, usdt = total * usdtPct / 100;
+  const btc = total * btcPct / 100, eth = total * ethPct / 100, usdt = usdtPct > 0 ? total * usdtPct / 100 : null;
   return {
     totalMarketCap: total, btcMarketCap: btc, ethMarketCap: eth, usdtMarketCap: usdt,
-    btcDominance: btcPct, usdtDominance: usdtPct,
+    btcDominance: btcPct, usdtDominance: usdtPct > 0 ? usdtPct : null,
     total2: Math.max(0, total - btc), total3: Math.max(0, total - btc - eth),
     source: 'CoinGecko Global',
     updatedAt: number(market?.updated_at) ? new Date(Number(market.updated_at) * 1000).toISOString() : null,
@@ -127,17 +127,22 @@ function coinMarketCapRow(response, id) {
 }
 
 async function fetchCoinMarketCapLatest() {
-  const [globalResponse, quotesResponse] = await Promise.all([
-    coinMarketCap('/v1/global-metrics/quotes/latest', { convert: 'USD' }),
-    coinMarketCap('/v3/cryptocurrency/quotes/latest', { id: '1,1027,825', convert: 'USD' })
-  ]);
+  const globalResponse = await coinMarketCap('/v1/global-metrics/quotes/latest', { convert: 'USD' });
+  let quotesResponse = null;
+  try {
+    quotesResponse = await coinMarketCap('/v3/cryptocurrency/quotes/latest', { id: '1,1027,825', convert: 'USD' });
+  } catch (error) {
+    console.warn('[GLOBAL MARKET] CoinMarketCap global metrics sí respondió; faltó la cotización individual:', error.message);
+  }
   const global = globalResponse?.data;
   const total = number(global?.quote?.USD?.total_market_cap);
-  const btc = number(coinMarketCapRow(quotesResponse, 1)?.quote?.USD?.market_cap);
-  const eth = number(coinMarketCapRow(quotesResponse, 1027)?.quote?.USD?.market_cap);
+  const btcRow = coinMarketCapRow(quotesResponse, 1), ethRow = coinMarketCapRow(quotesResponse, 1027);
+  const btcPct = number(global?.btc_dominance), ethPct = number(global?.eth_dominance);
+  const btc = number(btcRow?.quote?.USD?.market_cap) ?? (btcPct > 0 && total > 0 ? total * btcPct / 100 : null);
+  const eth = number(ethRow?.quote?.USD?.market_cap) ?? (ethPct > 0 && total > 0 ? total * ethPct / 100 : null);
   const usdt = number(coinMarketCapRow(quotesResponse, 825)?.quote?.USD?.market_cap);
-  if (!(total > 0) || !(btc > 0) || !(eth > 0) || !(usdt > 0)) {
-    throw apiError('CoinMarketCap no entregó todas las capitalizaciones necesarias para las cuatro métricas.', 502);
+  if (!(total > 0) || !(btc > 0)) {
+    throw apiError('CoinMarketCap no entregó la capitalización total y la dominancia de BTC.', 502);
   }
   const stamp = global?.last_updated || globalResponse?.status?.timestamp || null;
   return {
@@ -145,10 +150,10 @@ async function fetchCoinMarketCapLatest() {
     btcMarketCap: btc,
     ethMarketCap: eth,
     usdtMarketCap: usdt,
-    btcDominance: btc / total * 100,
-    usdtDominance: usdt / total * 100,
+    btcDominance: btcPct > 0 ? btcPct : btc / total * 100,
+    usdtDominance: usdt > 0 ? usdt / total * 100 : null,
     total2: Math.max(0, total - btc),
-    total3: Math.max(0, total - btc - eth),
+    total3: eth > 0 ? Math.max(0, total - btc - eth) : null,
     source: 'CoinMarketCap',
     updatedAt: stamp && Number.isFinite(Date.parse(stamp)) ? new Date(stamp).toISOString() : null,
     fetchedAt: new Date().toISOString()
