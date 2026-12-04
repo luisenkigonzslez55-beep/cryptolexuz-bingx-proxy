@@ -1,4 +1,4 @@
-/* CRYPTOLEXUZ — API de dominancia y capitalización global V2
+/* CRYPTOLEXUZ — API de dominancia y capitalización global V3
    Actual: CoinGecko con respaldo CoinMarketCap keyless.
    Histórico: CoinGecko Pro. Las claves se leen solo del entorno de Render.
    No ejecuta operaciones ni genera señales.
@@ -100,11 +100,24 @@ function buildMetrics(globalResponse, marketRows, source = 'CoinGecko') {
 }
 
 async function fetchCoinGeckoLatest() {
-  const [globalResponse, marketRows] = await Promise.all([
-    coinGecko('/global'),
-    coinGecko('/coins/markets', { vs_currency: 'usd', ids: ids.join(','), per_page: 3, page: 1, sparkline: false, precision: 'full' })
-  ]);
-  return buildMetrics(globalResponse, marketRows);
+  const response = await coinGecko('/global');
+  const market = response?.data;
+  const total = number(market?.total_market_cap?.usd);
+  const percentages = market?.market_cap_percentage || {};
+  const btcPct = number(percentages.bitcoin), ethPct = number(percentages.ethereum);
+  const usdtPct = number(percentages.tether ?? percentages.usdt);
+  if (!(total > 0) || !(btcPct > 0) || !(ethPct > 0) || !(usdtPct > 0)) {
+    throw apiError('CoinGecko no incluyó capitalización total y porcentajes de BTC, ETH y USDT en la respuesta global.', 502);
+  }
+  const btc = total * btcPct / 100, eth = total * ethPct / 100, usdt = total * usdtPct / 100;
+  return {
+    totalMarketCap: total, btcMarketCap: btc, ethMarketCap: eth, usdtMarketCap: usdt,
+    btcDominance: btcPct, usdtDominance: usdtPct,
+    total2: Math.max(0, total - btc), total3: Math.max(0, total - btc - eth),
+    source: 'CoinGecko Global',
+    updatedAt: number(market?.updated_at) ? new Date(Number(market.updated_at) * 1000).toISOString() : null,
+    fetchedAt: new Date().toISOString()
+  };
 }
 
 function coinMarketCapRow(response, id) {
@@ -167,7 +180,10 @@ function latestHandler(_req, res) {
   }
   latestCache.pending.then(data => res.json({ ok: true, data, cacheSeconds: 600 })).catch(error => {
     console.error('[GLOBAL MARKET]', error.message);
-    if (!res.headersSent) res.status(error.status || 502).json({ ok: false, error: error.message });
+    if (!res.headersSent) {
+      if (latestCache.value) return res.json({ ok: true, data: { ...latestCache.value, stale: true, warning: error.message }, cacheSeconds: 0 });
+      res.status(error.status || 502).json({ ok: false, error: error.message });
+    }
   });
 }
 
