@@ -100,24 +100,33 @@
     latestBusy = true;
     try {
       const data = await json('/api/global-market/latest');
-      const values = { btcDominance: data.btcDominance, usdtDominance: data.usdtDominance, total2: data.total2, total3: data.total3 };
-      panel.querySelectorAll('[data-global-metric]').forEach(card => {
-        const key = card.dataset.globalMetric;
-        card.querySelector('strong').textContent = formatMetric(values[key], METRICS[key].unit);
-      });
-      marketList?.querySelectorAll('[data-global-market-key]').forEach(row => {
-        const key = row.dataset.globalMarketKey;
-        const value = row.querySelector('.cl-global-market-value');
-        if (value) value.textContent = formatMetric(values[key], METRICS[key].unit);
-      });
-      const stamp = data.updatedAt ? new Date(data.updatedAt) : null;
-      const sourceText = 'Fuente: ' + (data.source || 'proveedor actual') + ' · actualizado: ' + (stamp && Number.isFinite(stamp.getTime()) ? stamp.toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : 'hora no disponible') + ' · métricas informativas.';
-      setStatus(sourceText);
-      setStatus(sourceText, false, 'clGlobalMarketListStatus');
+      try { localStorage.setItem(KEY + ':latest', JSON.stringify(data)); } catch {}
+      showLatest(data, data.stale ? ' · dato guardado; proveedor temporalmente limitado' : '');
     } catch (error) {
-      setStatus(error.message || 'No se pudieron cargar los datos globales.', true);
-      setStatus(error.message || 'No se pudieron cargar los datos globales.', true, 'clGlobalMarketListStatus');
+      let cached = null;
+      try { cached = JSON.parse(localStorage.getItem(KEY + ':latest') || 'null'); } catch {}
+      if (cached && Number.isFinite(Number(cached.btcDominance)) && Number.isFinite(Number(cached.total2))) {
+        showLatest(cached, ' · mostrando último dato guardado; no es una cotización en vivo');
+      } else {
+        setStatus(error.message || 'No se pudieron cargar los datos globales.', true);
+        setStatus(error.message || 'No se pudieron cargar los datos globales.', true, 'clGlobalMarketListStatus');
+      }
     } finally { latestBusy = false; }
+  }
+  function showLatest(data, notice = '') {
+    const values = { btcDominance: data.btcDominance, usdtDominance: data.usdtDominance, total2: data.total2, total3: data.total3 };
+    panel.querySelectorAll('[data-global-metric]').forEach(card => {
+      const key = card.dataset.globalMetric;
+      card.querySelector('strong').textContent = formatMetric(values[key], METRICS[key].unit);
+    });
+    marketList?.querySelectorAll('[data-global-market-key]').forEach(row => {
+      const key = row.dataset.globalMarketKey, value = row.querySelector('.cl-global-market-value');
+      if (value) value.textContent = formatMetric(values[key], METRICS[key].unit);
+    });
+    const stamp = data.updatedAt ? new Date(data.updatedAt) : null;
+    const sourceText = 'Fuente: ' + (data.source || 'proveedor actual') + ' · actualizado: ' + (stamp && Number.isFinite(stamp.getTime()) ? stamp.toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : 'hora no disponible') + ' · métricas informativas.' + notice;
+    setStatus(sourceText, Boolean(notice));
+    setStatus(sourceText, Boolean(notice), 'clGlobalMarketListStatus');
   }
   function ensureChart() {
     if (chart || !chartHost || !window.LightweightCharts?.createChart) return;
