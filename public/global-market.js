@@ -1,11 +1,11 @@
-/* CRYPTOLEXUZ — Dominancia y capitalización global V3
+/* CRYPTOLEXUZ — Dominancia y capitalización global V5
    Panel independiente para BTC.D, USDT.D, TOTAL2 y TOTAL3.
    No ejecuta órdenes ni genera señales.
 */
 (() => {
   'use strict';
-  if (window.__CL_GLOBAL_MARKET_V3__) return;
-  window.__CL_GLOBAL_MARKET_V3__ = true;
+  if (window.__CL_GLOBAL_MARKET_V5__) return;
+  window.__CL_GLOBAL_MARKET_V5__ = true;
 
   const METRICS = {
     btcDominance: { label: 'BTC.D', short: 'Dominancia BTC', color: '#f3a712', unit: 'percent' },
@@ -124,7 +124,11 @@
       if (value) value.textContent = formatMetric(values[key], METRICS[key].unit);
     });
     const stamp = data.updatedAt ? new Date(data.updatedAt) : null;
-    const sourceText = 'Fuente: ' + (data.source || 'proveedor actual') + ' · actualizado: ' + (stamp && Number.isFinite(stamp.getTime()) ? stamp.toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : 'hora no disponible') + ' · métricas informativas.' + notice;
+    const missing = [];
+    if (data.usdtDominance == null || !Number.isFinite(Number(data.usdtDominance))) missing.push('USDT.D');
+    if (data.total3 == null || !Number.isFinite(Number(data.total3))) missing.push('TOTAL3');
+    const missingText = missing.length ? ' · proveedor sin dato para ' + missing.join(' y ') : '';
+    const sourceText = 'Fuente: ' + (data.source || 'proveedor actual') + ' · actualizado: ' + (stamp && Number.isFinite(stamp.getTime()) ? stamp.toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : 'hora no disponible') + ' · métricas informativas.' + notice + missingText;
     setStatus(sourceText, Boolean(notice));
     setStatus(sourceText, Boolean(notice), 'clGlobalMarketListStatus');
   }
