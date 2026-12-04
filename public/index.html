@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="CRYPTOLEXUZ | Plataforma de Trading">
 <meta name="twitter:description" content="Análisis de criptomonedas, gráficas, indicadores y mapa de liquidez.">
 <title>CRYPTOLEXUZ | Plataforma de Trading</title>
-<!-- CRYPTOLEXUZ — INDEX.HTML V65 · APP V53 · LISTA GLOBAL EN MERCADOS -->
+<!-- CRYPTOLEXUZ — INDEX.HTML V68 · métricas globales y activos TradFi BingX -->
 <link rel="stylesheet" href="styles.css?v=31">
 <style>
 [hidden]{display:none!important}.cl-screen{display:none;min-width:0}.cl-screen.cl-active{display:block}
@@ -158,17 +158,17 @@ body.cl-theme-open{overflow:hidden}
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js V33. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=53"></script>
+<script defer src="app.js?v=54"></script>
 
 <script defer src="liquidity.js?v=25"></script>
 <script defer src="trade-plans.js?v=6"></script>
 <script defer src="scalping-rapido.js?v=5"></script>
 <script defer src="range-boxes.js?v=8"></script>
 <script defer src="volume-profile.js?v=7"></script>
-<script defer src="global-market.js?v=2"></script>
+<script defer src="global-market.js?v=3"></script>
 <script defer src="drawing-tools.js?v=6"></script>
 <script defer src="mercado-pro.js?v=3"></script>
-<script defer src="mercados-live.js?v=2"></script>
+<script defer src="mercados-live.js?v=3"></script>
 </head>
 <body>
 <header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><span id="connection" class="connection" role="status">● Conectando...</span></header>
@@ -283,7 +283,12 @@ const assets=[
 {id:"BNB-USDT",name:"BNBUSDT",icon:"⬡"},{id:"SOL-USDT",name:"SOLUSDT",icon:"◎"},
 {id:"XRP-USDT",name:"XRPUSDT",icon:"✕"},{id:"DOGE-USDT",name:"DOGEUSDT",icon:"Ð"},
 {id:"NCCOGOLD2USD-USDT",name:"GOLD (XAU)",icon:"◆",commodity:true},
-{id:"NCCO1OILWTI2USD-USDT",name:"OIL WTI",icon:"◉",commodity:true}
+{id:"NCCO1OILWTI2USD-USDT",name:"OIL WTI",icon:"◉",commodity:true},
+{id:"NCSKTSLA2USD-USDT",name:"TSLA · Tesla",icon:"T",tradfi:true},
+{id:"NCSKSPCX2USD-USDT",name:"SPCX · SpaceX",icon:"✦",tradfi:true},
+{id:"NCSKANTHROPIC2USD-USDT",name:"ANTUS · Anthropic",icon:"A",tradfi:true},
+{id:"NCSKDELL2USD-USDT",name:"DELL · Dell",icon:"D",tradfi:true},
+{id:"NCSISP5002USD-USDT",name:"SP500 · S&P 500",icon:"S",tradfi:true}
 ];
 const NAV_KEY="cryptolexuz-nav-v38";
 const VALID_TABS=["markets","charts","scanner","results"];
@@ -348,8 +353,8 @@ qa(".side-nav a").forEach(link=>link.addEventListener("click",e=>{e.preventDefau
 function move(id,hostId){const e=$(id),h=$(hostId);if(e&&h&&e!==h&&!h.contains(e)&&!e.contains(h))h.appendChild(e);}
 function organizeModules(){if(organizing)return;organizing=true;try{move("clScanner","clScannerHost");move("fibToolbar","clFibonacciHost");move("fibPanel","clFibonacciHost");for(const id of ["clQuickScalpPanel","clQuickScalpSection","clScalpingRapido","clQuickScalpDashboard"]){if($(id)){move(id,"clQuickScalpHost");break;}}for(const id of ["rangeBoxesToolbar","rangeBoxesPanel","clRangeToolbar","clRangePanel","clRangeControls"])move(id,"clRangeBoxesControls");move("clPatternResults","clPatternsReadout");for(const id of ["clMarketTrend","clMarketVolumeProfile","clMarketDepth"])move(id,"clMercadoProHost");move("clAuditV4","clScreenResults");}finally{organizing=false;}}
 function scheduleOrganize(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;organizeModules();});}
-function selectAsset(asset){const symbol=$("symbol"),market=$("market"),exchange=$("exchange");if(!symbol)return;if(asset.commodity){if(exchange&&exchange.value!=="bingx"){exchange.value="bingx";exchange.dispatchEvent(new Event("change",{bubbles:true}));}if(market&&market.value!=="perpetual"){market.value="perpetual";market.dispatchEvent(new Event("change",{bubbles:true}));}}else if(market&&["spot","perpetual"].includes(marketFilter)&&market.value!==marketFilter){market.value=marketFilter;market.dispatchEvent(new Event("change",{bubbles:true}));}symbol.value=asset.id;symbol.dispatchEvent(new Event("change",{bubbles:true}));activateTab("charts");}
-function renderMarkets(){const host=$("clMarketList");if(!host)return;const term=($("clMarketSearch")?.value||"").trim().toLowerCase();const fragment=document.createDocumentFragment();let count=0;for(const asset of assets){if(!asset.name.toLowerCase().includes(term)&&!asset.id.toLowerCase().includes(term))continue;if(marketFilter==="favorites"&&!favorites.includes(asset.id))continue;if(marketFilter==="commodities"&&!asset.commodity)continue;if(["spot","perpetual"].includes(marketFilter)&&asset.commodity)continue;const row=document.createElement("div");row.className="cl-market-row";row.dataset.symbol=asset.id;const star=document.createElement("button");star.type="button";star.className="cl-favorite";const favorite=favorites.includes(asset.id);star.classList.toggle("is-favorite",favorite);star.textContent=favorite?"★":"☆";star.setAttribute("aria-label",(favorite?"Quitar de":"Agregar a")+" favoritos: "+asset.name);star.addEventListener("click",()=>{favorites=favorites.includes(asset.id)?favorites.filter(x=>x!==asset.id):[...favorites,asset.id];saveFavorites();renderMarkets();});const open=document.createElement("button");open.type="button";open.className="cl-market-open";open.setAttribute("aria-label","Abrir gráfica de "+asset.name);const name=document.createElement("span");name.className="cl-asset-name";const icon=document.createElement("span");icon.className="cl-asset-icon";icon.textContent=asset.icon;const label=document.createElement("span");label.className="cl-asset-label";const strong=document.createElement("strong");strong.textContent=asset.name;const small=document.createElement("small");small.textContent=asset.commodity?"Commodities · Futuros":marketFilter==="spot"?"Spot":marketFilter==="perpetual"?"Perpetuos":"Perpetuos / Spot";label.append(strong,small);name.append(icon,label);const price=document.createElement("span");price.className="cl-market-price";price.textContent="—";const change=document.createElement("span");change.className="cl-market-change";change.textContent="—%";open.append(name,price,change);open.addEventListener("click",()=>selectAsset(asset));row.append(star,open);fragment.appendChild(row);count++;}host.replaceChildren(fragment);if($("clMarketListStatus"))$("clMarketListStatus").textContent=count?"Consultando precios reales de mercado...":"No se encontraron activos.";window.dispatchEvent(new CustomEvent("cryptolexuz:markets-rendered",{detail:{filter:marketFilter,count}}));}
+function selectAsset(asset){const symbol=$("symbol"),market=$("market"),exchange=$("exchange"),bingxPerpetual=asset.commodity||asset.tradfi;if(!symbol)return;if(bingxPerpetual){if(exchange&&exchange.value!=="bingx"){exchange.value="bingx";exchange.dispatchEvent(new Event("change",{bubbles:true}));}if(market&&market.value!=="perpetual"){market.value="perpetual";market.dispatchEvent(new Event("change",{bubbles:true}));}}else if(market&&["spot","perpetual"].includes(marketFilter)&&market.value!==marketFilter){market.value=marketFilter;market.dispatchEvent(new Event("change",{bubbles:true}));}symbol.value=asset.id;symbol.dispatchEvent(new Event("change",{bubbles:true}));activateTab("charts");}
+function renderMarkets(){const host=$("clMarketList");if(!host)return;const term=($("clMarketSearch")?.value||"").trim().toLowerCase();const fragment=document.createDocumentFragment();let count=0;for(const asset of assets){if(!asset.name.toLowerCase().includes(term)&&!asset.id.toLowerCase().includes(term))continue;if(marketFilter==="favorites"&&!favorites.includes(asset.id))continue;if(marketFilter==="commodities"&&!asset.commodity)continue;if(marketFilter==="spot"&&(asset.commodity||asset.tradfi))continue;if(marketFilter==="perpetual"&&asset.commodity)continue;const row=document.createElement("div");row.className="cl-market-row";row.dataset.symbol=asset.id;const star=document.createElement("button");star.type="button";star.className="cl-favorite";const favorite=favorites.includes(asset.id);star.classList.toggle("is-favorite",favorite);star.textContent=favorite?"★":"☆";star.setAttribute("aria-label",(favorite?"Quitar de":"Agregar a")+" favoritos: "+asset.name);star.addEventListener("click",()=>{favorites=favorites.includes(asset.id)?favorites.filter(x=>x!==asset.id):[...favorites,asset.id];saveFavorites();renderMarkets();});const open=document.createElement("button");open.type="button";open.className="cl-market-open";open.setAttribute("aria-label","Abrir gráfica de "+asset.name);const name=document.createElement("span");name.className="cl-asset-name";const icon=document.createElement("span");icon.className="cl-asset-icon";icon.textContent=asset.icon;const label=document.createElement("span");label.className="cl-asset-label";const strong=document.createElement("strong");strong.textContent=asset.name;const small=document.createElement("small");small.textContent=asset.commodity?"Commodities · Futuros":asset.tradfi?"BingX · Futuros TradFi":marketFilter==="spot"?"Spot":marketFilter==="perpetual"?"Perpetuos":"Perpetuos / Spot";label.append(strong,small);name.append(icon,label);const price=document.createElement("span");price.className="cl-market-price";price.textContent="—";const change=document.createElement("span");change.className="cl-market-change";change.textContent="—%";open.append(name,price,change);open.addEventListener("click",()=>selectAsset(asset));row.append(star,open);fragment.appendChild(row);count++;}host.replaceChildren(fragment);if($("clMarketListStatus"))$("clMarketListStatus").textContent=count?"Consultando precios reales de mercado...":"No se encontraron activos.";window.dispatchEvent(new CustomEvent("cryptolexuz:markets-rendered",{detail:{filter:marketFilter,count}}));}
 $("clMarketSearch")?.addEventListener("input",renderMarkets);
 qa("[data-market-filter]").forEach(b=>b.addEventListener("click",()=>{marketFilter=b.dataset.marketFilter;qa("[data-market-filter]").forEach(x=>x.classList.toggle("active",x===b));renderMarkets();}));
 function syncTimeframes(){const interval=$("interval");if(!interval)return;qa("[data-tf]").forEach(b=>{const active=b.dataset.tf===interval.value;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});if($("clIntervalLabel"))$("clIntervalLabel").textContent=interval.value;if($("clIntervalToggle"))$("clIntervalToggle").setAttribute("aria-expanded",String(!$("clTfMenu")?.hidden));}
