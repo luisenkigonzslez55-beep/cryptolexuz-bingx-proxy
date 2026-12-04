@@ -1,6 +1,6 @@
 /*
  CRYPTOLEXUZ PRO
- MERCADOS LIVE V2
+ MERCADOS LIVE V3
 
  Precios reales desde el proxy de BingX.
  Criptomonedas, GOLD y OIL WTI.
@@ -13,8 +13,8 @@
 "use strict";
 
 (() => {
-  if (window.__CL_MARKETS_LIVE_V2__) return;
-  window.__CL_MARKETS_LIVE_V2__ = true;
+  if (window.__CL_MARKETS_LIVE_V3__) return;
+  window.__CL_MARKETS_LIVE_V3__ = true;
 
   const REFRESH_MS = 20000;
   const TIMEOUT_MS = 12000;
@@ -65,6 +65,31 @@
         "NCCO1OILWTI2USD-USDT"
       ],
       commodity: true
+    },
+    {
+      symbol: "NCSKTSLA2USD-USDT",
+      names: ["TSLA · Tesla", "Tesla", "TSLA", "NCSKTSLA2USD-USDT"],
+      tradfi: true
+    },
+    {
+      symbol: "NCSKSPCX2USD-USDT",
+      names: ["SPCX · SpaceX", "SpaceX", "SPCX", "NCSKSPCX2USD-USDT"],
+      tradfi: true
+    },
+    {
+      symbol: "NCSKANTHROPIC2USD-USDT",
+      names: ["ANTUS · Anthropic", "Anthropic", "ANTUS", "NCSKANTHROPIC2USD-USDT"],
+      tradfi: true
+    },
+    {
+      symbol: "NCSKDELL2USD-USDT",
+      names: ["DELL · Dell", "Dell", "DELL", "NCSKDELL2USD-USDT"],
+      tradfi: true
+    },
+    {
+      symbol: "NCSISP5002USD-USDT",
+      names: ["SP500 · S&P 500", "S&P 500", "SP500", "NCSISP5002USD-USDT"],
+      tradfi: true
     }
   ];
 
@@ -272,7 +297,7 @@
   }
 
   async function getTicker(asset, market) {
-    const actualMarket = asset.commodity
+    const actualMarket = asset.commodity || asset.tradfi
       ? "perpetual"
       : market;
 
