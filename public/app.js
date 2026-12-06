@@ -1,12 +1,12 @@
-/* CRYPTOLEXUZ — APP.JS V56 COMPLETO
+/* CRYPTOLEXUZ — APP.JS V58 COMPLETO
    Correcciones de sintaxis, indicadores, temporalidades, gráfico y escáner.
    Compatible con Lightweight Charts 4.2.2 y signals-engine.js V2.
    Terminal informativa: NO ejecuta órdenes.
 */
 'use strict';
 (() => {
-  if (window.__cryptolexuzAppV56) return;
-  window.__cryptolexuzAppV56 = true;
+  if (window.__cryptolexuzAppV58) return;
+  window.__cryptolexuzAppV58 = true;
   const $ = id => document.getElementById(id);
   const C = { green:'#00f5a0', red:'#ff476c', purple:'#bb52ff', orange:'#ff9a35', blue:'#36c5ff', yellow:'#ffe15a' };
   const GOLD='NCCOGOLD2USD-USDT', OIL='NCCO1OILWTI2USD-USDT';
@@ -22,7 +22,6 @@
   const EMA_DEFAULT=[{period:21,color:C.purple,width:2,enabled:true}];
   const IND_DEFAULT={VWAP:false,LSR:false,BOLL:false,SAR:false,MACD:false,KDJ:false,WR:false,CCI:false,SKDJ:false,Squeeze:false,MA:true,EMA:true,VOL:true,RSI:true,ADX:false,AO:false,FVG:true,IFVG:false,liquidity:false,sweeps:false,support:false,resistance:false};
   const charts={}, series={}, moving=new Map(), seriesCache=new WeakMap(), timers=[], cache=new Map(), levelLines=[];
-  const extremePriceLines={max:null,min:null}, extremePriceValues={max:null,min:null};
   let prefs, rows=[], zones=[], pivots=[], history=[], currentKey='', chartRequest=0, tickerRequest=0, monitorRequest=0, scanRequest=0;
   let chartBusy=false, olderBusy=false, olderExhausted=false, tickerBusy=false, monitorBusy=false, scanBusy=false, verifyBusy=false;
   let chartAgain=false, tickerAgain=false, monitorAgain=false, scanAgain=false;
@@ -654,11 +653,12 @@
   }
 
   function drawVisibleExtremes(ctx, width, height){
-    if(!prefs.options.showExtremes){clearExtremePriceLines();return;}
+    if(!prefs.options.showExtremes)return;
     const scale=charts.price.timeScale();
     const paneWidth=width-charts.price.priceScale('right').width();
+    const paneHeight=height-scale.height();
     const visible=scale.getVisibleLogicalRange();
-    if(!visible||paneWidth<=0||height<=0){clearExtremePriceLines();return;}
+    if(!visible||paneWidth<=0||paneHeight<=0)return;
     let highest, lowest;
     for(const candle of rows){
       const x=scale.timeToCoordinate(candle.time);
@@ -666,28 +666,27 @@
       if(!highest||candle.high>highest.price)highest={x,price:candle.high};
       if(!lowest||candle.low<lowest.price)lowest={x,price:candle.low};
     }
-    setExtremePriceLine('max',highest?.price,'#ff5b82','MÁX');
-    setExtremePriceLine('min',lowest?.price,'#39d9bd','MÍN');
-  }
-
-  function setExtremePriceLine(key,price,color,title){
-    if(!Number.isFinite(price)||price<=0){
-      if(extremePriceLines[key])try{series.price?.removePriceLine(extremePriceLines[key]);}catch{}
-      extremePriceLines[key]=null;extremePriceValues[key]=null;return;
+    ctx.save();
+    ctx.beginPath();ctx.rect(0,0,paneWidth,paneHeight);ctx.clip();
+    const fontSize=Math.max(10,Math.min(13,priceLabelSize())),gap=6,leader=9;
+    ctx.font=fontSize+'px system-ui, sans-serif';ctx.textBaseline='middle';
+    ctx.fillStyle='#b8bfce';ctx.strokeStyle='#8992a2';ctx.lineWidth=1;
+    for(const [point,direction] of [[highest,-1],[lowest,1]]){
+      if(!point)continue;
+      const y=series.price.priceToCoordinate(point.price);
+      if(!Number.isFinite(y)||y<0||y>=paneHeight)continue;
+      const label=priceText(point.price),textWidth=ctx.measureText(label).width;
+      const rightFits=point.x+leader+gap+textWidth+3<=paneWidth;
+      const leftFits=point.x-leader-gap-textWidth>=2;
+      const right=rightFits||!leftFits;
+      const elbowX=point.x+(right?leader:-leader);
+      const labelX=right?elbowX+gap:elbowX-gap-textWidth;
+      const labelY=Math.max(fontSize/2+1,Math.min(paneHeight-fontSize/2-1,y+direction*8));
+      const verticalY=y+direction*6;
+      ctx.beginPath();ctx.moveTo(point.x,y);ctx.lineTo(point.x,verticalY);ctx.lineTo(elbowX,verticalY);ctx.stroke();
+      ctx.fillText(label,labelX,labelY);
     }
-    if(extremePriceLines[key]&&extremePriceValues[key]===price)return;
-    if(extremePriceLines[key])try{series.price?.removePriceLine(extremePriceLines[key]);}catch{}
-    try{
-      extremePriceLines[key]=series.price?.createPriceLine({price,color,lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title,axisLabelColor:color,axisLabelTextColor:'#10131c'} )||null;
-      extremePriceValues[key]=extremePriceLines[key]?price:null;
-    }catch(e){extremePriceLines[key]=null;extremePriceValues[key]=null;console.warn('Etiquetas de máximo y mínimo:',e);}
-  }
-
-  function clearExtremePriceLines(){
-    for(const key of ['max','min']){
-      if(extremePriceLines[key])try{series.price?.removePriceLine(extremePriceLines[key]);}catch{}
-      extremePriceLines[key]=null;extremePriceValues[key]=null;
-    }
+    ctx.restore();
   }
 
   function drawKeyBands(ctx,width,height){
@@ -1065,10 +1064,10 @@
       why.textContent='Por qué. '+r.reason.replace(/^Motor V2: /,'');
       const audio=voiceButton(()=>name.textContent+'. '+state+'. '+why.textContent+' '+desc.textContent,'Escuchar '+name.textContent);
       box.append(top,dir,levels,score,p1,p2,why,audio,detail);body.append(box);}if(!results.length)body.textContent='Sin resultados disponibles.';}put('clScanErrors',errors.length?'Sin datos: '+errors.join(' · '):'');put('clScanStatus',(selection().exchange==='combined'?'Escáner BingX · ':'V53 · ')+'Última revisión: '+new Date().toLocaleTimeString('es-MX')+' · '+new Set(results.filter(r=>r.state!=='SIN DATOS').map(r=>r.market.symbol)).size+'/'+items.length+' activos');scanLast=Date.now();await verifySignals();if(id!==scanRequest)return;for(const r of results)if(addSignal(r))notifySignal(r);}catch(e){put('clScanStatus','Error del escáner: '+e.message);console.warn('Escáner:',e);}finally{scanBusy=false;if(scanAgain){scanAgain=false;queueMicrotask(()=>scan(true));}}}
-  function clearMarket(){chartRequest++;tickerRequest++;monitorRequest++;scanRequest++;scanLast=0;monitorLast=0;currentKey='';olderExhausted=false;rows=[];zones=[];pivots=[];lastWS=0;levelSignature='';keyLevels=[];markerSignature='';clearExtremePriceLines();for(const [name,list] of Object.entries(extraSeries))if(name!=='LSR')for(const target of list)setSeries(target,[],true);series.price?.setData([]);series.volume?.setData([]);if(series.volume)seriesCache.delete(series.volume);for(const line of moving.values()){line.setData([]);seriesCache.delete(line);}for(const name of ['rsi','adx','plus','minus','ao']){series[name]?.setData([]);if(series[name])seriesCache.delete(series[name]);}for(const line of levelLines)try{series.price?.removePriceLine(line);}catch{}levelLines.length=0;series.price?.setMarkers([]);for(const id of ['ema21Value','ma55Value','rsiValue','adxValue','rsiChartValue','adxChartValue','aoValue'])put(id,'—');lastProfileRows=null;updateLevels();updateModules(true);put('price','—');put('message','Cargando nuevo mercado...');scheduleOverlay();}
+  function clearMarket(){chartRequest++;tickerRequest++;monitorRequest++;scanRequest++;scanLast=0;monitorLast=0;currentKey='';olderExhausted=false;rows=[];zones=[];pivots=[];lastWS=0;levelSignature='';keyLevels=[];markerSignature='';for(const [name,list] of Object.entries(extraSeries))if(name!=='LSR')for(const target of list)setSeries(target,[],true);series.price?.setData([]);series.volume?.setData([]);if(series.volume)seriesCache.delete(series.volume);for(const line of moving.values()){line.setData([]);seriesCache.delete(line);}for(const name of ['rsi','adx','plus','minus','ao']){series[name]?.setData([]);if(series[name])seriesCache.delete(series[name]);}for(const line of levelLines)try{series.price?.removePriceLine(line);}catch{}levelLines.length=0;series.price?.setMarkers([]);for(const id of ['ema21Value','ma55Value','rsiValue','adxValue','rsiChartValue','adxChartValue','aoValue'])put(id,'—');lastProfileRows=null;updateLevels();updateModules(true);put('price','—');put('message','Cargando nuevo mercado...');scheduleOverlay();}
   function marketChanged(){syncCommodity();syncTimeframes();clearMarket();for(const field of ['change','high','low','open','volume','bid','ask','updated'])put(field,'—');lsrRequest='';void updateLongShort();connect();refresh();refreshTicker();monitor(true);scan(true);scheduleResize();}
   function events(){document.addEventListener('click',event=>{const target=event.target instanceof Element?event.target:event.target?.parentElement;if(!target)return;const tf=target.closest('[data-tf],[data-cl-tf]');if(tf){setTimeframe(tf.dataset.tf||tf.dataset.clTf);return;}const indicator=target.closest('[data-indicator]');if(indicator){toggleIndicator(indicator.dataset.indicator);return;}const osc=target.closest('[data-osc]');if(osc){const name=osc.dataset.osc;if(indicatorMap[String(name).toLowerCase()]||namedLines[String(name).toLowerCase()])toggleIndicator(name);}},false);$('refresh')?.addEventListener('click',()=>{refresh();refreshTicker();monitor(true);});$('chartReset')?.addEventListener('click',resetView);$('rsiSpeak')?.addEventListener('click',()=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(lastRSI);utterance.lang='es-MX';speechSynthesis.speak(utterance);});if($('rsiSpeak')&&'speechSynthesis'in window)$('rsiSpeak').disabled=false;for(const id of ['symbol','interval','exchange','market'])$(id)?.addEventListener('change',marketChanged);document.addEventListener('visibilitychange',()=>{if(document.hidden)disconnect();else{connect();refresh();refreshTicker();monitor(true);scan(true);}});window.addEventListener('cryptolexuz:screen-change',e=>{if(e.detail?.screen==='charts')setTimeout(()=>{scheduleResize();if(!rows.length)refresh();},120);if(e.detail?.screen==='results')renderHistory();});window.addEventListener('cryptolexuz:indicator-settings-change',applySavedIndicators);window.addEventListener('cryptolexuz:volume-profile-ready',()=>{profileAttached=null;attachProfile();updateModules(true);});syncTimeframes();updateButtons();}
   window.CryptolexuzIndicators={getSettings:()=>readSettings(),getEnabled:()=>Object.keys(prefs.indicators).filter(k=>prefs.indicators[k]),isEnabled:indicatorActive,setIndicator,toggleIndicator,refresh:()=>{applySavedIndicators();refresh();},awesomeOscillator,sma,ema,rsi,adx};
-  function init(){const exchange=$('exchange');if(exchange&&!Array.from(exchange.options).some(option=>option.value==='combined'))exchange.add(new Option('Combinado · 4 exchanges','combined'));populateTimeframes();syncCommodity();scannerUI();renderHistory();explanationVoices();events();applySavedIndicators();if(!createCharts())return;chartLabelControls();if(!window.CryptolexuzSignalsEngine?.evaluateSignal){put('clScanStatus','Error: falta signals-engine.js');console.error('CRYPTOLEXUZ: carga signals-engine.js antes de app.js');}window.CryptolexuzApp={version:'V56',refresh,refreshTicker,scan,monitor,resize,resetView,setTimeframe,setIndicator,toggleIndicator,getRows:()=>rows,getSelection:selection};connect();refresh();refreshTicker();monitor(true);scan(true);for(const [ms,fn] of [[8000,refresh],[5000,refreshTicker],[60000,monitor],[60000,scan],[60000,verifySignals]])timers.push(setInterval(()=>{if(!document.hidden)Promise.resolve(fn()).catch(console.warn);},ms));window.addEventListener('beforeunload',()=>{disconnect();for(const t of timers)clearInterval(t);});console.info('CRYPTOLEXUZ — APP.JS V56 iniciado');}
+  function init(){const exchange=$('exchange');if(exchange&&!Array.from(exchange.options).some(option=>option.value==='combined'))exchange.add(new Option('Combinado · 4 exchanges','combined'));populateTimeframes();syncCommodity();scannerUI();renderHistory();explanationVoices();events();applySavedIndicators();if(!createCharts())return;chartLabelControls();if(!window.CryptolexuzSignalsEngine?.evaluateSignal){put('clScanStatus','Error: falta signals-engine.js');console.error('CRYPTOLEXUZ: carga signals-engine.js antes de app.js');}window.CryptolexuzApp={version:'V58',refresh,refreshTicker,scan,monitor,resize,resetView,setTimeframe,setIndicator,toggleIndicator,getRows:()=>rows,getSelection:selection};connect();refresh();refreshTicker();monitor(true);scan(true);for(const [ms,fn] of [[8000,refresh],[5000,refreshTicker],[60000,monitor],[60000,scan],[60000,verifySignals]])timers.push(setInterval(()=>{if(!document.hidden)Promise.resolve(fn()).catch(console.warn);},ms));window.addEventListener('beforeunload',()=>{disconnect();for(const t of timers)clearInterval(t);});console.info('CRYPTOLEXUZ — APP.JS V58 iniciado');}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
