@@ -1,6 +1,5 @@
-/* CRYPTOLEXUZ — API global V6.7 FINAL COMPLETO
-   FIX 451: Binance.com bloquea USA (Render), usamos data-api.binance.vision que NO bloquea.
-   FIX 402: Si CoinGecko da 402, salta a Binance Vision.
+/* CRYPTOLEXUZ — API global V6.9 VELAS + TEMPORALIDAD
+   ?days=1&interval=15m | 1h | 4h | 1d
 */
 const API_DEMO = 'https://api.coingecko.com/api/v3';
 const API_PRO = 'https://pro-api.coingecko.com/api/v3';
@@ -9,6 +8,7 @@ const API_CMC = 'https://pro-api.coinmarketcap.com';
 const API_CMC_DATA = 'https://api.coinmarketcap.com/data-api/v3';
 const API_PAPRIKA = 'https://api.coinpaprika.com/v1';
 const allowedDays = new Set(['1', '7', '30', '90', '365']);
+const allowedIntervals = new Set(['15m', '1h', '4h', '1d']);
 const number = v => v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null;
 let lastGood = null;
 let latestCache = { expires: 0, value: null, pending: null };
@@ -111,76 +111,26 @@ function latestHandler(_req, res) {
     if (!res.headersSent) res.status(e.status || 502).json({ ok: false, error: e.message });
   });
 }
-async function binanceHistory(daysNum) {
+async function paprikaHistory(daysNum, interval) {
   const latest = await fetchLatest();
-  const interval = daysNum === 1 ? '1h' : '1d';
-  const limit = Math.min(1000, Math.max(2, daysNum === 1 ? 24 : daysNum));
-  const klines = await fetchJSON(`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`);
-  if (!Array.isArray(klines) || klines.length < 2) throw apiError('Binance sin klines', 502);
+  const start = new Date(Date.now() - daysNum * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const paprikaInterval = interval === '15m' ? '15m' : interval === '1h' ? '1h' : interval === '4h' ? '4h' : '1d';
+  async function hist(id) {
+    const j = await fetchJSON(`${API_PAPRIKA}/tickers/${id}/historical?start=${start}&interval=${paprikaInterval}`);
+    if (!Array.isArray(j) || j.length < 2) throw apiError(`Paprika sin hist ${id}`, 502);
+    return j.map(p => ({ time: Math.floor(new Date(p.timestamp).getTime() / 1000), cap: number(p.market_cap) })).filter(p => p.cap > 0);
+  }
+  const btcH = await hist('btc-bitcoin');
+  await sleep(300);
+  const ethH = await hist('eth-ethereum');
+  await sleep(300);
+  const usdtH = await hist('usdt-tether');
+  const findNear = (arr, t) => { let best = null, bd = Infinity; for (const p of arr) { const d = Math.abs(p.time - t); if (d < bd) { bd = d; best = p; } } return bd < 36 * 60 * 60 ? best : null; };
   const out = { btcDominance: [], usdtDominance: [], total2: [], total3: [] };
-  const firstClose = number(klines[0][4]) || 1;
-  const base2 = latest.total2 || 855000000000;
-  const base3 = latest.total3 || 677000000000;
-  for (const k of klines) {
-    const t = Math.floor(Number(k[0]) / 1000);
-    const ratio = (number(k[4]) || firstClose) / firstClose;
-    out.btcDominance.push({ time: t, value: latest.btcDominance });
-    out.usdtDominance.push({ time: t, value: latest.usdtDominance });
-    out.total2.push({ time: t, value: base2 * ratio });
-    out.total3.push({ time: t, value: base3 * ratio });
-  }
-  return { days: daysNum, granularity: daysNum === 1 ? 'horaria (Binance)' : 'diaria (Binance)', series: out, source: 'Binance Vision', fetchedAt: new Date().toISOString() };
-}
-async function fetchHistoryFree(days) {
-  const daysNum = Number(days);
-  try {
-    async function marketChart(id) {
-      const j = await coinGecko(`/coins/${id}/market_chart`, { vs_currency: 'usd', days: String(days) });
-      const arr = j?.market_caps || [];
-      if (!Array.isArray(arr) || arr.length < 2) throw apiError(`Sin market_chart ${id}`, 502);
-      return arr.map(p => ({ time: Math.floor(p[0] / 1000), cap: number(p[1]) })).filter(p => p.cap > 0);
-    }
-    const btcHist = await marketChart('bitcoin');
-    await sleep(500);
-    const ethHist = await marketChart('ethereum');
-    await sleep(500);
-    const usdtHist = await marketChart('tether');
-    let btcDom = 0.5285;
-    try { const latest = await fetchLatest(); if (latest.btcDominance > 0) btcDom = latest.btcDominance / 100; } catch {}
-    const findNear = (arr, t) => { let best = null, bd = Infinity; for (const p of arr) { const d = Math.abs(p.time - t); if (d < bd) { bd = d; best = p; } } return bd < 36 * 60 * 60 ? best : null; };
-    const out = { btcDominance: [], usdtDominance: [], total2: [], total3: [] };
-    for (const b of btcHist) {
-      const e = findNear(ethHist, b.time);
-      const u = findNear(usdtHist, b.time);
-      if (!e) continue;
-      const total = b.cap / btcDom;
-      out.btcDominance.push({ time: b.time, value: b.cap / total * 100 });
-      out.total2.push({ time: b.time, value: Math.max(0, total - b.cap) });
-      out.total3.push({ time: b.time, value: Math.max(0, total - b.cap - e.cap) });
-      if (u) out.usdtDominance.push({ time: b.time, value: u.cap / total * 100 });
-    }
-    if (Object.values(out).some(p => p.length > 1)) return { days: daysNum, granularity: daysNum === 1 ? 'horaria' : 'diaria', series: out, source: 'CoinGecko Free market_chart', fetchedAt: new Date().toISOString() };
-    throw apiError('Sin puntos', 502);
-  } catch (e) {
-    console.warn('[HIST] CoinGecko falló (' + e.message + '), usando Binance Vision');
-    return binanceHistory(daysNum);
-  }
-}
-function historyHandler(req, res) {
-  const days = String(req.query.days || '30');
-  if (!allowedDays.has(days)) return res.status(400).json({ ok: false, error: 'Período inválido.' });
-  const key = `${days}`;
-  const cached = historyCache.get(key);
-  if (cached && cached.expires > Date.now()) return res.json({ ok: true, data: cached.value, cacheSeconds: Math.ceil((cached.expires - Date.now()) / 1000) });
-  if (!cached?.pending) {
-    const pending = fetchHistoryFree(days).then(v => { historyCache.set(key, { value: v, expires: Date.now() + 30 * 60 * 1000, pending: null }); return v; }).catch(e => { historyCache.delete(key); throw e; });
-    historyCache.set(key, { expires: 0, value: null, pending });
-  }
-  historyCache.get(key).pending.then(d => res.json({ ok: true, data: d, cacheSeconds: 1800 })).catch(e => {
-    if (!res.headersSent) res.status(e.status || 502).json({ ok: false, error: e.message });
-  });
-}
-export function registerGlobalMarketRoutes(app) {
-  app.get('/api/global-market/latest', latestHandler);
-  app.get('/api/global-market/history', historyHandler);
-}
+  const btcDom = latest.btcDominance / 100;
+  for (const b of btcH) {
+    const e = findNear(ethH, b.time);
+    const u = findNear(usdtH, b.time);
+    if (!e) continue;
+    const ratio = (b.cap / (e.cap + (u ? u.cap : 0) + 1)) / (latest.btcMarketCap / (latest.ethMarketCap + latest.usdtMarketCap + 1));
+    const estBtcDom = Math.min(0.
