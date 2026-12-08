@@ -233,6 +233,21 @@ body:not(.menu-open) .cl-screen { touch-action: pan-y pinch-zoom; }
 }
 .app-container { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
 
+/* Datos de activo y lectura multitemporal dentro de sus pestañas. */
+.cl-coin-grid,.cl-mtf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.cl-coin-grid>div,.cl-mtf-card{min-width:0;padding:11px;border:1px solid var(--border);border-radius:10px;background:rgba(20,23,34,.72)}
+.cl-coin-grid span{display:block;color:var(--muted);font-size:11px}
+.cl-coin-grid strong{display:block;margin-top:5px;overflow-wrap:anywhere;font-size:14px;font-variant-numeric:tabular-nums}
+.cl-coin-grid strong.negative{color:var(--red)}
+.cl-mtf-card h4{margin:0 0 7px;font-size:15px}
+.cl-mtf-card>strong{display:block;font-size:12px;color:#d5d8e6}
+.cl-mtf-card p{min-height:2.7em;margin:8px 0;font-size:11px;line-height:1.5;color:#c4c6d0}
+.cl-mtf-card small{font-size:10px;line-height:1.5;color:#a6a8b5;overflow-wrap:anywhere}
+.cl-mtf-card.bullish{border-color:rgba(0,245,160,.42)}
+.cl-mtf-card.bearish{border-color:rgba(255,71,108,.45)}
+#clAnalysisVoice{margin-top:8px}
+@media(max-width:360px){.cl-coin-grid,.cl-mtf-grid{gap:6px}.cl-coin-grid>div,.cl-mtf-card{padding:8px}}
+
 /* Tarjetas del escáner: dos columnas en teléfono. */
 @media (max-width: 767px) {
   .cl-scan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
