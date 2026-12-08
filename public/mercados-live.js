@@ -1,6 +1,6 @@
 /*
  CRYPTOLEXUZ PRO
- MERCADOS LIVE V3
+ MERCADOS LIVE V4
 
  Precios reales desde el proxy de BingX.
  Criptomonedas, GOLD y OIL WTI.
@@ -13,8 +13,8 @@
 "use strict";
 
 (() => {
-  if (window.__CL_MARKETS_LIVE_V3__) return;
-  window.__CL_MARKETS_LIVE_V3__ = true;
+  if (window.__CL_MARKETS_LIVE_V4__) return;
+  window.__CL_MARKETS_LIVE_V4__ = true;
 
   const REFRESH_MS = 20000;
   const TIMEOUT_MS = 12000;
@@ -69,6 +69,11 @@
     {
       symbol: "NCSKTSLA2USD-USDT",
       names: ["TSLA · Tesla", "Tesla", "TSLA", "NCSKTSLA2USD-USDT"],
+      tradfi: true
+    },
+    {
+      symbol: "NCSKNVDA2USD-USDT",
+      names: ["NVDA · NVIDIA", "NVIDIA", "NVDA", "NCSKNVDA2USD-USDT"],
       tradfi: true
     },
     {
