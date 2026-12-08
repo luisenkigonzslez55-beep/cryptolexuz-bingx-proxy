@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="CRYPTOLEXUZ | Plataforma de Trading">
 <meta name="twitter:description" content="Análisis de criptomonedas, gráficas, indicadores y mapa de liquidez.">
 <title>CRYPTOLEXUZ | Plataforma de Trading</title>
-<!-- CRYPTOLEXUZ — INDEX.HTML V71 · conserva Máximo y mínimo al guardar ajustes -->
+<!-- CRYPTOLEXUZ — INDEX.HTML V74 · demo en Gráficas · activos -->
 <link rel="stylesheet" href="styles.css?v=32">
 <style>
 [hidden]{display:none!important}.cl-screen{display:none;min-width:0}.cl-screen.cl-active{display:block}
@@ -151,6 +151,7 @@ body.cl-theme-open{overflow:hidden}
 .chart-help-row{margin:5px 0 8px}
 #clInternalIntervalField{display:none!important}
 @media(max-width:390px){#clChartActionBar{gap:4px}.cl-chart-action-left,.cl-chart-action-right{gap:4px}.cl-chart-action-right button{width:32px;height:32px}.cl-chart-action-right .cl-chart-gear{width:35px;height:35px}#clIntervalToggle{min-width:56px;height:34px;padding:0 7px}}
+#clDemoTrading{border:1px solid #61418d}#clDemoTrading form{display:grid;gap:10px;margin-top:12px}#clDemoTrading label{display:grid;gap:5px;color:#c6cbe0;font-size:13px}#clDemoTrading input,#clDemoTrading select{box-sizing:border-box;width:100%;min-height:42px;padding:9px 10px;border:1px solid #454d68;border-radius:9px;background:#171c2b;color:#f2f4ff}#clDemoTrading button{min-height:42px;padding:10px 14px;border:1px solid #8e51d2;border-radius:9px;background:#48216c;color:#fff;font-weight:700}#clDemoStatus{margin:8px 0;color:#c7b3ec}#clDemoResult{overflow-wrap:anywhere;line-height:1.5}.cl-demo-directions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cl-demo-directions .cl-demo-side{min-height:48px;border:1px solid #47516b;background:#202638}.cl-demo-directions .cl-demo-side:disabled{opacity:.48;cursor:not-allowed}.cl-demo-directions .cl-demo-side.is-selected[data-demo-direction="LONG"]{background:#087d54;border-color:#20d59a}.cl-demo-directions .cl-demo-side.is-selected[data-demo-direction="SHORT"]{background:#a12d45;border-color:#ff718c}
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=8"></script>
@@ -158,14 +159,13 @@ body.cl-theme-open{overflow:hidden}
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js V33. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=61"></script>
+<script defer src="app.js?v=64"></script>
 
 <script defer src="liquidity.js?v=25"></script>
 <script defer src="trade-plans.js?v=6"></script>
 <script defer src="scalping-rapido.js?v=5"></script>
 <script defer src="range-boxes.js?v=8"></script>
 <script defer src="volume-profile.js?v=7"></script>
-<script defer src="global-market.js?v=8"></script>
 <script defer src="drawing-tools.js?v=6"></script>
 <script defer src="mercado-pro.js?v=3"></script>
 <script defer src="mercados-live.js?v=4"></script>
@@ -204,6 +204,7 @@ body.cl-theme-open{overflow:hidden}
 <label class="compact-field">Activo<select id="symbol"><option value="BTC-USDT">BTC/USDT</option><option value="ETH-USDT">ETH/USDT</option><option value="BNB-USDT">BNB/USDT</option><option value="SOL-USDT">SOL/USDT</option><option value="XRP-USDT">XRP/USDT</option><option value="DOGE-USDT">DOGE/USDT</option><option value="NCCOGOLD2USD-USDT">GOLD (XAU)</option><option value="NCCO1OILWTI2USD-USDT">OIL WTI</option><option value="NCSKTSLA2USD-USDT">TSLA · Tesla</option><option value="NCSKNVDA2USD-USDT">NVDA · NVIDIA</option><option value="NCSKSPCX2USD-USDT">SPCX · SpaceX</option><option value="NCSKANTHROPIC2USD-USDT">ANTUS · Anthropic</option><option value="NCSKDELL2USD-USDT">DELL · Dell</option><option value="NCSISP5002USD-USDT">SP500 · S&amp;P 500</option></select></label>
 
 </div><div class="market-price"><strong id="price">—</strong><span id="change">—</span></div><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div></div></div></section>
+<section id="clDemoTrading" class="cl-module"><h2>🧪 Operaciones demo BingX</h2><p class="cl-notice">Solo simulación VST; no usa dinero real. Revisa símbolo, dirección, tipo y cantidad antes de confirmar.</p><div id="clDemoStatus" role="status">Comprobando configuración demo…</div><p class="cl-notice">Los botones se activan después de entrar al modo demo.</p><div class="cl-demo-directions" role="group" aria-label="Dirección de la operación"><button class="cl-demo-side is-selected" type="button" data-demo-direction="LONG" aria-pressed="true" disabled>▲ COMPRAR · LONG</button><button class="cl-demo-side" type="button" data-demo-direction="SHORT" aria-pressed="false" disabled>▼ VENDER · SHORT</button></div><form id="clDemoLogin"><label>PIN de acceso demo<input id="clDemoPin" type="password" autocomplete="current-password" required maxlength="128"></label><button type="submit">Entrar al modo demo</button></form><form id="clDemoOrderForm" hidden><label>Activo<select id="clDemoSymbol"><option>BTC-USDT</option><option>ETH-USDT</option><option>BNB-USDT</option><option>SOL-USDT</option><option>XRP-USDT</option><option>DOGE-USDT</option><option>NCCOGOLD2USD-USDT</option><option>NCCO1OILWTI2USD-USDT</option><option>NCSKTSLA2USD-USDT</option><option>NCSKNVDA2USD-USDT</option><option>NCSKSPCX2USD-USDT</option><option>NCSKANTHROPIC2USD-USDT</option><option>NCSKDELL2USD-USDT</option><option>NCSISP5002USD-USDT</option></select></label><input id="clDemoDirection" type="hidden" value="LONG"><label>Tipo de orden<select id="clDemoType"><option value="MARKET">Mercado</option><option value="LIMIT">Límite</option></select></label><label>Cantidad<input id="clDemoQuantity" type="number" min="0.00000001" step="any" inputmode="decimal" required></label><label id="clDemoPriceWrap" hidden>Precio límite<input id="clDemoPrice" type="number" min="0.00000001" step="any" inputmode="decimal"></label><button type="submit">Revisar orden demo</button><button id="clDemoLogout" type="button">Salir del modo demo</button></form><p id="clDemoResult" role="status" aria-live="polite"></p></section>
 <section id="chartSection" class="chart-card">
 <div class="chart-heading"><div><h2 id="chartTitle">BTC-USDT · 15m</h2><small>VELAS · MEDIAS · VOLUMEN · INDICADORES</small></div></div>
 <div id="clChartActionBar" class="cl-chart-actionbar" aria-label="Controles de gráfica">
@@ -249,39 +250,7 @@ body.cl-theme-open{overflow:hidden}
 <section id="settingsSection" class="market-settings"><h2>⚙ Ajustes de mercado</h2><div class="cl-extra-select"><label>Exchange<select id="exchange"><option value="bingx">BingX</option><option value="binance">Binance</option><option value="bybit">Bybit</option><option value="okx">OKX</option></select></label><label>Mercado<select id="market"><option value="perpetual">Perpetuos</option><option value="spot">Spot</option></select></label></div></section>
 </div>
 </section>
-<!-- MERCADO GLOBAL V9 - GRÁFICAS + RANGOS HISTÓRICOS -->
-<section id="global-market" style="max-width:1100px;margin:0 auto;padding:16px;">
-  <h2 style="color:#fff;font-size:22px;margin:0 0 12px;">Mercado Global</h2>
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px;">
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#94a3b8;font-size:11px;">BTC.D</div><div id="gm-btc-dom" style="color:#fff;font-size:20px;font-weight:700;">--</div></div>
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#94a3b8;font-size:11px;">USDT.D</div><div id="gm-usdt-dom" style="color:#fff;font-size:20px;font-weight:700;">--</div></div>
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#94a3b8;font-size:11px;">TOTAL2</div><div id="gm-total2" style="color:#fff;font-size:20px;font-weight:700;">--</div></div>
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#94a3b8;font-size:11px;">TOTAL3</div><div id="gm-total3" style="color:#fff;font-size:20px;font-weight:700;">--</div></div>
-  </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
-    <span style="color:#94a3b8;font-size:12px;">Periodo:</span>
-    <button data-gm-days="1">1 día</button>
-    <button data-gm-days="7">7 días</button>
-    <button data-gm-days="30" class="active">30 días</button>
-    <button data-gm-days="90">90 días</button>
-    <button data-gm-days="365">1 año</button>
-  </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">
-    <span style="color:#94a3b8;font-size:12px;">Velas:</span>
-    <button data-gm-interval="15m">15m</button>
-    <button data-gm-interval="1h">1h</button>
-    <button data-gm-interval="4h">4h</button>
-    <button data-gm-interval="1d" class="active">1D</button>
-  </div>
-  <div id="gm-error" style="display:none;color:#ef4444;font-size:13px;margin-bottom:8px;"></div>
-  <div style="color:#64748b;font-size:11px;margin-bottom:8px;">Fuente: <span id="gm-source">--</span> · Total: <span id="gm-total">--</span></div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#fff;font-size:14px;margin-bottom:8px;">BTC.D</div><div id="gm-chart-btc" style="height:220px;"></div></div>
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#fff;font-size:14px;margin-bottom:8px;">USDT.D</div><div id="gm-chart-usdt" style="height:220px;"></div></div>
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#fff;font-size:14px;margin-bottom:8px;">TOTAL2</div><div id="gm-chart-total2" style="height:220px;"></div></div>
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#fff;font-size:14px;margin-bottom:8px;">TOTAL3</div><div id="gm-chart-total3" style="height:220px;"></div></div>
-  </div>
-</section>
+
 </div>
 <div id="clScreenScanner" class="cl-screen" data-cl-screen="scanner"><div class="cl-screen-title"><h1>📡 Escáner de mercado</h1><p>Señales LONG y SHORT y análisis multitemporal.</p></div><div id="clScannerHost"></div><section id="clTradePlansHost" class="cl-module"><h2>🎯 Planes LONG y SHORT</h2><div class="cl-trade-pair"><article class="cl-trade-card long"><h3>▲ LONG</h3><p>Entrada: <strong>Esperando análisis</strong></p><p>Stop: —</p><p>Objetivo: —</p></article><article class="cl-trade-card short"><h3>▼ SHORT</h3><p>Entrada: <strong>Esperando análisis</strong></p><p>Stop: —</p><p>Objetivo: —</p></article></div></section><section id="clQuickScalp" class="cl-module"><h2>⚡ Scalping rápido</h2><div id="clQuickScalpHost"><div class="cl-module-placeholder">Cargando scalping...</div></div></section><section id="signalsSection" class="signals-section"><h2>Monitor de señales <span id="engineState">INICIANDO</span></h2><div class="signal-grid"><article class="signal-card"><h3>BTC-USDT / 5m</h3><strong id="state5">Esperando datos</strong><p id="detail5">—</p><small id="metrics5">—</small></article><article class="signal-card"><h3>BTC-USDT / 15m</h3><strong id="state15">Esperando datos</strong><p id="detail15">—</p><small id="metrics15">—</small></article></div></section></div>
 <div id="clScreenResults" class="cl-screen" data-cl-screen="results"><div class="cl-screen-title"><h1>📊 Resultados y efectividad</h1><p>Historial y estadísticas de señales verificadas.</p></div><section id="clResultsStats" class="cl-module"><h2>Resumen de efectividad</h2><div class="cl-stats"><div class="cl-stat"><span>Señales</span><strong id="clTotalSignals">—</strong></div><div class="cl-stat"><span>Objetivos</span><strong id="clTargetsHit">—</strong></div><div class="cl-stat"><span>Stops</span><strong id="clStopsHit">—</strong></div><div class="cl-stat"><span>Efectividad</span><strong id="clWinRate">—</strong></div></div><p class="cl-results-note">Los resultados deben proceder de señales verificadas. No equivalen a operaciones ejecutadas.</p></section><section id="clScalpingResults" class="cl-module"><h2>⚡ Resultados de scalping</h2><div class="table-wrap"><table><thead><tr><th>Activo</th><th>Evaluadas</th><th>TP 50%</th><th>TP 100%</th><th>TP 200%</th><th>Stop</th><th>Aciertos</th></tr></thead><tbody id="clScalpingResultsBody"><tr><td colspan="7">Esperando resultados verificables...</td></tr></tbody></table></div></section><section id="historySection" class="history-section"><h2>Historial de señales</h2><div class="table-wrap"><table><thead><tr><th>Hora</th><th>TF</th><th>Activo</th><th>Señal</th><th>Precio</th><th>Motivo</th><th>Estado</th></tr></thead><tbody id="signalLog"><tr><td colspan="7">Sin señales registradas.</td></tr></tbody></table></div></section></div>
