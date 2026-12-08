@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="CRYPTOLEXUZ | Plataforma de Trading">
 <meta name="twitter:description" content="Análisis de criptomonedas, gráficas, indicadores y mapa de liquidez.">
 <title>CRYPTOLEXUZ | Plataforma de Trading</title>
-<!-- CRYPTOLEXUZ — INDEX.HTML V70 · pestañas de gráfica, activo y análisis separadas -->
+<!-- CRYPTOLEXUZ — INDEX.HTML V71 · conserva Máximo y mínimo al guardar ajustes -->
 <link rel="stylesheet" href="styles.css?v=31">
 <style>
 [hidden]{display:none!important}.cl-screen{display:none;min-width:0}.cl-screen.cl-active{display:block}
@@ -372,9 +372,9 @@ const defaultEMA=[{period:21,color:"#bb52ff",width:2,enabled:true}];
 const availableIndicators=new Set(["MA","EMA","VOL","RSI","ADX","AO","FVG","IFVG","BOLL","SAR","MACD","KDJ","WR","CCI","SKDJ","Squeeze","VWAP","LSR"]);
 const cloneLines=lines=>lines.map(x=>({...x}));
 function normalizeLines(lines,fallback){if(!Array.isArray(lines)||!lines.length)return cloneLines(fallback);return lines.slice(0,12).map(line=>({period:Math.max(1,Math.min(1000,Math.round(Number(line.period)||21))),color:/^#[0-9a-f]{6}$/i.test(line.color)?line.color:"#bb52ff",width:Math.max(1,Math.min(5,Number(line.width)||2)),enabled:line.enabled!==false}));}
-let prefs={maLines:cloneLines(defaultMA),emaLines:cloneLines(defaultEMA),height:360,options:{countdown:true,multiperiod:true,bidask:false},indicators:{MA:true,EMA:true,VOL:true,RSI:true,ADX:false,AO:false,FVG:true,IFVG:false}};
+let prefs={maLines:cloneLines(defaultMA),emaLines:cloneLines(defaultEMA),height:360,options:{countdown:true,multiperiod:true,bidask:false,showExtremes:true},indicators:{MA:true,EMA:true,VOL:true,RSI:true,ADX:false,AO:false,FVG:true,IFVG:false}};
 try{const saved=JSON.parse(localStorage.getItem(SETTINGS_KEY)||"null");if(saved&&typeof saved==="object"&&!Array.isArray(saved)){const legacy=Array.isArray(saved.lines)?saved.lines:[];const ma=Array.isArray(saved.maLines)?saved.maLines:legacy.filter(x=>Number(x.period)!==21);const ema=Array.isArray(saved.emaLines)?saved.emaLines:legacy.filter(x=>Number(x.period)===21);prefs={...prefs,...saved,maLines:normalizeLines(ma,defaultMA),emaLines:normalizeLines(ema,defaultEMA),options:{...prefs.options,...(saved.options||{})},indicators:{...prefs.indicators,...(saved.indicators||{})}};}}catch(e){console.warn("Configuración anterior:",e);}
-function persist(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(prefs));}catch(e){console.warn("Guardar ajustes:",e);}}
+function persist(){try{const current=JSON.parse(localStorage.getItem(SETTINGS_KEY)||"null")||{};prefs.options={...current.options,...prefs.options,showExtremes:current.options?.showExtremes??prefs.options.showExtremes??true};localStorage.setItem(SETTINGS_KEY,JSON.stringify(prefs));}catch(e){console.warn("Guardar ajustes:",e);}}
 function notify(){window.dispatchEvent(new CustomEvent("cryptolexuz:indicator-settings-change",{detail:{settings:prefs}}));}
 function syncIndicatorButtons(){const map={rsi:"RSI",adx:"ADX",ao:"AO",fvg:"FVG",ifvg:"IFVG",liquidity:"liquidity",sweeps:"sweeps",support:"support",resistance:"resistance"};qa("[data-indicator]").forEach(b=>{const id=b.dataset.indicator;let active;if(/^ma\d+$/.test(id))active=prefs.maLines.some(x=>Number(x.period)===Number(id.slice(2))&&x.enabled);else if(/^ema\d+$/.test(id))active=prefs.emaLines.some(x=>Number(x.period)===Number(id.slice(3))&&x.enabled);else{const key=map[id];if(!key||typeof prefs.indicators[key]!=="boolean")return;active=prefs.indicators[key];}b.classList.toggle("active",!!active);b.setAttribute("aria-pressed",String(!!active));});}
 function syncPanels(){for(const [name,id] of [["RSI","rsiSection"],["ADX","adxSection"],["AO","aoSection"]])if($(id))$(id).hidden=!Boolean(prefs.indicators[name]);const volume=$("volumeChart")?.closest(".volume-section");if(volume)volume.hidden=prefs.indicators.VOL===false;syncIndicatorButtons();refreshCharts();}
