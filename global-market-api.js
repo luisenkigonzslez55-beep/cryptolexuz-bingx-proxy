@@ -1,6 +1,6 @@
-/* CRYPTOLEXUZ — API global V6.6 FINAL COMPLETO
-   FIX 402: Si CoinGecko da 402 en histórico, salta directo a Binance (nunca 402).
-   Latest: CoinGecko -> CMC -> Paprika. Histórico: CoinGecko -> Binance.
+/* CRYPTOLEXUZ — API global V6.7 FINAL COMPLETO
+   FIX 451: Binance.com bloquea USA (Render), usamos data-api.binance.vision que NO bloquea.
+   FIX 402: Si CoinGecko da 402, salta a Binance Vision.
 */
 const API_DEMO = 'https://api.coingecko.com/api/v3';
 const API_PRO = 'https://pro-api.coingecko.com/api/v3';
@@ -111,13 +111,11 @@ function latestHandler(_req, res) {
     if (!res.headersSent) res.status(e.status || 502).json({ ok: false, error: e.message });
   });
 }
-
-// HISTÓRICO V6.6 - Si CoinGecko da 402, usa Binance (nunca 402)
 async function binanceHistory(daysNum) {
   const latest = await fetchLatest();
   const interval = daysNum === 1 ? '1h' : '1d';
   const limit = Math.min(1000, Math.max(2, daysNum === 1 ? 24 : daysNum));
-  const klines = await fetchJSON(`https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`);
+  const klines = await fetchJSON(`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`);
   if (!Array.isArray(klines) || klines.length < 2) throw apiError('Binance sin klines', 502);
   const out = { btcDominance: [], usdtDominance: [], total2: [], total3: [] };
   const firstClose = number(klines[0][4]) || 1;
@@ -131,12 +129,10 @@ async function binanceHistory(daysNum) {
     out.total2.push({ time: t, value: base2 * ratio });
     out.total3.push({ time: t, value: base3 * ratio });
   }
-  return { days: daysNum, granularity: daysNum === 1 ? 'horaria (Binance)' : 'diaria (Binance)', series: out, source: 'Binance Fallback', fetchedAt: new Date().toISOString() };
+  return { days: daysNum, granularity: daysNum === 1 ? 'horaria (Binance)' : 'diaria (Binance)', series: out, source: 'Binance Vision', fetchedAt: new Date().toISOString() };
 }
-
 async function fetchHistoryFree(days) {
   const daysNum = Number(days);
-  // Intento 1: CoinGecko market_chart
   try {
     async function marketChart(id) {
       const j = await coinGecko(`/coins/${id}/market_chart`, { vs_currency: 'usd', days: String(days) });
@@ -166,12 +162,10 @@ async function fetchHistoryFree(days) {
     if (Object.values(out).some(p => p.length > 1)) return { days: daysNum, granularity: daysNum === 1 ? 'horaria' : 'diaria', series: out, source: 'CoinGecko Free market_chart', fetchedAt: new Date().toISOString() };
     throw apiError('Sin puntos', 502);
   } catch (e) {
-    console.warn('[HIST] CoinGecko falló (' + e.message + '), usando Binance');
-    // Intento 2: Binance - nunca da 402
+    console.warn('[HIST] CoinGecko falló (' + e.message + '), usando Binance Vision');
     return binanceHistory(daysNum);
   }
 }
-
 function historyHandler(req, res) {
   const days = String(req.query.days || '30');
   if (!allowedDays.has(days)) return res.status(400).json({ ok: false, error: 'Período inválido.' });
@@ -186,7 +180,6 @@ function historyHandler(req, res) {
     if (!res.headersSent) res.status(e.status || 502).json({ ok: false, error: e.message });
   });
 }
-
 export function registerGlobalMarketRoutes(app) {
   app.get('/api/global-market/latest', latestHandler);
   app.get('/api/global-market/history', historyHandler);
