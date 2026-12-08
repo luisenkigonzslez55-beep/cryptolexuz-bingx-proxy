@@ -1,5 +1,5 @@
-/* CRYPTOLEXUZ — SERVER.JS V16 COMPLETO
-   API multi-exchange, métricas globales, precios WS y profundidad Bybit Level 2.
+/* CRYPTOLEXUZ — SERVER.JS V17 DEMO BingX VST
+   API multi-exchange, operaciones demo VST, precios WS y profundidad Bybit Level 2.
    Historial de profundidad en RAM: se pierde al reiniciar Render.
    No mezcla libros de diferentes exchanges ni inventa liquidez.
 */
