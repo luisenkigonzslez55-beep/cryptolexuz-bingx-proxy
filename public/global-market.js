@@ -1,311 +1,123 @@
-/* CRYPTOLEXUZ — Dominancia y capitalización global V7 CORREGIDA
-   Panel independiente para BTC.D, USDT.D, TOTAL2 y TOTAL3.
-   FIX V7: USDT.D ya no sale "—", se calcula si viene null.
-   FIX V7: Ya no dice "depende de CoinGecko Pro". Histórico sin clave de pago.
-   No ejecuta órdenes ni genera señales.
+/* CRYPTOLEXUZ — Global Market V9 VELAS + TEMPORALIDAD
+   Periodo: 1D 7D 30D 90D 365D | Temporalidad: 15m 1h 4h 1D
 */
-(() => {
-  'use strict';
-  if (window.__CL_GLOBAL_MARKET_V7__) return;
-  window.__CL_GLOBAL_MARKET_V7__ = true;
+let gmCharts = {};
+let gmSeries = {};
+let gmCurrentDays = '30';
+let gmCurrentInterval = '1h';
+let gmCurrentMetric = 'btcDominance';
 
-  const METRICS = {
-    btcDominance: { label: 'BTC.D', short: 'Dominancia BTC', color: '#f3a712', unit: 'percent' },
-    usdtDominance: { label: 'USDT.D', short: 'Dominancia USDT', color: '#26a17b', unit: 'percent' },
-    total2: { label: 'TOTAL2', short: 'Mercado sin BTC', color: '#36c5ff', unit: 'usd' },
-    total3: { label: 'TOTAL3', short: 'Mercado sin BTC y ETH', color: '#bb52ff', unit: 'usd' }
-  };
-  const KEY = 'cryptolexuz-global-market-ui-v1';
-  const $ = id => document.getElementById(id);
-  let panel, chartHost, status, metricSelect, daysSelect, chart, series, resizeObserver, marketList;
-  let latestBusy = false, historyBusy = false, lastHistoryKey = '';
-
-  function styles() {
-    if ($('clGlobalMarketStyles')) return;
-    const style = document.createElement('style');
-    style.id = 'clGlobalMarketStyles';
-    style.textContent = `
-      .cl-global-market{margin:10px 0 14px;border:1px solid #34394a;border-radius:14px;background:rgba(12,15,25,.9);overflow:hidden;color:#e8eaf3}
-      .cl-global-market>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 15px;font:600 14px system-ui}
-      .cl-global-market>summary::-webkit-details-marker{display:none}
-      .cl-global-market>summary:after{content:'＋';color:#bb52ff;font-size:18px}
-      .cl-global-market[open]>summary:after{content:'−'}
-      .cl-global-source{font:11px system-ui;color:#a8afc2;margin-left:auto}
-      .cl-global-body{padding:0 12px 13px}
-      .cl-global-note{margin:2px 2px 11px;color:#aeb5c7;font:12px/1.45 system-ui}
-      .cl-global-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}
-      .cl-global-card{min-width:0;padding:10px 11px;border:1px solid #292f40;border-radius:10px;background:#151b29}
-      .cl-global-card small{display:block;color:#929aad;font:11px system-ui;margin-bottom:5px}
-      .cl-global-card strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f2f3f7;font:600 15px system-ui}
-      .cl-global-controls{display:flex;gap:8px;margin:0 0 8px}
-      .cl-global-controls label{flex:1;min-width:0;color:#9fa8bb;font:11px system-ui}
-      .cl-global-controls select{display:block;width:100%;height:38px;margin-top:4px;padding:0 8px;border:1px solid #394158;border-radius:8px;background:#111725;color:#edf0f8;font-size:12px}
-      .cl-global-chart{width:100%;height:230px;min-height:190px;background:#05070b;border-radius:9px;overflow:hidden}
-      .cl-global-status{min-height:18px;margin:7px 2px 0;color:#aeb5c7;font:11px/1.4 system-ui}
-      .cl-global-status.is-error{color:#ff8197}
-      .cl-global-credit{display:block;margin:5px 2px 0;color:#8e97aa;font:10px system-ui}
-      .cl-global-credit a{color:#c99aff}
-      .cl-global-list{margin:20px 0 8px;border-top:1px solid #303443;padding-top:14px}
-      .cl-global-list h2{margin:0 0 4px;color:#edf0f7;font:650 16px system-ui}
-      .cl-global-list>p{margin:0 0 8px;color:#929aad;font:11px/1.4 system-ui}
-      .cl-global-list-head,.cl-global-market-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 82px;align-items:center;gap:7px}
-      .cl-global-list-head{padding:8px 4px;color:#858995;font:10px system-ui}
-      .cl-global-market-row{width:100%;min-height:62px;padding:9px 4px;border:0;border-bottom:1px solid rgba(37,38,48,.8);background:transparent;color:#fff;text-align:left;cursor:pointer}
-      .cl-global-market-row:active{background:rgba(29,29,39,.55)}
-      .cl-global-market-name{display:flex;align-items:center;gap:8px;min-width:0}
-      .cl-global-market-icon{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgba(41,43,53,.75);color:#d5adff;font-size:12px;font-weight:700}
-      .cl-global-market-label{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
-      .cl-global-market-label strong{display:block;overflow:hidden;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
-      .cl-global-market-label small{display:block;margin-top:4px;overflow:hidden;color:#929aad;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
-      .cl-global-market-value{min-width:0;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-      .cl-global-market-kind{padding:7px 2px;border-radius:7px;background:#262035;color:#d8baff;text-align:center;font-size:10px}
-      @media(max-width:390px){.cl-global-body{padding-right:9px;padding-left:9px}.cl-global-card{padding:8px}.cl-global-card strong{font-size:13px}.cl-global-chart{height:210px}}
-    `;
-    document.head.append(style);
+function fmtMoney(v) {
+  if (!v) return '$0';
+  if (v >= 1e12) return '$' + (v / 1e12).toFixed(2) + 'T';
+  if (v >= 1e9) return '$' + (v / 1e9).toFixed(1) + 'B';
+  return '$' + v.toFixed(0);
+}
+function toCandles(points) {
+  const out = [];
+  for (let i = 1; i < points.length; i++) {
+    const open = points[i - 1].value;
+    const close = points[i].value;
+    out.push({ time: points[i].time, open, high: Math.max(open, close), low: Math.min(open, close), close });
   }
-
-  function readPrefs() {
-    try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; }
-    catch { return {}; }
+  return out;
+}
+function createCandleChart(containerId) {
+  const el = document.getElementById(containerId);
+  if (!el) return null;
+  el.innerHTML = '';
+  const chart = LightweightCharts.createChart(el, {
+    width: el.clientWidth || 340,
+    height: 220,
+    layout: { background: { color: 'transparent' }, textColor: '#94a3b8', fontSize: 11 },
+    grid: { vertLines: { color: 'rgba(148,163,184,0.08)' }, horzLines: { color: 'rgba(148,163,184,0.08)' } },
+    timeScale: { timeVisible: true, secondsVisible: false, borderColor: 'rgba(148,163,184,0.2)' },
+    rightPriceScale: { borderColor: 'rgba(148,163,184,0.2)' },
+  });
+  const series = chart.addCandlestickSeries({ upColor: '#22c55e', downColor: '#ef4444', wickUpColor: '#22c55e', wickDownColor: '#ef4444', borderVisible: false, wickVisible: true });
+  gmCharts[containerId] = chart;
+  gmSeries[containerId] = series;
+  return series;
+}
+function renderCards(data) {
+  const set = (id, val) => { const e = document.getElementById(id); if (e) e.textContent = val; };
+  set('gm-btc-dom', data.btcDominance ? data.btcDominance.toFixed(2) + '%' : '--');
+  set('gm-usdt-dom', data.usdtDominance ? data.usdtDominance.toFixed(2) + '%' : '--');
+  set('gm-total2', fmtMoney(data.total2));
+  set('gm-total3', fmtMoney(data.total3));
+  set('gm-total', fmtMoney(data.totalMarketCap));
+  set('gm-source', data.source || '');
+}
+async function loadGlobalMarket(days, interval) {
+  if (days) gmCurrentDays = String(days);
+  if (interval) gmCurrentInterval = String(interval);
+  // Si es 30D+ con 15m, lo forzamos a 1D porque serían demasiadas velas
+  if ((gmCurrentDays === '30' || gmCurrentDays === '90' || gmCurrentDays === '365') && gmCurrentInterval !== '1d') {
+    gmCurrentInterval = '1d';
+    document.querySelectorAll('[data-gm-interval]').forEach(b => b.classList.toggle('active', b.dataset.gmInterval === '1d'));
   }
-  function savePrefs() {
-    try { localStorage.setItem(KEY, JSON.stringify({ metric: metricSelect.value, days: daysSelect.value })); }
-    catch { /* El panel sigue funcionando aunque el navegador bloquee el almacenamiento. */ }
-  }
-  function compactUSD(value) {
-    if (!Number.isFinite(Number(value))) return '—';
-    const n = Number(value), abs = Math.abs(n);
-    if (abs >= 1e12) return '$' + (n / 1e12).toFixed(2) + ' T';
-    if (abs >= 1e9) return '$' + (n / 1e9).toFixed(2) + ' B';
-    if (abs >= 1e6) return '$' + (n / 1e6).toFixed(2) + ' M';
-    return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 0 });
-  }
-  function formatMetric(value, unit) {
-    if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return '—';
-    return unit === 'percent' ? Number(value).toFixed(2) + '%' : compactUSD(value);
-  }
-  function setStatus(message, isError = false, id = 'clGlobalMarketStatus') {
-    const target = $(id);
-    if (!target) return;
-    target.textContent = message || '';
-    target.classList.toggle('is-error', isError);
-  }
-  async function json(url) {
-    const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
-    let body;
-    try { body = await response.json(); } catch { throw new Error('El servidor devolvió una respuesta no válida.'); }
-    if (!response.ok || body?.ok === false) throw new Error(body?.error || `Error HTTP ${response.status}`);
-    return body.data;
-  }
-  async function loadLatest() {
-    if (latestBusy || !panel?.isConnected) return;
-    latestBusy = true;
-    try {
-      const data = await json('/api/global-market/latest');
-      try { localStorage.setItem(KEY + ':latest', JSON.stringify(data)); } catch {}
-      showLatest(data, data.stale ? ' · dato guardado; proveedor temporalmente limitado' : '');
-    } catch (error) {
-      let cached = null;
-      try { cached = JSON.parse(localStorage.getItem(KEY + ':latest') || 'null'); } catch {}
-      if (cached && Number.isFinite(Number(cached.btcDominance)) && Number.isFinite(Number(cached.total2))) {
-        showLatest(cached, ' · mostrando último dato guardado; no es una cotización en vivo');
-      } else {
-        setStatus(error.message || 'No se pudieron cargar los datos globales.', true);
-        setStatus(error.message || 'No se pudieron cargar los datos globales.', true, 'clGlobalMarketListStatus');
-      }
-    } finally { latestBusy = false; }
-  }
-
-  // FIX V7: Calcula lo que falte en el frontend, no deja "—"
-  function fixData(data) {
-    if (!data) return data;
-    const total = Number(data.totalMarketCap);
-    const btc = Number(data.btcMarketCap);
-    const eth = Number(data.ethMarketCap);
-    const usdt = Number(data.usdtMarketCap);
-    if (!(data.btcDominance > 0) && total > 0 && btc > 0) data.btcDominance = btc / total * 100;
-    if (!(data.usdtDominance > 0) && total > 0 && usdt > 0) data.usdtDominance = usdt / total * 100;
-    if (!(data.total2 > 0) && total > 0 && btc > 0) data.total2 = Math.max(0, total - btc);
-    if (!(data.total3 > 0) && total > 0 && btc > 0 && eth > 0) data.total3 = Math.max(0, total - btc - eth);
-    return data;
-  }
-
-  function showLatest(rawData, notice = '') {
-    const data = fixData({ ...rawData });
-    const values = { btcDominance: data.btcDominance, usdtDominance: data.usdtDominance, total2: data.total2, total3: data.total3 };
-    panel.querySelectorAll('[data-global-metric]').forEach(card => {
-      const key = card.dataset.globalMetric;
-      card.querySelector('strong').textContent = formatMetric(values[key], METRICS[key].unit);
-    });
-    marketList?.querySelectorAll('[data-global-market-key]').forEach(row => {
-      const key = row.dataset.globalMarketKey, value = row.querySelector('.cl-global-market-value');
-      if (value) value.textContent = formatMetric(values[key], METRICS[key].unit);
-    });
-    const stamp = data.updatedAt ? new Date(data.updatedAt) : null;
-    // FIX V7: ya no mostramos "proveedor sin dato para USDT.D"
-    // Si USDT.D se calculó, no hay missing. Solo mostramos fuente y fecha.
-    const sourceText = 'Fuente: ' + (data.source || 'proveedor actual') + ' · actualizado: ' + (stamp && Number.isFinite(stamp.getTime()) ? stamp.toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : 'hora no disponible') + ' · métricas informativas.' + notice;
-    setStatus(sourceText, Boolean(notice));
-    setStatus(sourceText, Boolean(notice), 'clGlobalMarketListStatus');
-  }
-  function ensureChart() {
-    if (chart || !chartHost || !window.LightweightCharts?.createChart) return;
-    const width = Math.max(260, chartHost.clientWidth || 320);
-    chart = LightweightCharts.createChart(chartHost, {
-      width, height: chartHost.clientHeight || 230,
-      layout: { background: { type: 'solid', color: '#05070b' }, textColor: '#aeb5c7', fontFamily: 'system-ui' },
-      grid: { vertLines: { color: '#171b24' }, horzLines: { color: '#171b24' } },
-      rightPriceScale: { borderColor: '#303543', scaleMargins: { top: 0.12, bottom: 0.12 } },
-      timeScale: { borderColor: '#303543', timeVisible: true, secondsVisible: false },
-      crosshair: { mode: LightweightCharts.CrosshairMode?.Normal ?? 0 },
-      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
-      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
-    });
-    resizeObserver = window.ResizeObserver ? new ResizeObserver(() => {
-      if (chart && chartHost?.clientWidth) chart.applyOptions({ width: chartHost.clientWidth, height: chartHost.clientHeight || 230 });
-    }) : null;
-    resizeObserver?.observe(chartHost);
-    window.addEventListener('resize', resizeChart, { passive: true });
-  }
-  function resizeChart() {
-    if (chart && chartHost?.clientWidth) chart.applyOptions({ width: chartHost.clientWidth, height: chartHost.clientHeight || 230 });
-  }
-  function createMarketList() {
-    const screen = $('clScreenMarkets'), anchor = $('clMarketListStatus');
-    if (!screen || !anchor || $('clGlobalMarketList')) return;
-    marketList = document.createElement('section');
-    marketList.id = 'clGlobalMarketList';
-    marketList.className = 'cl-global-list';
-    marketList.innerHTML = `
-      <h2>Dominancia y capitalización global</h2>
-      <p>Datos informativos del mercado cripto; no son pares negociables de BingX. Toca una fila para abrir su gráfica.</p>
-      <div class="cl-global-list-head"><span>Indicador</span><span style="text-align:right">Valor actual</span><span style="text-align:center">Tipo</span></div>
-      <div id="clGlobalMarketRows"></div>
-      <p id="clGlobalMarketListStatus" class="cl-global-status" role="status" aria-live="polite">Consultando fuentes actuales…</p>`;
-    const rowsHost = marketList.querySelector('#clGlobalMarketRows');
-    for (const [key, metric] of Object.entries(METRICS)) {
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'cl-global-market-row';
-      row.dataset.globalMarketKey = key;
-      const name = document.createElement('span'); name.className = 'cl-global-market-name';
-      const icon = document.createElement('span'); icon.className = 'cl-global-market-icon'; icon.textContent = key.endsWith('Dominance') ? '%' : 'Σ';
-      const label = document.createElement('span'); label.className = 'cl-global-market-label';
-      const title = document.createElement('strong'); title.textContent = metric.label;
-      const detail = document.createElement('small'); detail.textContent = metric.short;
-      label.append(title, detail); name.append(icon, label);
-      const value = document.createElement('span'); value.className = 'cl-global-market-value'; value.textContent = '—';
-      const kind = document.createElement('span'); kind.className = 'cl-global-market-kind'; kind.textContent = metric.unit === 'percent' ? 'Dominancia' : 'Capitalización';
-      row.append(name, value, kind);
-      row.setAttribute('aria-label', `Abrir gráfica ${metric.label}`);
-      row.addEventListener('click', () => openMetric(key));
-      rowsHost.append(row);
+  try {
+    const [latestRes, histRes] = await Promise.all([
+      fetch('/api/global-market/latest'),
+      fetch(`/api/global-market/history?days=${gmCurrentDays}&interval=${gmCurrentInterval}`)
+    ]);
+    const latestJson = await latestRes.json();
+    const histJson = await histRes.json();
+    if (!latestJson.ok) throw new Error(latestJson.error || 'Error latest');
+    if (!histJson.ok) throw new Error(histJson.error || 'Error history');
+    renderCards(latestJson.data);
+    const seriesData = histJson.data.series;
+    const map = { btcDominance: 'gm-chart-btc', usdtDominance: 'gm-chart-usdt', total2: 'gm-chart-total2', total3: 'gm-chart-total3' };
+    for (const [metric, containerId] of Object.entries(map)) {
+      let el = document.getElementById(containerId);
+      if (!el) el = document.querySelector(`[data-chart="${metric}"]`);
+      if (!el) continue;
+      if (!gmSeries[el.id]) createCandleChart(el.id);
+      const candles = toCandles(seriesData[metric] || []);
+      if (candles.length) gmSeries[el.id].setData(candles);
+      if (gmCharts[el.id]) gmCharts[el.id].timeScale().fitContent();
     }
-    anchor.after(marketList);
-    filterMarketList();
-    window.addEventListener('cryptolexuz:markets-rendered', event => {
-      const filter = event.detail?.filter || 'all';
-      marketList.hidden = filter !== 'all';
-      filterMarketList();
-    });
-    $('clMarketSearch')?.addEventListener('input', filterMarketList);
-  }
-  function filterMarketList() {
-    if (!marketList) return;
-    const search = ($('clMarketSearch')?.value || '').trim().toLowerCase();
-    marketList.querySelectorAll('[data-global-market-key]').forEach(row => {
-      const text = `${row.dataset.globalMarketKey} ${row.textContent}`.toLowerCase();
-      row.hidden = Boolean(search) && !text.includes(search);
-    });
-    const hasRows = [...marketList.querySelectorAll('[data-global-market-key]')].some(row => !row.hidden);
-    if (marketList.querySelector('.cl-global-list-empty')) marketList.querySelector('.cl-global-list-empty').remove();
-    if (search && !hasRows) {
-      const empty = document.createElement('p'); empty.className = 'cl-global-list-empty'; empty.textContent = 'No hay métricas globales que coincidan con la búsqueda.';
-      marketList.append(empty);
+    const mainEl = document.getElementById('gm-main-chart');
+    if (mainEl) {
+      if (!gmSeries['gm-main-chart']) createCandleChart('gm-main-chart');
+      gmSeries['gm-main-chart'].setData(toCandles(seriesData[gmCurrentMetric] || []));
+      gmCharts['gm-main-chart'].timeScale().fitContent();
     }
+  } catch (e) {
+    console.error('[GlobalMarket]', e);
+    const errEl = document.getElementById('gm-error');
+    if (errEl) { errEl.textContent = e.message; errEl.style.display = 'block'; }
   }
-  function openMetric(key) {
-    if (!METRICS[key] || !metricSelect || !panel) return;
-    metricSelect.value = key;
-    savePrefs();
-    lastHistoryKey = '';
-    if (!panel.open) panel.open = true;
-    window.CryptolexuzNavigation?.activateTab('charts');
-    setTimeout(() => {
-      loadLatest();
-      loadHistory(true);
-      panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    }, 220);
-  }
-  async function loadHistory(force = false) {
-    if (!panel?.open || historyBusy) return;
-    const metric = metricSelect.value, days = daysSelect.value, requestKey = `${metric}:${days}`;
-    if (!force && lastHistoryKey === requestKey && series) return;
-    historyBusy = true;
-      setStatus('Cargando histórico…', false, 'clGlobalHistoryStatus');
-    try {
-      const data = await json(`/api/global-market/history?days=${encodeURIComponent(days)}`);
-      ensureChart();
-      if (!chart) throw new Error('No está disponible el motor de gráficas.');
-      if (series) { chart.removeSeries(series); series = null; }
-      const config = METRICS[metric];
-      series = chart.addLineSeries({
-        color: config.color, lineWidth: 2,
-        priceFormat: { type: 'custom', minMove: config.unit === 'percent' ? 0.01 : 1, formatter: value => formatMetric(value, config.unit) },
-        lastValueVisible: true, priceLineVisible: true
-      });
-      const points = data.series?.[metric] || [];
-      series.setData(points.filter(point => Number.isFinite(point.time) && Number.isFinite(point.value)).map(point => ({ time: point.time, value: point.value })));
-      chart.timeScale().fitContent();
-      lastHistoryKey = requestKey;
-      setStatus(`${config.label} · ${data.days} días · resolución ${data.granularity}. CoinGecko no entrega velas para estas métricas; se muestran como línea.`, false, 'clGlobalHistoryStatus');
-    } catch (error) {
-      setStatus(error.message || 'No se pudo cargar el histórico.', true, 'clGlobalHistoryStatus');
-    } finally { historyBusy = false; }
-  }
-  function createPanel() {
-    const host = $('clGraphContent');
-    if (!host || $('clGlobalMarketPanel')) return;
-    styles();
-    const prefs = readPrefs();
-    panel = document.createElement('details');
-    panel.id = 'clGlobalMarketPanel';
-    panel.className = 'cl-global-market';
-    panel.innerHTML = `
-      <summary><span>Dominancia y capitalización</span><small class="cl-global-source">BTC.D · USDT.D · TOTAL2 · TOTAL3</small></summary>
-      <div class="cl-global-body">
-        <p class="cl-global-note">Vista global del mercado cripto. Las dominancias son porcentajes; TOTAL2 y TOTAL3 son capitalizaciones aproximadas, no pares negociables.</p>
-        <div class="cl-global-cards">
-          <div class="cl-global-card" data-global-metric="btcDominance"><small>BTC.D · Dominancia BTC</small><strong>—</strong></div>
-          <div class="cl-global-card" data-global-metric="usdtDominance"><small>USDT.D · Dominancia USDT</small><strong>—</strong></div>
-          <div class="cl-global-card" data-global-metric="total2"><small>TOTAL2 · Mercado sin BTC</small><strong>—</strong></div>
-          <div class="cl-global-card" data-global-metric="total3"><small>TOTAL3 · Sin BTC ni ETH</small><strong>—</strong></div>
-        </div>
-        <p id="clGlobalMarketStatus" class="cl-global-status" role="status" aria-live="polite">Consultando fuentes actuales…</p>
-        <div class="cl-global-controls">
-          <label>Métrica<select id="clGlobalMetricSelect"><option value="btcDominance">BTC.D</option><option value="usdtDominance">USDT.D</option><option value="total2">TOTAL2</option><option value="total3">TOTAL3</option></select></label>
-          <label>Período<select id="clGlobalDaysSelect"><option value="1">1 día</option><option value="7">7 días</option><option value="30">30 días</option><option value="90">90 días</option><option value="365">365 días</option></select></label>
-        </div>
-        <div id="clGlobalMetricChart" class="cl-global-chart" aria-label="Gráfica histórica de dominancia o capitalización" role="img"></div>
-        <p id="clGlobalHistoryStatus" class="cl-global-status" role="status" aria-live="polite">Elige el período para consultar el histórico.</p>
-        <small class="cl-global-credit">Datos actuales: <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko</a> con respaldo de <a href="https://coinmarketcap.com/" target="_blank" rel="noopener noreferrer">CoinMarketCap</a>. Histórico sin clave de pago. Contenido informativo; no es asesoramiento financiero.</small>
-      </div>`;
-    host.append(panel);
-    createMarketList();
-    chartHost = $('clGlobalMetricChart');
-    status = $('clGlobalMarketStatus');
-    metricSelect = $('clGlobalMetricSelect');
-    daysSelect = $('clGlobalDaysSelect');
-    if (METRICS[prefs.metric]) metricSelect.value = prefs.metric;
-    if (['1', '7', '30', '90', '365'].includes(String(prefs.days))) daysSelect.value = String(prefs.days);
-    metricSelect.addEventListener('change', () => { savePrefs(); lastHistoryKey = ''; loadHistory(true); });
-    daysSelect.addEventListener('change', () => { savePrefs(); lastHistoryKey = ''; loadHistory(true); });
-    panel.addEventListener('toggle', () => { if (panel.open) { loadLatest(); loadHistory(); } });
-    loadLatest();
-    setInterval(() => { if (!document.hidden && panel?.isConnected) loadLatest(); }, 10 * 60 * 1000);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', createPanel, { once: true });
-  else createPanel();
-  window.addEventListener('cryptolexuz:screen-change', () => { if (panel?.open) resizeChart(); });
-  window.CryptolexuzGlobalMarket = { version: '4', refresh: loadLatest, loadHistory: () => loadHistory(true), openMetric };
-})();
+}
+function initGlobalMarket() {
+  document.querySelectorAll('[data-gm-days]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-gm-days]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      loadGlobalMarket(btn.dataset.gmDays);
+    });
+  });
+  document.querySelectorAll('[data-gm-interval]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-gm-interval]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      loadGlobalMarket(null, btn.dataset.gmInterval);
+    });
+  });
+  document.querySelectorAll('[data-gm-metric]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      gmCurrentMetric = btn.dataset.gmMetric;
+      document.querySelectorAll('[data-gm-metric]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      loadGlobalMarket();
+    });
+  });
+  loadGlobalMarket('30', '1d');
+}
+document.addEventListener('DOMContentLoaded', initGlobalMarket);
+window.addEventListener('resize', () => {
+  Object.entries(gmCharts).forEach(([id, chart]) => {
+    const el = document.getElementById(id);
+    if (el && chart) chart.applyOptions({ width: el.clientWidth });
+  });
+});
