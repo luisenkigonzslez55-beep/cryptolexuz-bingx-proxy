@@ -4,9 +4,8 @@
 let gmCharts = {};
 let gmSeries = {};
 let gmCurrentDays = '30';
-let gmCurrentInterval = '1h';
+let gmCurrentInterval = '1d';
 let gmCurrentMetric = 'btcDominance';
-
 function fmtMoney(v) {
   if (!v) return '$0';
   if (v >= 1e12) return '$' + (v / 1e12).toFixed(2) + 'T';
@@ -51,7 +50,6 @@ function renderCards(data) {
 async function loadGlobalMarket(days, interval) {
   if (days) gmCurrentDays = String(days);
   if (interval) gmCurrentInterval = String(interval);
-  // Si es 30D+ con 15m, lo forzamos a 1D porque serían demasiadas velas
   if ((gmCurrentDays === '30' || gmCurrentDays === '90' || gmCurrentDays === '365') && gmCurrentInterval !== '1d') {
     gmCurrentInterval = '1d';
     document.querySelectorAll('[data-gm-interval]').forEach(b => b.classList.toggle('active', b.dataset.gmInterval === '1d'));
