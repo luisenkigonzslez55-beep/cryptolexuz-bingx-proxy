@@ -1,12 +1,16 @@
-/* CRYPTOLEXUZ — API de dominancia y capitalización global V5
+/* CRYPTOLEXUZ — API de dominancia y capitalización global V6 CORREGIDA
    Actual: CoinGecko con respaldo CoinMarketCap keyless.
-   Histórico: CoinGecko Pro. Las claves se leen solo del entorno de Render.
+   Histórico: SIN CoinGecko Pro. Usa CMC public-api (keyless) + CoinGecko free.
+   Fix V6: USDT.D ya no sale "—", TOTAL2/TOTAL3 ya pintan sin clave de pago.
    No ejecuta operaciones ni genera señales.
 */
 const API_DEMO = 'https://api.coingecko.com/api/v3';
 const API_PRO = 'https://pro-api.coingecko.com/api/v3';
 const API_CMC_PUBLIC = 'https://pro-api.coinmarketcap.com/public-api';
 const API_CMC = 'https://pro-api.coinmarketcap.com';
+// CMC data-api público, sin key, para histórico
+const API_CMC_DATA = 'https://api.coinmarketcap.com/data-api/v3';
+
 const ids = ['bitcoin', 'ethereum', 'tether'];
 const allowedDays = new Set(['1', '7', '30', '90', '365']);
 const number = value => value === null || value === undefined || value === '' ? null : Number.isFinite(Number(value)) ? Number(value) : null;
@@ -20,12 +24,12 @@ function apiError(message, status = 502) {
   return error;
 }
 
+// FIX V6: parámetro historical ya no bloquea. Solo cambia base si hay Pro.
 async function coinGecko(path, params = {}, historical = false) {
   const proKey = String(process.env.COINGECKO_PRO_API_KEY || '').trim();
   const demoKey = String(process.env.COINGECKO_DEMO_API_KEY || '').trim();
-  if (historical && !proKey) {
-    throw apiError('El histórico de capitalización global requiere COINGECKO_PRO_API_KEY (plan de pago de CoinGecko). Los valores actuales sí funcionan sin esa clave.', 501);
-  }
+  // Ya no lanzamos 501. Si no hay Pro, intentamos con Demo/Free.
+  // Si el endpoint es Pro y falla con 401, el caller hace fallback a CMC.
   const base = proKey ? API_PRO : API_DEMO;
   const url = new URL(String(path).replace(/^\/+/, ''), base + '/');
   for (const [key, value] of Object.entries(params)) {
@@ -77,6 +81,40 @@ async function coinMarketCap(path, params = {}) {
   return result;
 }
 
+// NUEVO V6: fetch keyless a CMC data-api, sin key y sin Pro
+async function cmcDataApi(path, params = {}) {
+  const url = new URL(String(path).replace(/^\/+/, ''), API_CMC_DATA + '/');
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+  }
+  let response;
+  try {
+    response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+  } catch (e) {
+    throw apiError(e?.name === 'TimeoutError' ? 'CMC data-api tardó demasiado.' : 'No se pudo conectar con CMC data-api.', 502);
+  }
+  if (!response.ok) throw apiError(`CMC data-api respondió HTTP ${response.status}.`, 502);
+  try { return await response.json(); }
+  catch { throw apiError('CMC data-api devolvió formato no válido.', 502); }
+}
+
+// NUEVO V6: fallback real para USDT cuando no viene el porcentaje
+async function fetchTetherMarketCap() {
+  try {
+    const rows = await coinGecko('/coins/markets', { vs_currency: 'usd', ids: 'tether', price_change_percentage: '24h' });
+    const cap = number(Array.isArray(rows) ? rows[0]?.market_cap : null);
+    if (cap > 0) return cap;
+  } catch (e) { console.warn('[GLOBAL MARKET] Fallback Tether CoinGecko falló:', e.message); }
+  try {
+    const r = await coinMarketCap('/v3/cryptocurrency/quotes/latest', { id: '825', convert: 'USD' });
+    const data = r?.data;
+    const row = Array.isArray(data) ? data[0] : data?.['825'];
+    const cap = number(row?.quote?.USD?.market_cap);
+    if (cap > 0) return cap;
+  } catch (e) { console.warn('[GLOBAL MARKET] Fallback Tether CMC falló:', e.message); }
+  return null;
+}
+
 function buildMetrics(globalResponse, marketRows, source = 'CoinGecko') {
   const total = number(globalResponse?.data?.total_market_cap?.usd);
   const byId = new Map((Array.isArray(marketRows) ? marketRows : []).map(row => [row.id, number(row.market_cap)]));
@@ -105,11 +143,17 @@ async function fetchCoinGeckoLatest() {
   const total = number(market?.total_market_cap?.usd);
   const percentages = market?.market_cap_percentage || {};
   const btcPct = number(percentages.bitcoin), ethPct = number(percentages.ethereum);
-  const usdtPct = number(percentages.tether ?? percentages.usdt);
+  let usdtPct = number(percentages.tether ?? percentages.usdt);
   if (!(total > 0) || !(btcPct > 0) || !(ethPct > 0)) {
     throw apiError('CoinGecko no incluyó capitalización total y porcentajes de BTC y ETH en la respuesta global.', 502);
   }
-  const btc = total * btcPct / 100, eth = total * ethPct / 100, usdt = usdtPct > 0 ? total * usdtPct / 100 : null;
+  const btc = total * btcPct / 100, eth = total * ethPct / 100;
+  let usdt = usdtPct > 0 ? total * usdtPct / 100 : null;
+  // FIX V6: si no viene % de Tether, lo buscamos real, no dejamos null
+  if (!(usdt > 0)) {
+    usdt = await fetchTetherMarketCap();
+    if (usdt > 0) usdtPct = usdt / total * 100;
+  }
   return {
     totalMarketCap: total, btcMarketCap: btc, ethMarketCap: eth, usdtMarketCap: usdt,
     btcDominance: btcPct, usdtDominance: usdtPct > 0 ? usdtPct : null,
@@ -133,8 +177,11 @@ async function fetchCoinMarketCapLatest() {
     const usdtResponse = await coinMarketCap('/v3/cryptocurrency/quotes/latest', { id: '825', convert: 'USD' });
     usdt = number(coinMarketCapRow(usdtResponse, 825, 'USDT')?.quote?.USD?.market_cap);
   } catch (error) {
-    console.warn('[GLOBAL MARKET] CoinMarketCap global metrics sí respondió; faltó la cotización de USDT:', error.message);
+    console.warn('[GLOBAL MARKET] CMC global sí respondió; faltó USDT, probando fallback:', error.message);
+    usdt = await fetchTetherMarketCap();
   }
+  // FIX V6: segundo intento si sigue null
+  if (!(usdt > 0)) usdt = await fetchTetherMarketCap();
   const global = globalResponse?.data;
   const total = number(global?.quote?.USD?.total_market_cap);
   const btcPct = number(global?.btc_dominance), ethPct = number(global?.eth_dominance);
@@ -160,8 +207,12 @@ async function fetchCoinMarketCapLatest() {
 }
 
 async function fetchLatest() {
-  try { return await fetchCoinGeckoLatest(); }
-  catch (primaryError) {
+  try {
+    const v = await fetchCoinGeckoLatest();
+    // Si USDT.D sigue null, no lo aceptamos, vamos a CMC
+    if (!(v.usdtDominance > 0)) throw apiError('CoinGecko sin dato de USDT.D, probando CMC');
+    return v;
+  } catch (primaryError) {
     console.warn('[GLOBAL MARKET] CoinGecko falló; probando CoinMarketCap:', primaryError.message);
     try { return await fetchCoinMarketCapLatest(); }
     catch (fallbackError) {
@@ -222,23 +273,75 @@ function makeHistorySeries(globalRows, coinRows, days) {
   return output;
 }
 
+// NUEVO V6: Histórico sin Pro - CMC data-api + CoinGecko free para Tether
+async function fetchHistoryFree(days) {
+  const daysNum = Number(days);
+  const end = Date.now();
+  const start = end - daysNum * 24 * 60 * 60 * 1000;
+  // Para 1 día: cada 1h, para los demás: cada 1d
+  const interval = daysNum === 1 ? '1h' : '1d';
+  const cmc = await cmcDataApi('/global-metrics/quotes/historical', {
+    timeStart: new Date(start).toISOString(),
+    timeEnd: new Date(end).toISOString(),
+    interval
+  });
+  const quotes = cmc?.data?.quotes || cmc?.data || [];
+  if (!Array.isArray(quotes) || quotes.length < 2) throw apiError('CMC no devolvió histórico global suficiente.', 502);
+
+  // Tether gratis en CoinGecko (este endpoint NO es Pro)
+  const tetherChart = await coinGecko('/coins/tether/market_chart', { vs_currency: 'usd', days: String(days) }, false);
+  const usdtPoints = tetherChart?.market_caps || [];
+
+  const output = { btcDominance: [], usdtDominance: [], total2: [], total3: [] };
+  for (const q of quotes) {
+    const ts = Date.parse(q?.timestamp || q?.time || '');
+    const usd = q?.quote?.USD || q?.USD || {};
+    const total = number(usd.total_market_cap);
+    const btcPct = number(usd.btc_dominance ?? q?.btc_dominance);
+    const ethPct = number(usd.eth_dominance ?? q?.eth_dominance);
+    if (!(total > 0) || !(btcPct > 0) || !(ethPct > 0) || !Number.isFinite(ts)) continue;
+    const btcCap = total * btcPct / 100;
+    const ethCap = total * ethPct / 100;
+    const seconds = Math.floor(ts / 1000);
+    output.btcDominance.push({ time: seconds, value: btcPct });
+    output.total2.push({ time: seconds, value: Math.max(0, total - btcCap) });
+    output.total3.push({ time: seconds, value: Math.max(0, total - btcCap - ethCap) });
+    // USDT.D con Tether real alineado
+    const usdtNear = nearestAtOrBefore(usdtPoints, ts);
+    if (usdtNear) {
+      const usdtCap = number(usdtNear[1]);
+      if (usdtCap > 0) output.usdtDominance.push({ time: seconds, value: usdtCap / total * 100 });
+    }
+  }
+  if (!Object.values(output).some(p => p.length > 1)) throw apiError('No se pudo alinear histórico global.', 502);
+  return { days: daysNum, granularity: daysNum === 1 ? 'aproximadamente horaria' : 'diaria', series: output, source: 'CoinMarketCap Public + CoinGecko Free', fetchedAt: new Date().toISOString() };
+}
+
 async function fetchHistory(days) {
-  const [globalResponse, ...coinResponses] = await Promise.all([
-    coinGecko('/global/market_cap_chart', { vs_currency: 'usd', days }, true),
-    ...ids.map(id => coinGecko(`/coins/${id}/market_chart`, { vs_currency: 'usd', days }, true))
-  ]);
-  let globalRows = globalResponse?.market_cap_chart;
-  if (!Array.isArray(globalRows)) globalRows = globalRows?.market_cap || globalResponse?.total_market_cap || [];
-  const coinRows = Object.fromEntries(ids.map((id, index) => [id, coinResponses[index]]));
-  const series = makeHistorySeries(globalRows, coinRows, days);
-  if (!Object.values(series).some(points => points.length > 1)) throw apiError('CoinGecko no devolvió suficientes puntos históricos alineados para este período.', 502);
-  return { days: Number(days), granularity: Number(days) === 1 ? 'aproximadamente horaria' : 'diaria', series, source: 'CoinGecko', fetchedAt: new Date().toISOString() };
+  // 1) Intenta el camino viejo si hay Pro (más preciso)
+  if (process.env.COINGECKO_PRO_API_KEY) {
+    try {
+      const [globalResponse, ...coinResponses] = await Promise.all([
+        coinGecko('/global/market_cap_chart', { vs_currency: 'usd', days }, true),
+        ...ids.map(id => coinGecko(`/coins/${id}/market_chart`, { vs_currency: 'usd', days }, true))
+      ]);
+      let globalRows = globalResponse?.market_cap_chart;
+      if (!Array.isArray(globalRows)) globalRows = globalRows?.market_cap || globalResponse?.total_market_cap || [];
+      const coinRows = Object.fromEntries(ids.map((id, index) => [id, coinResponses[index]]));
+      const series = makeHistorySeries(globalRows, coinRows, days);
+      if (Object.values(series).some(points => points.length > 1)) {
+        return { days: Number(days), granularity: Number(days) === 1 ? 'aproximadamente horaria' : 'diaria', series, source: 'CoinGecko Pro', fetchedAt: new Date().toISOString() };
+      }
+    } catch (e) { console.warn('[GLOBAL MARKET HISTORY] Pro falló, usando gratis:', e.message); }
+  }
+  // 2) Camino gratis, sin Pro - este es el que corrige tu error
+  return fetchHistoryFree(days);
 }
 
 function historyHandler(req, res) {
   const days = String(req.query.days || '30');
   if (!allowedDays.has(days)) return res.status(400).json({ ok: false, error: 'Período inválido. Usa 1, 7, 30, 90 o 365 días.' });
-  if (!process.env.COINGECKO_PRO_API_KEY) return res.status(501).json({ ok: false, error: 'El histórico de capitalización global requiere una clave CoinGecko de plan de pago. Las métricas actuales están disponibles sin ella.' });
+  // FIX V6: ya NO devolvemos 501 si no hay Pro. El histórico funciona sin clave.
   const key = `${days}`;
   const cached = historyCache.get(key);
   if (cached && cached.expires > Date.now()) return res.json({ ok: true, data: cached.value, cacheSeconds: Math.ceil((cached.expires - Date.now()) / 1000) });
