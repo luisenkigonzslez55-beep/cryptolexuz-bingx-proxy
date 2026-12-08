@@ -18,6 +18,7 @@
 <title>CRYPTOLEXUZ | Plataforma de Trading</title>
 <!-- CRYPTOLEXUZ — INDEX.HTML V74 · demo en Gráficas · activos -->
 <link rel="stylesheet" href="styles.css?v=32">
+<link rel="stylesheet" href="demo-trading.css?v=2">
 <style>
 [hidden]{display:none!important}.cl-screen{display:none;min-width:0}.cl-screen.cl-active{display:block}
 #priceChartArea{position:relative;isolation:isolate;background:#000!important}
@@ -160,6 +161,7 @@ body.cl-theme-open{overflow:hidden}
 <!-- Motor independiente: se carga antes de app.js V33. -->
 <script defer src="signals-engine.js?v=2"></script>
 <script defer src="app.js?v=64"></script>
+<script defer src="demo-trading.js?v=2"></script>
 
 <script defer src="liquidity.js?v=25"></script>
 <script defer src="trade-plans.js?v=6"></script>
@@ -204,7 +206,53 @@ body.cl-theme-open{overflow:hidden}
 <label class="compact-field">Activo<select id="symbol"><option value="BTC-USDT">BTC/USDT</option><option value="ETH-USDT">ETH/USDT</option><option value="BNB-USDT">BNB/USDT</option><option value="SOL-USDT">SOL/USDT</option><option value="XRP-USDT">XRP/USDT</option><option value="DOGE-USDT">DOGE/USDT</option><option value="NCCOGOLD2USD-USDT">GOLD (XAU)</option><option value="NCCO1OILWTI2USD-USDT">OIL WTI</option><option value="NCSKTSLA2USD-USDT">TSLA · Tesla</option><option value="NCSKNVDA2USD-USDT">NVDA · NVIDIA</option><option value="NCSKSPCX2USD-USDT">SPCX · SpaceX</option><option value="NCSKANTHROPIC2USD-USDT">ANTUS · Anthropic</option><option value="NCSKDELL2USD-USDT">DELL · Dell</option><option value="NCSISP5002USD-USDT">SP500 · S&amp;P 500</option></select></label>
 
 </div><div class="market-price"><strong id="price">—</strong><span id="change">—</span></div><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div></div></div></section>
-<section id="clDemoTrading" class="cl-module"><h2>🧪 Operaciones demo BingX</h2><p class="cl-notice">Solo simulación VST; no usa dinero real. Revisa símbolo, dirección, tipo y cantidad antes de confirmar.</p><div id="clDemoStatus" role="status">Comprobando configuración demo…</div><p class="cl-notice">Los botones se activan después de entrar al modo demo.</p><div class="cl-demo-directions" role="group" aria-label="Dirección de la operación"><button class="cl-demo-side is-selected" type="button" data-demo-direction="LONG" aria-pressed="true" disabled>▲ COMPRAR · LONG</button><button class="cl-demo-side" type="button" data-demo-direction="SHORT" aria-pressed="false" disabled>▼ VENDER · SHORT</button></div><form id="clDemoLogin"><label>PIN de acceso demo<input id="clDemoPin" type="password" autocomplete="current-password" required maxlength="128"></label><button type="submit">Entrar al modo demo</button></form><form id="clDemoOrderForm" hidden><label>Activo<select id="clDemoSymbol"><option>BTC-USDT</option><option>ETH-USDT</option><option>BNB-USDT</option><option>SOL-USDT</option><option>XRP-USDT</option><option>DOGE-USDT</option><option>NCCOGOLD2USD-USDT</option><option>NCCO1OILWTI2USD-USDT</option><option>NCSKTSLA2USD-USDT</option><option>NCSKNVDA2USD-USDT</option><option>NCSKSPCX2USD-USDT</option><option>NCSKANTHROPIC2USD-USDT</option><option>NCSKDELL2USD-USDT</option><option>NCSISP5002USD-USDT</option></select></label><input id="clDemoDirection" type="hidden" value="LONG"><label>Tipo de orden<select id="clDemoType"><option value="MARKET">Mercado</option><option value="LIMIT">Límite</option></select></label><label>Cantidad<input id="clDemoQuantity" type="number" min="0.00000001" step="any" inputmode="decimal" required></label><label id="clDemoPriceWrap" hidden>Precio límite<input id="clDemoPrice" type="number" min="0.00000001" step="any" inputmode="decimal"></label><button type="submit">Revisar orden demo</button><button id="clDemoLogout" type="button">Salir del modo demo</button></form><p id="clDemoResult" role="status" aria-live="polite"></p></section>
+<section id="clDemoTrading" class="cl-demo-source" hidden>
+  <div id="clDemoStatus" role="status">Comprobando configuración demo…</div>
+  <form id="clDemoLogin">
+    <label>PIN de acceso demo<input id="clDemoPin" type="password" autocomplete="current-password" required maxlength="128"></label>
+    <button type="submit">Entrar al modo demo</button>
+  </form>
+  <form id="clDemoOrderForm" hidden>
+    <label>Activo<select id="clDemoSymbol">
+      <option value="BTC-USDT">BTC-USDT</option><option value="ETH-USDT">ETH-USDT</option><option value="BNB-USDT">BNB-USDT</option><option value="SOL-USDT">SOL-USDT</option><option value="XRP-USDT">XRP-USDT</option><option value="DOGE-USDT">DOGE-USDT</option>
+      <option value="NCCOGOLD2USD-USDT">GOLD (XAU)</option><option value="NCCO1OILWTI2USD-USDT">OIL WTI</option><option value="NCSKTSLA2USD-USDT">TSLA · Tesla</option><option value="NCSKNVDA2USD-USDT">NVDA · NVIDIA</option><option value="NCSKSPCX2USD-USDT">SPCX · SpaceX</option><option value="NCSKANTHROPIC2USD-USDT">ANTUS · Anthropic</option><option value="NCSKDELL2USD-USDT">DELL · Dell</option><option value="NCSISP5002USD-USDT">SP500 · S&amp;P 500</option>
+    </select></label>
+    <input id="clDemoDirection" type="hidden" value="LONG">
+    <div class="cl-demo-grid">
+      <label>Tipo de orden<select id="clDemoType"><option value="MARKET">Mercado</option><option value="LIMIT">Límite</option></select></label>
+      <label>Margen<select id="clDemoMarginMode"><option value="ISOLATED">Aislado</option><option value="CROSSED">Cruzado</option></select></label>
+    </div>
+    <div class="cl-demo-grid">
+      <label>Apalancamiento<select id="clDemoLeverage"><option>1</option><option>2</option><option>5</option><option selected>10</option><option>20</option><option>50</option><option>75</option><option>100</option><option>125</option></select></label>
+      <label>Cantidad · unidades del contrato<input id="clDemoQuantity" type="number" min="0.00000001" step="any" inputmode="decimal" required></label>
+    </div>
+    <label id="clDemoPriceWrap" hidden>Precio de entrada límite<input id="clDemoPrice" type="number" min="0.00000001" step="any" inputmode="decimal"></label>
+    <label class="cl-demo-guard">La cantidad se envía en unidades del contrato. El valor nocional y el margen son estimaciones; pueden variar por las reglas del contrato.</label>
+    <div class="cl-demo-grid">
+      <label class="cl-demo-check">Activar Take Profit<input id="clDemoTpEnabled" type="checkbox" checked></label>
+      <label>Distancia TP · porcentaje<input id="clDemoTpPercent" type="number" min="0.1" max="100" step="0.1" value="1.5"></label>
+    </div>
+    <div class="cl-demo-grid">
+      <label class="cl-demo-check">Activar Stop Loss<input id="clDemoSlEnabled" type="checkbox" checked></label>
+      <label>Distancia SL · porcentaje<input id="clDemoSlPercent" type="number" min="0.1" max="100" step="0.1" value="0.8"></label>
+    </div>
+    <div class="cl-demo-estimate" id="clDemoEstimate" aria-live="polite"></div>
+    <button type="submit">Revisar orden demo</button>
+    <button id="clDemoLogout" type="button">Salir del modo demo</button>
+  </form>
+  <section id="clDemoAccountPanel" class="cl-demo-account" hidden aria-label="Cuenta demo">
+    <div class="cl-demo-account__head"><div><strong>Cuenta VST</strong><small>Posiciones, órdenes e historial demo</small></div><button id="clDemoAccountRefresh" type="button" aria-label="Actualizar cuenta demo">↻</button></div>
+    <div id="clDemoBalance" class="cl-demo-balance" aria-live="polite">Saldo VST · —</div>
+    <div class="cl-demo-account__tabs" role="tablist" aria-label="Actividad demo">
+      <button type="button" role="tab" aria-selected="true" data-demo-account-tab="positions">Posiciones</button>
+      <button type="button" role="tab" aria-selected="false" data-demo-account-tab="orders">Órdenes</button>
+      <button type="button" role="tab" aria-selected="false" data-demo-account-tab="history">Historial</button>
+    </div>
+    <p id="clDemoAccountStatus" role="status">Carga la actividad VST.</p>
+    <div id="clDemoAccountList" aria-live="polite"></div>
+  </section>
+  <p id="clDemoResult" role="status" aria-live="polite"></p>
+</section>
 <section id="chartSection" class="chart-card">
 <div class="chart-heading"><div><h2 id="chartTitle">BTC-USDT · 15m</h2><small>VELAS · MEDIAS · VOLUMEN · INDICADORES</small></div></div>
 <div id="clChartActionBar" class="cl-chart-actionbar" aria-label="Controles de gráfica">
@@ -254,7 +302,7 @@ body.cl-theme-open{overflow:hidden}
 </div>
 <div id="clScreenScanner" class="cl-screen" data-cl-screen="scanner"><div class="cl-screen-title"><h1>📡 Escáner de mercado</h1><p>Señales LONG y SHORT y análisis multitemporal.</p></div><div id="clScannerHost"></div><section id="clTradePlansHost" class="cl-module"><h2>🎯 Planes LONG y SHORT</h2><div class="cl-trade-pair"><article class="cl-trade-card long"><h3>▲ LONG</h3><p>Entrada: <strong>Esperando análisis</strong></p><p>Stop: —</p><p>Objetivo: —</p></article><article class="cl-trade-card short"><h3>▼ SHORT</h3><p>Entrada: <strong>Esperando análisis</strong></p><p>Stop: —</p><p>Objetivo: —</p></article></div></section><section id="clQuickScalp" class="cl-module"><h2>⚡ Scalping rápido</h2><div id="clQuickScalpHost"><div class="cl-module-placeholder">Cargando scalping...</div></div></section><section id="signalsSection" class="signals-section"><h2>Monitor de señales <span id="engineState">INICIANDO</span></h2><div class="signal-grid"><article class="signal-card"><h3>BTC-USDT / 5m</h3><strong id="state5">Esperando datos</strong><p id="detail5">—</p><small id="metrics5">—</small></article><article class="signal-card"><h3>BTC-USDT / 15m</h3><strong id="state15">Esperando datos</strong><p id="detail15">—</p><small id="metrics15">—</small></article></div></section></div>
 <div id="clScreenResults" class="cl-screen" data-cl-screen="results"><div class="cl-screen-title"><h1>📊 Resultados y efectividad</h1><p>Historial y estadísticas de señales verificadas.</p></div><section id="clResultsStats" class="cl-module"><h2>Resumen de efectividad</h2><div class="cl-stats"><div class="cl-stat"><span>Señales</span><strong id="clTotalSignals">—</strong></div><div class="cl-stat"><span>Objetivos</span><strong id="clTargetsHit">—</strong></div><div class="cl-stat"><span>Stops</span><strong id="clStopsHit">—</strong></div><div class="cl-stat"><span>Efectividad</span><strong id="clWinRate">—</strong></div></div><p class="cl-results-note">Los resultados deben proceder de señales verificadas. No equivalen a operaciones ejecutadas.</p></section><section id="clScalpingResults" class="cl-module"><h2>⚡ Resultados de scalping</h2><div class="table-wrap"><table><thead><tr><th>Activo</th><th>Evaluadas</th><th>TP 50%</th><th>TP 100%</th><th>TP 200%</th><th>Stop</th><th>Aciertos</th></tr></thead><tbody id="clScalpingResultsBody"><tr><td colspan="7">Esperando resultados verificables...</td></tr></tbody></table></div></section><section id="historySection" class="history-section"><h2>Historial de señales</h2><div class="table-wrap"><table><thead><tr><th>Hora</th><th>TF</th><th>Activo</th><th>Señal</th><th>Precio</th><th>Motivo</th><th>Estado</th></tr></thead><tbody id="signalLog"><tr><td colspan="7">Sin señales registradas.</td></tr></tbody></table></div></section></div>
-<footer class="cl-notice">CRYPTOLEXUZ · Análisis informativo. No ejecuta operaciones ni garantiza resultados.</footer>
+<footer class="cl-notice">CRYPTOLEXUZ · Operaciones de práctica únicamente en BingX VST. No usa fondos reales ni garantiza resultados.</footer>
 </main>
 <nav class="cl-bottom-nav" aria-label="Navegación principal"><button class="cl-nav-button active" type="button" data-cl-tab="markets" aria-pressed="true"><span class="cl-nav-icon">📋</span>Mercados</button><button class="cl-nav-button" type="button" data-cl-tab="charts" aria-pressed="false"><span class="cl-nav-icon">📈</span>Gráficas</button><button class="cl-nav-button" type="button" data-cl-tab="scanner" aria-pressed="false"><span class="cl-nav-icon">📡</span>Escáner</button><button class="cl-nav-button" type="button" data-cl-tab="results" aria-pressed="false"><span class="cl-nav-icon">📊</span>Resultados</button></nav>
 <div id="clChartSettingsParking" hidden></div><div id="clSettingsOverlay" class="cl-settings-overlay" hidden><div class="cl-settings-sheet" role="dialog" aria-modal="true" aria-labelledby="clSettingsTitle" tabindex="-1"><div class="cl-settings-head"><button id="clSettingsBack" type="button" aria-label="Volver">‹</button><button id="clSettingsClose" type="button" aria-label="Cerrar ajustes">✕</button></div><div id="clSettingsContent"></div></div></div>
