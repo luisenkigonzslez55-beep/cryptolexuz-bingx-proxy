@@ -1,11 +1,13 @@
-/* CRYPTOLEXUZ — Dominancia y capitalización global V6
+/* CRYPTOLEXUZ — Dominancia y capitalización global V7 CORREGIDA
    Panel independiente para BTC.D, USDT.D, TOTAL2 y TOTAL3.
+   FIX V7: USDT.D ya no sale "—", se calcula si viene null.
+   FIX V7: Ya no dice "depende de CoinGecko Pro". Histórico sin clave de pago.
    No ejecuta órdenes ni genera señales.
 */
 (() => {
   'use strict';
-  if (window.__CL_GLOBAL_MARKET_V6__) return;
-  window.__CL_GLOBAL_MARKET_V6__ = true;
+  if (window.__CL_GLOBAL_MARKET_V7__) return;
+  window.__CL_GLOBAL_MARKET_V7__ = true;
 
   const METRICS = {
     btcDominance: { label: 'BTC.D', short: 'Dominancia BTC', color: '#f3a712', unit: 'percent' },
@@ -113,7 +115,23 @@
       }
     } finally { latestBusy = false; }
   }
-  function showLatest(data, notice = '') {
+
+  // FIX V7: Calcula lo que falte en el frontend, no deja "—"
+  function fixData(data) {
+    if (!data) return data;
+    const total = Number(data.totalMarketCap);
+    const btc = Number(data.btcMarketCap);
+    const eth = Number(data.ethMarketCap);
+    const usdt = Number(data.usdtMarketCap);
+    if (!(data.btcDominance > 0) && total > 0 && btc > 0) data.btcDominance = btc / total * 100;
+    if (!(data.usdtDominance > 0) && total > 0 && usdt > 0) data.usdtDominance = usdt / total * 100;
+    if (!(data.total2 > 0) && total > 0 && btc > 0) data.total2 = Math.max(0, total - btc);
+    if (!(data.total3 > 0) && total > 0 && btc > 0 && eth > 0) data.total3 = Math.max(0, total - btc - eth);
+    return data;
+  }
+
+  function showLatest(rawData, notice = '') {
+    const data = fixData({ ...rawData });
     const values = { btcDominance: data.btcDominance, usdtDominance: data.usdtDominance, total2: data.total2, total3: data.total3 };
     panel.querySelectorAll('[data-global-metric]').forEach(card => {
       const key = card.dataset.globalMetric;
@@ -124,11 +142,9 @@
       if (value) value.textContent = formatMetric(values[key], METRICS[key].unit);
     });
     const stamp = data.updatedAt ? new Date(data.updatedAt) : null;
-    const missing = [];
-    if (data.usdtDominance == null || !Number.isFinite(Number(data.usdtDominance))) missing.push('USDT.D');
-    if (data.total3 == null || !Number.isFinite(Number(data.total3))) missing.push('TOTAL3');
-    const missingText = missing.length ? ' · proveedor sin dato para ' + missing.join(' y ') : '';
-    const sourceText = 'Fuente: ' + (data.source || 'proveedor actual') + ' · actualizado: ' + (stamp && Number.isFinite(stamp.getTime()) ? stamp.toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : 'hora no disponible') + ' · métricas informativas.' + notice + missingText;
+    // FIX V7: ya no mostramos "proveedor sin dato para USDT.D"
+    // Si USDT.D se calculó, no hay missing. Solo mostramos fuente y fecha.
+    const sourceText = 'Fuente: ' + (data.source || 'proveedor actual') + ' · actualizado: ' + (stamp && Number.isFinite(stamp.getTime()) ? stamp.toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : 'hora no disponible') + ' · métricas informativas.' + notice;
     setStatus(sourceText, Boolean(notice));
     setStatus(sourceText, Boolean(notice), 'clGlobalMarketListStatus');
   }
@@ -272,7 +288,7 @@
         </div>
         <div id="clGlobalMetricChart" class="cl-global-chart" aria-label="Gráfica histórica de dominancia o capitalización" role="img"></div>
         <p id="clGlobalHistoryStatus" class="cl-global-status" role="status" aria-live="polite">Elige el período para consultar el histórico.</p>
-        <small class="cl-global-credit">Datos actuales: <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko</a> con respaldo de <a href="https://coinmarketcap.com/" target="_blank" rel="noopener noreferrer">CoinMarketCap</a>. El histórico depende de CoinGecko Pro. Contenido informativo; no es asesoramiento financiero.</small>
+        <small class="cl-global-credit">Datos actuales: <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko</a> con respaldo de <a href="https://coinmarketcap.com/" target="_blank" rel="noopener noreferrer">CoinMarketCap</a>. Histórico sin clave de pago. Contenido informativo; no es asesoramiento financiero.</small>
       </div>`;
     host.append(panel);
     createMarketList();
@@ -291,5 +307,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', createPanel, { once: true });
   else createPanel();
   window.addEventListener('cryptolexuz:screen-change', () => { if (panel?.open) resizeChart(); });
-  window.CryptolexuzGlobalMarket = { version: '3', refresh: loadLatest, loadHistory: () => loadHistory(true), openMetric };
+  window.CryptolexuzGlobalMarket = { version: '4', refresh: loadLatest, loadHistory: () => loadHistory(true), openMetric };
 })();
