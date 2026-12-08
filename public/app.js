@@ -1,18 +1,18 @@
-/* CRYPTOLEXUZ — APP.JS V60 COMPLETO
+/* CRYPTOLEXUZ — APP.JS V61 COMPLETO
    Correcciones de sintaxis, indicadores, temporalidades, gráfico y escáner.
    Compatible con Lightweight Charts 4.2.2 y signals-engine.js V2.
    Terminal informativa: NO ejecuta órdenes.
 */
 'use strict';
 (() => {
-  if (window.__cryptolexuzAppV60) return;
-  window.__cryptolexuzAppV60 = true;
+  if (window.__cryptolexuzAppV61) return;
+  window.__cryptolexuzAppV61 = true;
   const $ = id => document.getElementById(id);
   const C = { green:'#00f5a0', red:'#ff476c', purple:'#bb52ff', orange:'#ff9a35', blue:'#36c5ff', yellow:'#ffe15a' };
   const GOLD='NCCOGOLD2USD-USDT', OIL='NCCO1OILWTI2USD-USDT';
-  const TSLA='NCSKTSLA2USD-USDT', SPCX='NCSKSPCX2USD-USDT', ANT='NCSKANTHROPIC2USD-USDT', DELL='NCSKDELL2USD-USDT', SP500='NCSISP5002USD-USDT';
-  const BINGX_PERPETUALS=new Set([GOLD,OIL,TSLA,SPCX,ANT,DELL,SP500]);
-  const ASSETS=['BTC-USDT','ETH-USDT','BNB-USDT','SOL-USDT','XRP-USDT','DOGE-USDT',GOLD,OIL,TSLA,SPCX,ANT,DELL,SP500];
+  const TSLA='NCSKTSLA2USD-USDT', NVDA='NCSKNVDA2USD-USDT', SPCX='NCSKSPCX2USD-USDT', ANT='NCSKANTHROPIC2USD-USDT', DELL='NCSKDELL2USD-USDT', SP500='NCSISP5002USD-USDT';
+  const BINGX_PERPETUALS=new Set([GOLD,OIL,TSLA,NVDA,SPCX,ANT,DELL,SP500]);
+  const ASSETS=['BTC-USDT','ETH-USDT','BNB-USDT','SOL-USDT','XRP-USDT','DOGE-USDT',GOLD,OIL,TSLA,NVDA,SPCX,ANT,DELL,SP500];
   const ALL_TF=['1m','3m','5m','15m','30m','1h','2h','4h','6h','8h','12h','1d','3d','1w','1M'];
   const SCAN_TF=['5m','15m','1h','1m'];
   const SIGNAL_TF=['5m','15m'];
@@ -604,7 +604,20 @@
       summary.style.cssText='padding:10px 12px;font-size:13px;line-height:1.5';
       const reading=document.createElement('div');
       reading.id='clKeyLevelReading';
-      summary.append(voiceButton(()=>reading.textContent,'Escuchar resumen de zonas'),reading);
+      reading.hidden=true;
+      const toggle=document.createElement('button');
+      toggle.type='button';
+      toggle.className='cl-readout-toggle';
+      toggle.textContent='Ver más';
+      toggle.setAttribute('aria-expanded','false');
+      toggle.setAttribute('aria-controls','clKeyLevelReading');
+      toggle.addEventListener('click',()=>{
+        const expanded=toggle.getAttribute('aria-expanded')!=='true';
+        toggle.setAttribute('aria-expanded',String(expanded));
+        toggle.textContent=expanded?'Ver menos':'Ver más';
+        reading.hidden=!expanded;
+      });
+      summary.append(voiceButton(()=>reading.textContent,'Escuchar resumen de zonas'),toggle,reading);
       host.after(summary);
     }
     summary.hidden=!prefs.indicators.support&&!prefs.indicators.resistance;
@@ -950,8 +963,8 @@
     else {const up=directions.filter(x=>x==='bullish').length,down=directions.filter(x=>x==='bearish').length;status.textContent=`${s.symbol.replace(/-/g,'/')} · Lectura multitemporal: ${up>=3?'predominio alcista':down>=3?'predominio bajista':'señales mixtas'} (${available} de 5 temporalidades con datos). Basada en velas cerradas; no es una predicción.`;}
   }
   async function monitor(force=false){if(monitorBusy){monitorAgain=true;return;}if(!force&&Date.now()-monitorLast<60000)return;monitorBusy=true;monitorLast=Date.now();const s=selection(),id=monitorRequest;try{put('engineState','ANALIZANDO');const result=await Promise.allSettled(['5m','15m'].map(async tf=>await loadCandles({...s,tf})));if(id!==monitorRequest)return;let success=0;for(let i=0;i<2;i++){const tf=i?'15m':'5m',suffix=i?'15':'5',item=result[i],r=item.status==='fulfilled'?analyze(item.value,tf):{state:'SIN CONEXIÓN',direction:'neutral',detail:'No se pudieron cargar velas.',metrics:'—'};if(item.status==='fulfilled'&&r.state!=='SIN DATOS')success++;put('state'+suffix,r.state);put('detail'+suffix,r.detail);put('metrics'+suffix,r.metrics);const el=$('state'+suffix);if(el){el.className='state '+r.direction;const h=el.closest('.signal-card')?.querySelector('h3');if(h)h.textContent=s.symbol+' / '+tf;}}put('engineState',success?'ANALIZANDO':'SIN CONEXIÓN');}catch(e){if(id===monitorRequest)put('engineState','SIN CONEXIÓN');console.warn('Monitor:',e);}finally{monitorBusy=false;if(monitorAgain){monitorAgain=false;queueMicrotask(()=>monitor(true));}}}
-  function scannerUI(){if($('clScanner'))return;const host=$('clScannerHost')||$('clScreenScanner');if(!host)return;const section=document.createElement('section');section.id='clScanner';section.className='cl-module';section.innerHTML='<h2>📡 Escáner CRYPTOLEXUZ</h2><p id="clScanStatus">Esperando análisis...</p><div class="chart-controls"><button id="clScanNow" type="button">↻ Escanear</button><button id="clNotify" type="button">🔔 Activar avisos</button></div><p class="cl-notice">Ocho activos · Señales en 5m y 15m · LONG / SHORT</p><div id="clScanBody" class="cl-scan-grid" aria-live="polite">Iniciando...</div><p id="clScanErrors" class="cl-notice"></p>';host.appendChild(section);$('clScanNow')?.addEventListener('click',()=>scan(true));$('clNotify')?.addEventListener('click',async()=>{if(!('Notification'in window)){alert('Notificaciones no disponibles.');return;}try{const p=await Notification.requestPermission();put('clNotify',p==='granted'?'🔔 Avisos activos':'🔕 Sin permiso');}catch(e){console.warn('Notificaciones:',e);}});}
-  function markets(){const s=selection(),names={[GOLD]:'GOLD (XAU)',[OIL]:'OIL WTI',[TSLA]:'TSLA · Tesla',[SPCX]:'SPCX · SpaceX',[ANT]:'ANTUS · Anthropic',[DELL]:'DELL · Dell',[SP500]:'SP500 · S&P 500'};return ASSETS.map(symbol=>({symbol,exchange:BINGX_PERPETUALS.has(symbol)?'bingx':s.exchange==='combined'?'bingx':s.exchange,market:BINGX_PERPETUALS.has(symbol)?'perpetual':s.market,label:names[symbol]||symbol.replace('-','/')}));}
+  function scannerUI(){if($('clScanner'))return;const host=$('clScannerHost')||$('clScreenScanner');if(!host)return;const section=document.createElement('section');section.id='clScanner';section.className='cl-module';section.innerHTML='<h2>📡 Escáner CRYPTOLEXUZ</h2><p id="clScanStatus">Esperando análisis...</p><div class="chart-controls"><button id="clScanNow" type="button">↻ Escanear</button><button id="clNotify" type="button">🔔 Activar avisos</button></div><p class="cl-notice">Catorce activos · Señales en 5m y 15m · LONG / SHORT</p><div id="clScanBody" class="cl-scan-grid" aria-live="polite">Iniciando...</div><p id="clScanErrors" class="cl-notice"></p>';host.appendChild(section);$('clScanNow')?.addEventListener('click',()=>scan(true));$('clNotify')?.addEventListener('click',async()=>{if(!('Notification'in window)){alert('Notificaciones no disponibles.');return;}try{const p=await Notification.requestPermission();put('clNotify',p==='granted'?'🔔 Avisos activos':'🔕 Sin permiso');}catch(e){console.warn('Notificaciones:',e);}});}
+  function markets(){const s=selection(),names={[GOLD]:'GOLD (XAU)',[OIL]:'OIL WTI',[TSLA]:'TSLA · Tesla',[NVDA]:'NVDA · NVIDIA',[SPCX]:'SPCX · SpaceX',[ANT]:'ANTUS · Anthropic',[DELL]:'DELL · Dell',[SP500]:'SP500 · S&P 500'};return ASSETS.map(symbol=>({symbol,exchange:BINGX_PERPETUALS.has(symbol)?'bingx':s.exchange==='combined'?'bingx':s.exchange,market:BINGX_PERPETUALS.has(symbol)?'perpetual':s.market,label:names[symbol]||symbol.replace('-','/')}));}
   async function frames(market){
     const dataByTf={}, errors={};
     for(const tf of SCAN_TF){
