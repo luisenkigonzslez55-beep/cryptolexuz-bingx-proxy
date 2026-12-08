@@ -204,39 +204,6 @@ body.cl-theme-open{overflow:hidden}
 <label class="compact-field">Activo<select id="symbol"><option value="BTC-USDT">BTC/USDT</option><option value="ETH-USDT">ETH/USDT</option><option value="BNB-USDT">BNB/USDT</option><option value="SOL-USDT">SOL/USDT</option><option value="XRP-USDT">XRP/USDT</option><option value="DOGE-USDT">DOGE/USDT</option><option value="NCCOGOLD2USD-USDT">GOLD (XAU)</option><option value="NCCO1OILWTI2USD-USDT">OIL WTI</option><option value="NCSKTSLA2USD-USDT">TSLA · Tesla</option><option value="NCSKSPCX2USD-USDT">SPCX · SpaceX</option><option value="NCSKANTHROPIC2USD-USDT">ANTUS · Anthropic</option><option value="NCSKDELL2USD-USDT">DELL · Dell</option><option value="NCSISP5002USD-USDT">SP500 · S&amp;P 500</option></select></label>
 
 </div><div class="market-price"><strong id="price">—</strong><span id="change">—</span></div><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div></div></div></section>
-<!-- MERCADO GLOBAL V9 - VELAS + TEMPORALIDAD -->
-<section id="global-market" style="max-width:1100px;margin:0 auto;padding:16px;">
-  <h2 style="color:#fff;font-size:22px;margin:0 0 12px;">Mercado Global</h2>
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px;">
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#94a3b8;font-size:11px;">BTC.D</div><div id="gm-btc-dom" style="color:#fff;font-size:20px;font-weight:700;">--</div></div>
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#94a3b8;font-size:11px;">USDT.D</div><div id="gm-usdt-dom" style="color:#fff;font-size:20px;font-weight:700;">--</div></div>
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#94a3b8;font-size:11px;">TOTAL2</div><div id="gm-total2" style="color:#fff;font-size:20px;font-weight:700;">--</div></div>
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#94a3b8;font-size:11px;">TOTAL3</div><div id="gm-total3" style="color:#fff;font-size:20px;font-weight:700;">--</div></div>
-  </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
-    <span style="color:#94a3b8;font-size:12px;">Periodo:</span>
-    <button data-gm-days="1">1 día</button>
-    <button data-gm-days="7">7 días</button>
-    <button data-gm-days="30" class="active">30 días</button>
-    <button data-gm-days="90">90 días</button>
-    <button data-gm-days="365">1 año</button>
-  </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">
-    <span style="color:#94a3b8;font-size:12px;">Velas:</span>
-    <button data-gm-interval="15m">15m</button>
-    <button data-gm-interval="1h">1h</button>
-    <button data-gm-interval="4h">4h</button>
-    <button data-gm-interval="1d" class="active">1D</button>
-  </div>
-  <div id="gm-error" style="display:none;color:#ef4444;font-size:13px;margin-bottom:8px;"></div>
-  <div style="color:#64748b;font-size:11px;margin-bottom:8px;">Fuente: <span id="gm-source">--</span> · Total: <span id="gm-total">--</span></div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#fff;font-size:14px;margin-bottom:8px;">BTC.D</div><div id="gm-chart-btc" style="height:220px;"></div></div>
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#fff;font-size:14px;margin-bottom:8px;">USDT.D</div><div id="gm-chart-usdt" style="height:220px;"></div></div>
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#fff;font-size:14px;margin-bottom:8px;">TOTAL2</div><div id="gm-chart-total2" style="height:220px;"></div></div>
-    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#fff;font-size:14px;margin-bottom:8px;">TOTAL3</div><div id="gm-chart-total3" style="height:220px;"></div></div>
-  </div>
-</section>
 <section id="chartSection" class="chart-card">
 <div class="chart-heading"><div><h2 id="chartTitle">BTC-USDT · 15m</h2><small>VELAS · MEDIAS · VOLUMEN · INDICADORES</small></div></div>
 <div id="clChartActionBar" class="cl-chart-actionbar" aria-label="Controles de gráfica">
@@ -281,6 +248,39 @@ body.cl-theme-open{overflow:hidden}
 <div class="cl-long-short"><button id="clLongInfo" type="button">▲ LONG</button><button id="clShortInfo" type="button">▼ SHORT</button></div><p class="cl-notice">Botones informativos. No ejecutan órdenes.</p>
 <section id="settingsSection" class="market-settings"><h2>⚙ Ajustes de mercado</h2><div class="cl-extra-select"><label>Exchange<select id="exchange"><option value="bingx">BingX</option><option value="binance">Binance</option><option value="bybit">Bybit</option><option value="okx">OKX</option></select></label><label>Mercado<select id="market"><option value="perpetual">Perpetuos</option><option value="spot">Spot</option></select></label></div></section>
 </div>
+</section>
+<!-- MERCADO GLOBAL V9 - VELAS + TEMPORALIDAD -->
+<section id="global-market" style="max-width:1100px;margin:0 auto;padding:16px;">
+  <h2 style="color:#fff;font-size:22px;margin:0 0 12px;">Mercado Global</h2>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px;">
+    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#94a3b8;font-size:11px;">BTC.D</div><div id="gm-btc-dom" style="color:#fff;font-size:20px;font-weight:700;">--</div></div>
+    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#94a3b8;font-size:11px;">USDT.D</div><div id="gm-usdt-dom" style="color:#fff;font-size:20px;font-weight:700;">--</div></div>
+    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#94a3b8;font-size:11px;">TOTAL2</div><div id="gm-total2" style="color:#fff;font-size:20px;font-weight:700;">--</div></div>
+    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#94a3b8;font-size:11px;">TOTAL3</div><div id="gm-total3" style="color:#fff;font-size:20px;font-weight:700;">--</div></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
+    <span style="color:#94a3b8;font-size:12px;">Periodo:</span>
+    <button data-gm-days="1">1 día</button>
+    <button data-gm-days="7">7 días</button>
+    <button data-gm-days="30" class="active">30 días</button>
+    <button data-gm-days="90">90 días</button>
+    <button data-gm-days="365">1 año</button>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">
+    <span style="color:#94a3b8;font-size:12px;">Velas:</span>
+    <button data-gm-interval="15m">15m</button>
+    <button data-gm-interval="1h">1h</button>
+    <button data-gm-interval="4h">4h</button>
+    <button data-gm-interval="1d" class="active">1D</button>
+  </div>
+  <div id="gm-error" style="display:none;color:#ef4444;font-size:13px;margin-bottom:8px;"></div>
+  <div style="color:#64748b;font-size:11px;margin-bottom:8px;">Fuente: <span id="gm-source">--</span> · Total: <span id="gm-total">--</span></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#fff;font-size:14px;margin-bottom:8px;">BTC.D</div><div id="gm-chart-btc" style="height:220px;"></div></div>
+    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#fff;font-size:14px;margin-bottom:8px;">USDT.D</div><div id="gm-chart-usdt" style="height:220px;"></div></div>
+    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#fff;font-size:14px;margin-bottom:8px;">TOTAL2</div><div id="gm-chart-total2" style="height:220px;"></div></div>
+    <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;"><div style="color:#fff;font-size:14px;margin-bottom:8px;">TOTAL3</div><div id="gm-chart-total3" style="height:220px;"></div></div>
+  </div>
 </section>
 </div>
 <div id="clScreenScanner" class="cl-screen" data-cl-screen="scanner"><div class="cl-screen-title"><h1>📡 Escáner de mercado</h1><p>Señales LONG y SHORT y análisis multitemporal.</p></div><div id="clScannerHost"></div><section id="clTradePlansHost" class="cl-module"><h2>🎯 Planes LONG y SHORT</h2><div class="cl-trade-pair"><article class="cl-trade-card long"><h3>▲ LONG</h3><p>Entrada: <strong>Esperando análisis</strong></p><p>Stop: —</p><p>Objetivo: —</p></article><article class="cl-trade-card short"><h3>▼ SHORT</h3><p>Entrada: <strong>Esperando análisis</strong></p><p>Stop: —</p><p>Objetivo: —</p></article></div></section><section id="clQuickScalp" class="cl-module"><h2>⚡ Scalping rápido</h2><div id="clQuickScalpHost"><div class="cl-module-placeholder">Cargando scalping...</div></div></section><section id="signalsSection" class="signals-section"><h2>Monitor de señales <span id="engineState">INICIANDO</span></h2><div class="signal-grid"><article class="signal-card"><h3>BTC-USDT / 5m</h3><strong id="state5">Esperando datos</strong><p id="detail5">—</p><small id="metrics5">—</small></article><article class="signal-card"><h3>BTC-USDT / 15m</h3><strong id="state15">Esperando datos</strong><p id="detail15">—</p><small id="metrics15">—</small></article></div></section></div>
