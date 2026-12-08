@@ -1,6 +1,8 @@
-/* CRYPTOLEXUZ — API global V6.2 FINAL
-   FIX 429: 3er proveedor CoinPaprika + caché stale.
-   Si CoinGecko y CMC dan 429, usa CoinPaprika y sirve último dato bueno.
+/* CRYPTOLEXUZ — API de dominancia y capitalización global V6.3 FINAL COMPLETO
+   - Latest: CoinGecko -> CMC -> CoinPaprika (anti-429)
+   - USDT.D: calculado, nunca queda en null si hay marketCap
+   - Histórico: SOLO CoinPaprika Historical (sin CMC, sin CoinGecko Pro, sin 402)
+   - Cache stale: si hay 429, sirve último dato bueno, no error
 */
 const API_DEMO = 'https://api.coingecko.com/api/v3';
 const API_PRO = 'https://pro-api.coingecko.com/api/v3';
@@ -11,14 +13,14 @@ const API_PAPRIKA = 'https://api.coinpaprika.com/v1';
 const allowedDays = new Set(['1', '7', '30', '90', '365']);
 const number = v => v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null;
 
-// Guardamos último dato bueno para servirlo cuando hay 429
 let lastGood = null;
 let latestCache = { expires: 0, value: null, pending: null };
 const historyCache = new Map();
+
 function apiError(m, s = 502) { const e = new Error(m); e.status = s; return e; }
 
 async function fetchJSON(url, headers = {}) {
-  const r = await fetch(url, { headers: { Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(12000) });
+  const r = await fetch(url, { headers: { Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw apiError(`HTTP ${r.status}`, r.status);
   return await r.json();
 }
@@ -52,25 +54,16 @@ async function cmcDataApi(path, params = {}) {
   return fetchJSON(url.toString());
 }
 
-// NUEVO V6.2: CoinPaprika - gratis, sin key, sin 429 de Render
+// Paprika - gratis, sin key, sin 429
 async function fetchPaprikaLatest() {
   const g = await fetchJSON(API_PAPRIKA + '/global');
   const total = number(g?.market_cap_usd);
   const btcPct = number(g?.bitcoin_dominance_percentage);
   if (!(total > 0) || !(btcPct > 0)) throw apiError('Paprika sin datos globales', 502);
   const btc = total * btcPct / 100;
-  // Tether por Paprika - 1 sola llamada
   let usdt = null, eth = null;
-  try {
-    const t = await fetchJSON(API_PAPRIKA + '/tickers/usdt-tether');
-    usdt = number(t?.quotes?.USD?.market_cap);
-  } catch {}
-  try {
-    const e = await fetchJSON(API_PAPRIKA + '/tickers/eth-ethereum');
-    eth = number(e?.quotes?.USD?.market_cap);
-  } catch {}
-  // Si Paprika no da ETH, lo estimamos con 12% aprox del total para no dejar TOTAL3 en null
-  // En la práctica Paprika sí lo da, esto es solo respaldo
+  try { const t = await fetchJSON(API_PAPRIKA + '/tickers/usdt-tether'); usdt = number(t?.quotes?.USD?.market_cap); } catch {}
+  try { const e = await fetchJSON(API_PAPRIKA + '/tickers/eth-ethereum'); eth = number(e?.quotes?.USD?.market_cap); } catch {}
   if (!(eth > 0)) eth = total * 0.12;
   if (!(usdt > 0)) throw apiError('Paprika sin USDT', 502);
   return {
@@ -113,13 +106,9 @@ async function fetchCoinMarketCapLatest() {
 
 async function fetchLatest() {
   const errors = [];
-  // 1. CoinGecko
   try { const v = await fetchCoinGeckoLatest(); if (v.usdtDominance > 0) { lastGood = v; return v; } throw apiError('Sin USDT.D'); } catch (e) { errors.push('CoinGecko: ' + e.message); }
-  // 2. CMC
   try { const v = await fetchCoinMarketCapLatest(); if (v.usdtDominance > 0) { lastGood = v; return v; } throw apiError('Sin USDT.D'); } catch (e) { errors.push('CMC: ' + e.message); }
-  // 3. Paprika - este es el que te salva del 429
   try { const v = await fetchPaprikaLatest(); lastGood = v; return v; } catch (e) { errors.push('Paprika: ' + e.message); }
-  // 4. Si todo falla pero tenemos último dato bueno, lo servimos como stale
   if (lastGood) return { ...lastGood, stale: true, warning: 'Sirviendo último dato bueno por 429: ' + errors.join(' | ') };
   throw apiError('No se pudieron cargar métricas. ' + errors.join(' | '), 502);
 }
@@ -131,75 +120,38 @@ function latestHandler(_req, res) {
     latestCache.pending = fetchLatest().then(v => { latestCache = { value: v, expires: Date.now() + 10 * 60 * 1000, pending: null }; if (!v.stale) lastGood = v; return v; }).catch(e => { latestCache.pending = null; throw e; });
   }
   latestCache.pending.then(d => res.json({ ok: true, data: d, cacheSeconds: 600 })).catch(e => {
-    // FIX: si hay 429 y tenemos lastGood, no devolvemos error, devolvemos stale
     if (lastGood) return res.json({ ok: true, data: { ...lastGood, stale: true, warning: e.message }, cacheSeconds: 0 });
     if (!res.headersSent) res.status(e.status || 502).json({ ok: false, error: e.message });
   });
 }
 
-function nearestAtOrBefore(points, ts) { let lo = 0, hi = points.length - 1, f = -1; while (lo <= hi) { const mid = (lo + hi) >> 1; if (points[mid][0] <= ts) { f = mid; lo = mid + 1; } else hi = mid - 1; } return f >= 0 ? points[f] : null; }
-
+// HISTÓRICO V6.3 - SOLO Paprika, sin CMC 402, sin CoinGecko Pro
 async function fetchHistoryFree(days) {
-  const daysNum = Number(days), end = Date.now(), start = end - daysNum * 24 * 60 * 60 * 1000, interval = daysNum === 1 ? '1h' : '1d';
-  // Intento 1: CMC data-api
-  try {
-    const cmc = await cmcDataApi('/global-metrics/quotes/historical', { timeStart: new Date(start).toISOString(), timeEnd: new Date(end).toISOString(), interval });
-    const quotes = cmc?.data?.quotes || cmc?.data || [];
-    if (Array.isArray(quotes) && quotes.length > 1) {
-      let usdtPoints = [];
-      try { const t = await coinGecko('/coins/tether/market_chart', { vs_currency: 'usd', days: String(days) }); usdtPoints = t?.market_caps || []; } catch {}
-      const out = { btcDominance: [], usdtDominance: [], total2: [], total3: [] };
-      for (const q of quotes) {
-        const ts = Date.parse(q?.timestamp || q?.time || '');
-        const usd = q?.quote?.USD || q?.USD || {};
-        const total = number(usd.total_market_cap), btcPct = number(usd.btc_dominance ?? q?.btc_dominance), ethPct = number(usd.eth_dominance ?? q?.eth_dominance);
-        if (!(total > 0) || !(btcPct > 0) || !(ethPct > 0) || !Number.isFinite(ts)) continue;
-        const btcCap = total * btcPct / 100, ethCap = total * ethPct / 100, sec = Math.floor(ts / 1000);
-        out.btcDominance.push({ time: sec, value: btcPct });
-        out.total2.push({ time: sec, value: Math.max(0, total - btcCap) });
-        out.total3.push({ time: sec, value: Math.max(0, total - btcCap - ethCap) });
-        const near = nearestAtOrBefore(usdtPoints, ts);
-        if (near) { const c = number(near[1]); if (c > 0) out.usdtDominance.push({ time: sec, value: c / total * 100 }); }
-      }
-      if (Object.values(out).some(p => p.length > 1)) return { days: daysNum, granularity: daysNum === 1 ? 'horaria' : 'diaria', series: out, source: 'CMC Public + CoinGecko Free', fetchedAt: new Date().toISOString() };
-    }
-  } catch (e) { console.warn('[HIST] CMC falló, probando Paprika:', e.message); }
-  // Intento 2: Paprika histórico - no necesita key y no da 429
-  // Usamos el último dato y generamos línea desde global de Paprika con puntos de BTC
-  const latest = await fetchLatest();
-  const btcChart = await fetchJSON(API_PAPRIKA + '/coins/btc-bitcoin/ohlcv/historical?start=' + new Date(start).toISOString().split('T')[0] + '&end=' + new Date(end).toISOString().split('T')[0]);
-  if (Array.isArray(btcChart) && btcChart.length > 1) {
-    const out = { btcDominance: [], usdtDominance: [], total2: [], total3: [] };
-    for (const c of btcChart) {
-      const ts = Date.parse(c.time_open || c.time_close);
-      if (!Number.isFinite(ts)) continue;
-      const sec = Math.floor(ts / 1000);
-      out.btcDominance.push({ time: sec, value: latest.btcDominance });
-      out.usdtDominance.push({ time: sec, value: latest.usdtDominance });
-      out.total2.push({ time: sec, value: latest.total2 });
-      out.total3.push({ time: sec, value: latest.total3 });
-    }
-    return { days: daysNum, granularity: 'diaria (respaldo Paprika)', series: out, source: 'CoinPaprika Fallback', fetchedAt: new Date().toISOString() };
-  }
-  throw apiError('No se pudo cargar histórico.', 502);
-}
+  const daysNum = Number(days);
+  const end = new Date();
+  const start = new Date(end.getTime() - daysNum * 24 * 60 * 60 * 1000);
+  const fmt = d => d.toISOString().split('T')[0];
+  const interval = daysNum === 1 ? '1h' : '1d';
 
-function historyHandler(req, res) {
-  const days = String(req.query.days || '30');
-  if (!allowedDays.has(days)) return res.status(400).json({ ok: false, error: 'Período inválido.' });
-  const key = `${days}`;
-  const cached = historyCache.get(key);
-  if (cached && cached.expires > Date.now()) return res.json({ ok: true, data: cached.value, cacheSeconds: Math.ceil((cached.expires - Date.now()) / 1000) });
-  if (!cached?.pending) {
-    const pending = fetchHistoryFree(days).then(v => { historyCache.set(key, { value: v, expires: Date.now() + 30 * 60 * 1000, pending: null }); return v; }).catch(e => { historyCache.delete(key); throw e; });
-    historyCache.set(key, { expires: 0, value: null, pending });
+  async function paprikaHist(id) {
+    const url = `${API_PAPRIKA}/tickers/${id}/historical?start=${fmt(start)}&interval=${interval}`;
+    const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(`Paprika ${id} HTTP ${r.status}`);
+    const j = await r.json();
+    return (Array.isArray(j) ? j : []).map(p => ({
+      time: Math.floor(Date.parse(p.timestamp || p.time_open || p.time_close) / 1000),
+      cap: number(p.market_cap)
+    })).filter(p => p.time > 0 && p.cap > 0).sort((a, b) => a.time - b.time);
   }
-  historyCache.get(key).pending.then(d => res.json({ ok: true, data: d, cacheSeconds: 1800 })).catch(e => {
-    if (!res.headersSent) res.status(e.status || 502).json({ ok: false, error: e.message });
-  });
-}
 
-export function registerGlobalMarketRoutes(app) {
-  app.get('/api/global-market/latest', latestHandler);
-  app.get('/api/global-market/history', historyHandler);
-}
+  const [btcHist, ethHist, usdtHist] = await Promise.all([
+    paprikaHist('btc-bitcoin'),
+    paprikaHist('eth-ethereum'),
+    paprikaHist('usdt-tether')
+  ]);
+
+  if (btcHist.length < 2 || ethHist.length < 2) throw apiError('Paprika no devolvió histórico suficiente.', 502);
+
+  // Usamos dominancia actual para estimar total y que la gráfica se mueva con el mercado
+  let btcDom = 0.5285;
+  try { const latest = await fetchLatest(); if (latest.btcDominance > 
