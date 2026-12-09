@@ -18,7 +18,7 @@
 <title>CRYPTOLEXUZ | Plataforma de Trading</title>
 <!-- CRYPTOLEXUZ — INDEX.HTML V74 · demo en Gráficas · activos -->
 <link rel="stylesheet" href="styles.css?v=32">
-<link rel="stylesheet" href="demo-trading.css?v=4">
+<link rel="stylesheet" href="demo-trading.css?v=7">
 <style>
 [hidden]{display:none!important}.cl-screen{display:none;min-width:0}.cl-screen.cl-active{display:block}
 #priceChartArea{position:relative;isolation:isolate;background:#000!important}
@@ -161,7 +161,7 @@ body.cl-theme-open{overflow:hidden}
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
 <script defer src="app.js?v=65"></script>
-<script defer src="demo-trading.js?v=4"></script>
+<script defer src="demo-trading.js?v=7"></script>
 
 <script defer src="liquidity.js?v=25"></script>
 <script defer src="trade-plans.js?v=6"></script>
@@ -207,43 +207,40 @@ body.cl-theme-open{overflow:hidden}
 
 </div><div class="market-price"><strong id="price">—</strong><span id="change">—</span></div><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div></div></div></section>
 <section id="clDemoTrading" class="cl-demo-source" hidden>
-  <p id="clDemoStatus" role="status">Simulación ficticia guardada en este dispositivo. No envía órdenes.</p>
+  <p id="clDemoStatus" role="status">Simulador local · Panel 7</p>
   <form id="clDemoOrderForm">
-    <label>Activo<select id="clDemoSymbol">
-      <option value="BTC-USDT">BTC-USDT</option><option value="ETH-USDT">ETH-USDT</option><option value="BNB-USDT">BNB-USDT</option><option value="SOL-USDT">SOL-USDT</option><option value="XRP-USDT">XRP-USDT</option><option value="DOGE-USDT">DOGE-USDT</option>
-      <option value="NCCOGOLD2USD-USDT">GOLD (XAU)</option><option value="NCCO1OILWTI2USD-USDT">OIL WTI</option><option value="NCSKTSLA2USD-USDT">TSLA · Tesla</option><option value="NCSKNVDA2USD-USDT">NVDA · NVIDIA</option><option value="NCSKSPCX2USD-USDT">SPCX · SpaceX</option><option value="NCSKANTHROPIC2USD-USDT">ANTUS · Anthropic</option><option value="NCSKDELL2USD-USDT">DELL · Dell</option><option value="NCSISP5002USD-USDT">SP500 · S&amp;P 500</option>
-    </select></label>
+    <div class="cl-trade-open-close" role="group" aria-label="Modo de operación">
+      <button type="button" class="active" data-demo-action="open">Abrir</button>
+      <button type="button" data-demo-action="close">Cerrar</button>
+      <button type="button" id="clDemoMarginToggle">Aislado⌄</button>
+      <button type="button" id="clDemoLeverageOpen">10×⌄</button>
+    </div>
+    <div class="cl-trade-price-row">
+      <label id="clDemoPriceWrap" hidden><span>Precio límite</span><input id="clDemoPrice" type="number" min="0.00000001" step="any" inputmode="decimal"></label>
+      <div id="clDemoMarketPrice" class="cl-trade-market-price">Precio de mercado óptimo</div>
+      <button type="button" id="clDemoTypeToggle">Mercado</button>
+    </div>
+    <input id="clDemoType" type="hidden" value="MARKET">
+    <input id="clDemoSymbol" type="hidden" value="BTC-USDT">
     <input id="clDemoDirection" type="hidden" value="LONG">
-    <div class="cl-demo-grid">
-      <label>Tipo de orden<select id="clDemoType"><option value="MARKET">Mercado ficticio</option><option value="LIMIT">Límite ficticia</option></select></label>
-      <label>Margen<select id="clDemoMarginMode"><option value="ISOLATED">Aislado</option><option value="CROSSED">Cruzado</option></select></label>
-    </div>
-    <div class="cl-demo-grid">
-      <label>Apalancamiento<select id="clDemoLeverage"><option>1</option><option>2</option><option>5</option><option selected>10</option><option>20</option><option>50</option><option>75</option><option>100</option><option>125</option></select></label>
-      <label>Cantidad · unidades del contrato<input id="clDemoQuantity" type="number" min="0.00000001" step="any" inputmode="decimal" required></label>
-    </div>
-    <label id="clDemoPriceWrap" hidden>Precio de entrada límite<input id="clDemoPrice" type="number" min="0.00000001" step="any" inputmode="decimal"></label>
-    <label class="cl-demo-guard">Operación ficticia local: no requiere API, no envía órdenes y no usa dinero real. El precio se toma de la gráfica.</label>
-    <div class="cl-demo-grid">
-      <label class="cl-demo-check">Activar Take Profit<input id="clDemoTpEnabled" type="checkbox" checked></label>
-      <label>Distancia TP · porcentaje<input id="clDemoTpPercent" type="number" min="0.1" max="100" step="0.1" value="1.5"></label>
-    </div>
-    <div class="cl-demo-grid">
-      <label class="cl-demo-check">Activar Stop Loss<input id="clDemoSlEnabled" type="checkbox" checked></label>
-      <label>Distancia SL · porcentaje<input id="clDemoSlPercent" type="number" min="0.1" max="100" step="0.1" value="0.8"></label>
-    </div>
+    <select id="clDemoMarginMode" hidden><option value="ISOLATED">ISOLATED</option><option value="CROSSED">CROSSED</option></select>
+    <select id="clDemoLeverage" hidden><option>1</option><option>2</option><option>5</option><option>10</option><option>20</option><option>30</option><option>50</option><option>60</option><option>75</option><option>90</option><option>100</option><option>120</option><option>125</option><option>150</option></select>
+    <input id="clDemoQuantity" type="hidden" value="0">
+    <label class="cl-trade-cost"><input id="clDemoCost" type="number" min="0.01" step="any" inputmode="decimal" value="1" placeholder="Costo"><span>USDT</span></label>
+    <label class="cl-trade-allocation"><input id="clDemoAllocation" type="range" min="0" max="100" step="1" value="0" list="clDemoAllocationTicks" aria-label="Porcentaje del saldo disponible"><datalist id="clDemoAllocationTicks"><option value="0"></option><option value="25"></option><option value="50"></option><option value="75"></option><option value="100"></option></datalist></label>
+    <div class="cl-trade-available"><span>Disp.</span><strong id="clDemoAvailable">— USDT</strong><button type="button" id="clDemoAddFunds" aria-label="Agregar saldo ficticio">＋</button></div>
+    <details class="cl-trade-risk-options"><summary>TP / SL · porcentajes</summary>
+      <div class="cl-demo-grid"><label class="cl-demo-check">Activar Take Profit<input id="clDemoTpEnabled" type="checkbox" checked></label><label>Subida favorable · %<input id="clDemoTpPercent" type="number" min="0.1" max="100" step="0.1" value="1.5"></label></div>
+      <div class="cl-demo-grid"><label class="cl-demo-check">Activar Stop Loss<input id="clDemoSlEnabled" type="checkbox" checked></label><label>Bajada adversa · %<input id="clDemoSlPercent" type="number" min="0.1" max="100" step="0.1" value="0.8"></label></div>
+    </details>
+    <label class="cl-demo-guard">Simulación local: sin API, órdenes reales ni dinero real. Liquidación estimada para práctica.</label>
     <div class="cl-demo-estimate" id="clDemoEstimate" aria-live="polite"></div>
-    <button type="submit">Abrir operación ficticia</button>
+    <div class="cl-trade-submit"><button type="submit" data-demo-side="LONG">Abrir Long</button><button type="submit" data-demo-side="SHORT">Abrir Short</button></div>
   </form>
-  <section id="clDemoAccountPanel" class="cl-demo-account" hidden aria-label="Cuenta demo">
-    <div class="cl-demo-account__head"><div><strong>Cuenta ficticia</strong><small>Datos locales de práctica</small></div><button id="clDemoAccountReset" type="button">Reiniciar</button></div>
-    <div id="clDemoBalance" class="cl-demo-balance" aria-live="polite">Saldo ficticio · —</div>
-    <div class="cl-demo-account__tabs" role="tablist" aria-label="Actividad demo">
-      <button type="button" role="tab" aria-selected="true" data-demo-account-tab="positions">Posiciones</button>
-      <button type="button" role="tab" aria-selected="false" data-demo-account-tab="orders">Órdenes</button>
-      <button type="button" role="tab" aria-selected="false" data-demo-account-tab="history">Historial</button>
-    </div>
-    <p id="clDemoAccountStatus" role="status">Operaciones simuladas en este dispositivo.</p>
+  <section id="clDemoAccountPanel" class="cl-demo-account" hidden aria-label="Actividad ficticia">
+    <div class="cl-demo-account__head"><div><strong>Cuenta ficticia</strong><small id="clDemoBalance">10,000 USDT simulados</small></div><button id="clDemoAccountReset" type="button">Reiniciar</button></div>
+    <div class="cl-demo-account__summary"><span>PnL ficticio</span><strong id="clDemoRealized">0.00 USDT</strong><button type="button" id="clDemoCloseAll">Cerrar todas</button></div>
+    <p id="clDemoAccountStatus" role="status">Operaciones ficticias guardadas en este dispositivo.</p>
     <div id="clDemoAccountList" aria-live="polite"></div>
   </section>
   <p id="clDemoResult" role="status" aria-live="polite"></p>
