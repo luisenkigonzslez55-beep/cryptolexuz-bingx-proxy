@@ -44,8 +44,81 @@
 .cl-chart-crosshair__plus{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);width:24px;height:24px;padding:0;border:1px solid #fff;border-radius:50%;background:#fff;color:#15151b;font-size:18px;font-weight:800;line-height:20px;box-shadow:0 0 0 3px #ffffff30;touch-action:manipulation}
 .cl-chart-mark-toggle{position:absolute;z-index:90;top:8px;left:8px;min-height:34px;padding:6px 10px;border:1px solid #ffffff55;border-radius:18px;background:#111a;color:#fff;font-size:12px;font-weight:700;touch-action:manipulation}
 .cl-chart-mark-toggle[aria-pressed=true]{background:#6c2db4;border-color:#d3a0ff}
-.cl-chart-trade-line{position:absolute;z-index:4;left:0;right:0;border-top:1px dashed var(--line-color);pointer-events:none}
-.cl-chart-trade-line span{position:absolute;right:2px;top:-11px;padding:2px 5px;border-radius:4px;background:var(--line-color);color:#090b10;font-size:9px;font-weight:800}
-.cl-chart-trade-line--entry{--line-color:#fff}.cl-chart-trade-line--tp{--line-color:#19c784}.cl-chart-trade-line--sl{--line-color:#fa5269}
+.cl-chart-trade-line,.cl-chart-current-price{position:absolute;z-index:4;left:0;right:0;border-top:1px dashed var(--line-color);pointer-events:none}
+.cl-chart-line-right{position:absolute;right:2px;top:-11px;padding:2px 5px;border-radius:4px;background:var(--line-color);color:#090b10;font-size:9px;font-weight:800;white-space:nowrap}
+.cl-chart-line-left{position:absolute;left:3px;top:-11px;display:flex;gap:2px;font-size:9px;font-weight:800;white-space:nowrap}
+.cl-chart-line-pnl,.cl-chart-line-qty{padding:2px 4px;background:#15171b;color:#fff}.cl-chart-line-pnl.positive{background:#087d54}.cl-chart-line-pnl.negative{background:#b4314c}
+.cl-chart-line-qty--long{background:#19a96f}.cl-chart-line-qty--short{background:#d9445d}
+.cl-chart-trade-line--long{--line-color:#19c784}.cl-chart-trade-line--short{--line-color:#fa5269}
+.cl-chart-trade-line--liquidation{--line-color:#ffe15a;border-top-style:dashed}
+.cl-chart-trade-line--tp{--line-color:#19c784}.cl-chart-trade-line--sl{--line-color:#fa5269}
+.cl-chart-current-price{--line-color:#fff;border-top-style:dotted;z-index:5}
+.cl-chart-current-price span{position:absolute;right:2px;top:-12px;padding:3px 5px;border-radius:4px;background:#fff;color:#111;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
 body.cl-trade-sheet-open{overflow:hidden}
 @media(min-width:769px){.cl-trade-dock{bottom:calc(82px + env(safe-area-inset-bottom));left:auto;right:18px;width:min(420px,40vw);padding:0;background:none}.cl-trade-dock button{min-height:46px}}
+
+/* Panel de práctica inspirado en el flujo móvil de BingX, sin conexión de órdenes. */
+.cl-trade-dock{grid-template-columns:1fr .78fr 1fr;gap:8px;padding:8px 12px;background:linear-gradient(180deg,transparent,#05070ff2 42%)}
+.cl-trade-dock button{min-height:50px;border-radius:28px;font-size:15px}
+.cl-trade-dock .cl-trade-size{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:#1b1e20;color:#fff;border:0;box-shadow:none}
+.cl-trade-size strong{font-size:16px;line-height:18px}.cl-trade-size small{font-size:10px}
+.cl-trade-sheet{z-index:10001;align-items:flex-end;background:#0007}
+.cl-trade-sheet__panel{height:76dvh;max-height:90dvh;min-height:54dvh;padding:9px 14px calc(14px + env(safe-area-inset-bottom));background:#101211f7;border-color:#252a29;border-radius:24px 24px 0 0;transition:height .2s ease;}
+.cl-trade-sheet__panel.is-expanded{height:92dvh;max-height:96dvh}
+.cl-trade-sheet__head{justify-content:center;position:relative;margin:0 0 8px}.cl-trade-sheet__head h2{font-size:0}
+.cl-trade-sheet__close{position:absolute;right:0;top:-4px}
+.cl-trade-sheet__tabs{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;padding:3px;background:#171a19;border-radius:22px;white-space:nowrap}
+.cl-trade-sheet__tabs::-webkit-scrollbar{display:none}
+.cl-trade-sheet__tabs button{flex:0 0 auto;min-height:38px;padding:7px 14px;border:0;border-radius:20px;background:transparent;color:#aab0ad;font-size:13px}
+.cl-trade-sheet__tabs button[aria-selected=true]{background:#303432;color:#fff;font-weight:750}
+.cl-trade-sheet__tabs b{font-weight:700}
+.cl-trade-sheet__context{font-size:11px;margin:0 0 9px;color:#87908c}
+.cl-trade-sheet__mount form{gap:10px;margin:0}
+.cl-trade-open-close{display:grid;grid-template-columns:1.8fr 1.8fr 1.5fr 1.15fr;gap:6px}
+.cl-trade-open-close button{min-height:40px;padding:6px 8px;border:1px solid #2e3432;border-radius:9px;background:#1b1f1e;color:#d6dcda;font-size:12px}
+.cl-trade-open-close button.active[data-demo-action=open]{background:#075938;color:#34d99b;border-color:#075938}
+.cl-trade-open-close button.active[data-demo-action=close]{background:#49202a;color:#ff7a8d;border-color:#49202a}
+.cl-trade-price-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch;min-height:56px}
+.cl-trade-market-price,.cl-trade-price-row label{display:flex;align-items:center;min-width:0;padding:8px 12px;border:1px solid #252a28;border-radius:11px;background:#1b1f1e;color:#f2f4f3;font-size:14px}
+.cl-trade-price-row label{display:grid;gap:2px}.cl-trade-price-row label span{color:#929a96;font-size:10px}
+.cl-trade-price-row input{min-height:28px!important;padding:0!important;border:0!important;background:transparent!important;font-size:15px}
+.cl-trade-price-row>button{min-width:95px;border:1px solid #f2f2f2;border-radius:11px;background:#1b1f1e;color:#fff}
+.cl-trade-cost{display:flex!important;flex-direction:row;align-items:center;gap:8px!important;min-height:50px;padding:0 13px;border:1px solid #252a28;border-radius:10px;background:#1b1f1e}
+.cl-trade-cost input{flex:1;min-width:0;border:0!important;background:transparent!important;font-size:16px}
+.cl-trade-cost span{color:#cbd0ce;font-size:13px}
+.cl-trade-allocation{display:block!important;padding:0 7px;margin:-2px 0}
+.cl-trade-allocation input{height:20px;min-height:20px!important;padding:0!important;accent-color:#bfc4c2}
+.cl-trade-available{display:flex;align-items:center;gap:8px;color:#929a96;font-size:12px}
+.cl-trade-available strong{margin-left:auto;color:#e6e9e8;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+.cl-trade-available button{width:30px;min-height:30px!important;padding:0!important;border:0!important;border-radius:50%;background:#232725!important;font-size:19px}
+.cl-trade-risk-options{border-top:1px solid #ffffff14;padding-top:6px;color:#abb2af;font-size:12px}
+.cl-trade-risk-options summary{cursor:pointer;padding:3px 0}
+.cl-trade-submit{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:2px}
+.cl-trade-submit button{min-height:50px!important;border:0!important;border-radius:26px!important;background:#19c784!important;color:#07130e!important;font-size:14px;font-weight:700}
+.cl-trade-submit button[data-demo-side=SHORT]{background:#fa5269!important;color:#1a070a!important}
+.cl-demo-estimate{gap:5px;margin:0}.cl-demo-estimate div{padding:6px 8px;background:#151918;border-color:#252a28}.cl-demo-estimate small{font-size:9px}.cl-demo-estimate strong{font-size:10px;margin-top:2px}
+.cl-demo-account{margin-top:0;padding-top:0;border-top:0}
+.cl-demo-account__head{padding:2px 0 8px}.cl-demo-account__head strong{font-size:13px}.cl-demo-account__head small{font-size:11px}
+.cl-demo-account__summary{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #ffffff16;border-bottom:1px solid #ffffff16;color:#969e9b;font-size:12px}
+.cl-demo-account__summary strong{color:#19c784;font-size:14px}.cl-demo-account__summary button{margin-left:auto;min-height:32px!important;padding:5px 11px!important;border:0!important;background:#242927!important;font-size:11px}
+.cl-demo-record{padding:12px;border-color:#292f2d;background:#111513;font-size:12px}
+.cl-demo-record__head{font-size:13px}.cl-demo-record__metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 8px;margin-top:10px}
+.cl-demo-record__metrics span{overflow-wrap:anywhere}.cl-demo-record button{background:#242927!important;border-color:#303634!important;color:#fff}
+.cl-leverage-modal{position:fixed;z-index:10003;inset:0;display:flex;align-items:flex-end;justify-content:center;background:#0009}
+.cl-leverage-modal[hidden]{display:none!important}
+.cl-leverage-modal__panel{width:100%;max-width:720px;padding:14px 20px calc(22px + env(safe-area-inset-bottom));border:1px solid #252a28;border-radius:26px 26px 0 0;background:#111412;color:#f7f8f7;box-shadow:0 -12px 50px #000a}
+.cl-leverage-modal__panel h2{margin:20px 0 30px;font-size:20px}
+.cl-leverage-control{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;gap:10px;text-align:center}
+.cl-leverage-control button{height:56px;border:0;border-radius:15px;background:#202422;color:#fff;font-size:26px}
+.cl-leverage-control strong{font-size:50px;font-variant-numeric:tabular-nums}.cl-leverage-control strong span{font-size:54px}
+#clLeverageRange{width:100%;margin:22px 0 4px;accent-color:#f2f4f2}
+.cl-leverage-ticks{display:flex;justify-content:space-between;gap:3px;overflow-x:auto}
+.cl-leverage-ticks button{flex:1;min-width:36px;min-height:30px;padding:2px;border:0;background:transparent;color:#aab0ad;font-size:10px}
+.cl-leverage-warning{color:#fb7386;font-size:12px;line-height:1.5}
+.cl-leverage-margin{color:#aab0ad;font-size:12px;line-height:1.6}
+.cl-leverage-apply{display:flex!important;grid-template-columns:1fr auto!important;align-items:center;margin:15px 0!important;font-size:13px!important}
+.cl-leverage-apply input{width:20px!important;min-height:20px!important;accent-color:#1966ff}
+.cl-leverage-confirm{width:100%;min-height:48px!important;border:0!important;border-radius:26px!important;background:#1765f5!important;color:#fff!important;font-size:15px}
+@media(min-width:769px){.cl-trade-dock{bottom:calc(82px + env(safe-area-inset-bottom));left:auto;right:18px;width:min(480px,42vw)}.cl-leverage-modal__panel{border-radius:26px;margin:auto}}
+
+.cl-trade-sheet [hidden]{display:none!important}
