@@ -1,273 +1,306 @@
-/* CRYPTOLEXUZ · Panel de trading demo inspirado en el flujo de BingX.
- * La autenticación, firma y envío permanecen en el servidor.
- */
+/* CRYPTOLEXUZ · Operaciones ficticias locales. No usa API ni envía órdenes. */
 (() => {
   'use strict';
-  if (window.__cryptolexuzDemoTradingV2) return;
-  window.__cryptolexuzDemoTradingV2 = true;
+  if (window.__cryptolexuzPaperTradingV3) return;
+  window.__cryptolexuzPaperTradingV3 = true;
 
   const $ = id => document.getElementById(id);
-  const money = (value, digits = 2) => Number.isFinite(value)
-    ? value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
-    : '—';
+  const STORAGE_KEY = 'cryptolexuz-paper-account-v1';
+  const START_BALANCE = 10000;
+  const money = (value, digits = 2) => Number.isFinite(Number(value))
+    ? Number(value).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }) : '—';
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const loadAccount = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved && Array.isArray(saved.positions) && Array.isArray(saved.pending) && Array.isArray(saved.history)) {
+        return { balance: Number(saved.balance) || START_BALANCE, realized: Number(saved.realized) || 0,
+          positions: saved.positions, pending: saved.pending, history: saved.history };
+      }
+    } catch {}
+    return { balance: START_BALANCE, realized: 0, positions: [], pending: [], history: [] };
+  };
 
-  const source = $('clDemoTrading');
-  const chart = $('chart');
-  const nav = document.querySelector('.cl-bottom-nav');
+  const source = $('clDemoTrading'), chart = $('chart'), nav = document.querySelector('.cl-bottom-nav');
   if (!source || !chart || !nav) return;
+  const state = { side: 'LONG', chartApi: null, candle: null, point: null, markMode: false, screen: 'markets', account: loadAccount(), lastBarTime: 0 };
 
-  const state = { side: 'LONG', chartApi: null, candle: null, point: null, pinned: false, screen: 'markets' };
   const dock = document.createElement('div');
-  dock.id = 'clTradeDock';
-  dock.className = 'cl-trade-dock';
-  dock.hidden = true;
-  dock.setAttribute('role', 'group');
-  dock.setAttribute('aria-label', 'Operar en BingX VST demo');
+  dock.id = 'clTradeDock'; dock.className = 'cl-trade-dock'; dock.hidden = true;
+  dock.setAttribute('aria-label', 'Operaciones ficticias');
   dock.innerHTML = '<button class="cl-trade-long" data-trade-side="LONG" type="button">▲ COMPRAR · LONG</button><button class="cl-trade-short" data-trade-side="SHORT" type="button">▼ VENDER · SHORT</button>';
-
   const sheet = document.createElement('div');
-  sheet.id = 'clTradeSheet';
-  sheet.className = 'cl-trade-sheet';
-  sheet.hidden = true;
-  sheet.innerHTML = '<section class="cl-trade-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="clTradeSheetTitle"><div class="cl-trade-sheet__handle" aria-hidden="true"></div><header class="cl-trade-sheet__head"><div><h2 id="clTradeSheetTitle">Operación demo</h2><div class="cl-demo-side-switch"><button data-demo-direction="LONG" type="button" aria-pressed="true">▲ Long</button><button data-demo-direction="SHORT" type="button" aria-pressed="false">▼ Short</button></div></div><button class="cl-trade-sheet__close" type="button" aria-label="Cerrar panel">×</button></header><p class="cl-trade-sheet__context" id="clTradeContext">BingX VST · simulación demo.</p><div class="cl-trade-sheet__mount" id="clTradeSheetMount"></div></section>';
-  document.body.append(dock, sheet);
+  sheet.id = 'clTradeSheet'; sheet.className = 'cl-trade-sheet'; sheet.hidden = true;
+  sheet.innerHTML = '<section class="cl-trade-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="clTradeSheetTitle"><div class="cl-trade-sheet__handle"></div><header class="cl-trade-sheet__head"><div><h2 id="clTradeSheetTitle">Operación ficticia</h2><div class="cl-demo-side-switch"><button type="button" data-demo-direction="LONG" aria-pressed="true">▲ Long</button><button type="button" data-demo-direction="SHORT" aria-pressed="false">▼ Short</button></div></div><button class="cl-trade-sheet__close" type="button" aria-label="Cerrar">×</button></header><p class="cl-trade-sheet__context" id="clTradeContext">Solo simulación local · no se conecta a BingX.</p><div id="clTradeSheetMount"></div></section>';
+  document.body.append(dock, sheet); nav.before(dock);
 
-  const mount = $('clTradeSheetMount');
-  const status = $('clDemoStatus');
-  const login = $('clDemoLogin');
-  const orderForm = $('clDemoOrderForm');
-  const result = $('clDemoResult');
-  const accountPanel = $('clDemoAccountPanel');
-  const directionButtons = [...sheet.querySelectorAll('[data-demo-direction]')];
-  const originalDirectionButtons = [...source.querySelectorAll('[data-demo-direction]')];
-  if (status) mount.append(status);
-  if (login) mount.append(login);
-  if (orderForm) mount.append(orderForm);
-  if (accountPanel) mount.append(accountPanel);
-  if (result) mount.append(result);
-  source.hidden = true;
-  $('clDemoSymbol')?.addEventListener('change', event => {
-    const chartSymbol = $('symbol');
-    const next = event.target.value;
-    if (chartSymbol && [...chartSymbol.options].some(option => option.value === next) && chartSymbol.value !== next) {
-      chartSymbol.value = next;
-      chartSymbol.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  });
-  nav.before(dock);
+  const mount = $('clTradeSheetMount'), form = $('clDemoOrderForm'), accountPanel = $('clDemoAccountPanel');
+  const accountStatus = $('clDemoAccountStatus'), result = $('clDemoResult');
+  mount.append($('clDemoStatus'), form, accountPanel, result);
+  source.hidden = true; accountPanel.hidden = false;
+  const chartMark = document.createElement('button');
+  chartMark.type = 'button'; chartMark.id = 'clChartMarkEntry'; chartMark.className = 'cl-chart-mark-toggle';
+  chartMark.textContent = '＋ Marcar entrada'; chartMark.setAttribute('aria-pressed', 'false');
+  chartMark.setAttribute('aria-label', 'Activar marcado de precio en la gráfica');
+  chart.append(chartMark);
 
-  const extraControls = document.createElement('div');
-  extraControls.className = 'cl-demo-guard';
-  extraControls.innerHTML = 'Las ganancias y pérdidas mostradas son estimaciones. El envío de órdenes solo utiliza el entorno BingX VST configurado en el servidor.';
-  orderForm?.append(extraControls);
-
-  function currentAsset() {
-    return $('symbol')?.value || $('clDemoSymbol')?.value || 'BTC-USDT';
-  }
+  function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.account)); } catch { $('clDemoStatus').textContent = 'No se pudo guardar el simulador en este dispositivo.'; } }
+  function currentSymbol() { return $('symbol')?.value || 'BTC-USDT'; }
+  function rows() { return state.chartApi?.getRows?.() || window.CryptolexuzChart?.getRows?.() || []; }
   function currentPrice() {
-    const latest = state.chartApi?.getRows?.()?.at(-1)?.close;
-    if (Number.isFinite(latest) && latest > 0) return latest;
+    const value = rows().at(-1)?.close;
+    if (Number.isFinite(value) && value > 0) return value;
     const text = ($('price')?.textContent || '').replace(/,/g, '');
-    const value = Number(text);
-    return Number.isFinite(value) && value > 0 ? value : null;
+    const parsed = Number(text); return parsed > 0 ? parsed : null;
   }
   function priceAt(y) {
-    try {
-      const value = state.candle?.coordinateToPrice?.(y);
-      if (Number.isFinite(value) && value > 0) return value;
-    } catch {}
+    try { const value = state.candle?.coordinateToPrice?.(y); if (Number.isFinite(value) && value > 0) return value; } catch {}
     return currentPrice();
   }
-  function formatPrice(value) { return money(value, value < 1 ? 6 : 2); }
-
-  function syncSide(side) {
-    state.side = side === 'SHORT' ? 'SHORT' : 'LONG';
-    directionButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.demoDirection === state.side)));
-    originalDirectionButtons.find(button => button.dataset.demoDirection === state.side)?.click();
-    const input = $('clDemoDirection');
-    if (input) input.value = state.side;
-    const title = $('clTradeSheetTitle');
-    if (title) title.textContent = state.side === 'LONG' ? 'Abrir Long · demo' : 'Abrir Short · demo';
-    drawTradeLines();
-    updateEstimate();
-  }
-
+  function formatPrice(value) { const n = Math.abs(Number(value)); return money(value, n < .01 ? 8 : n < 1 ? 6 : n < 100 ? 4 : 2); }
+  function sideSign(side) { return side === 'LONG' ? 1 : -1; }
+  function usedMargin() { return state.account.positions.reduce((sum, p) => sum + Number(p.margin || 0), 0); }
+  function availableBalance() { return state.account.balance + state.account.realized - usedMargin(); }
   function openSheet(side = state.side) {
-    syncSide(side);
-    const activeSymbol = currentAsset();
-    const demoSymbol = $('clDemoSymbol');
-    if (demoSymbol && [...demoSymbol.options].some(option => option.value === activeSymbol)) demoSymbol.value = activeSymbol;
-    const reference = currentPrice();
-    const context = $('clTradeContext');
-    if (context && reference) context.textContent = `${activeSymbol} · Precio ${formatPrice(reference)} · BingX VST demo`;
-    sheet.hidden = false;
-    document.body.classList.add('cl-trade-sheet-open');
-    window.dispatchEvent(new CustomEvent('cryptolexuz:demo-panel-open'));
-    const dialog = sheet.querySelector('.cl-trade-sheet__panel');
-    dialog?.focus?.();
+    setSide(side);
+    const symbol = currentSymbol(), selector = $('clDemoSymbol');
+    if ([...selector.options].some(option => option.value === symbol)) selector.value = symbol;
+    $('clTradeContext').textContent = `${symbol} · Precio ${formatPrice(currentPrice())} · operación ficticia local`;
+    sheet.hidden = false; document.body.classList.add('cl-trade-sheet-open');
+    renderAccount(); updateEstimate();
   }
-  function closeSheet() {
-    sheet.hidden = true;
-    document.body.classList.remove('cl-trade-sheet-open');
+  function closeSheet() { sheet.hidden = true; document.body.classList.remove('cl-trade-sheet-open'); }
+  function setSide(side) {
+    state.side = side === 'SHORT' ? 'SHORT' : 'LONG';
+    sheet.querySelectorAll('[data-demo-direction]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.demoDirection === state.side)));
+    $('clDemoDirection').value = state.side;
+    $('clTradeSheetTitle').textContent = `Operación ficticia · ${state.side}`;
+    updateEstimate(); drawTradeLines();
   }
-  dock.addEventListener('click', event => {
-    const button = event.target.closest('[data-trade-side]');
-    if (button) openSheet(button.dataset.tradeSide);
-  });
-  sheet.querySelector('.cl-trade-sheet__close')?.addEventListener('click', closeSheet);
+  dock.addEventListener('click', event => { const button = event.target.closest('[data-trade-side]'); if (button) openSheet(button.dataset.tradeSide); });
+  sheet.querySelector('.cl-trade-sheet__close').addEventListener('click', closeSheet);
   sheet.addEventListener('click', event => { if (event.target === sheet) closeSheet(); });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !sheet.hidden) closeSheet(); });
-  directionButtons.forEach(button => button.addEventListener('click', () => syncSide(button.dataset.demoDirection)));
-
-  function updateScreen(screen) {
-    state.screen = screen || 'markets';
-    dock.hidden = state.screen !== 'charts';
-    if (dock.hidden) closeSheet();
-  }
+  sheet.querySelectorAll('[data-demo-direction]').forEach(button => button.addEventListener('click', () => setSide(button.dataset.demoDirection)));
+  function updateScreen(screen) { state.screen = screen || 'markets'; dock.hidden = state.screen !== 'charts'; chartMark.hidden = state.screen !== 'charts'; if (dock.hidden) { closeSheet(); state.markMode = false; chartMark.setAttribute('aria-pressed', 'false'); } }
   window.addEventListener('cryptolexuz:screen-change', event => updateScreen(event.detail?.screen));
-  const activeScreen = document.querySelector('[data-cl-screen].cl-active');
-  updateScreen(activeScreen?.dataset.clScreen || 'markets');
+  updateScreen(document.querySelector('[data-cl-screen].cl-active')?.dataset.clScreen || 'markets');
 
-  let crosshair = null;
+  let crosshair = null, markTimer = 0;
   function ensureCrosshair() {
     if (crosshair?.isConnected) return crosshair;
-    crosshair = document.createElement('div');
-    crosshair.className = 'cl-chart-crosshair';
-    crosshair.hidden = true;
-    crosshair.innerHTML = '<i class="cl-chart-crosshair__h" aria-hidden="true"></i><i class="cl-chart-crosshair__v" aria-hidden="true"></i><span class="cl-chart-crosshair__price" aria-live="polite"></span><button class="cl-chart-crosshair__plus" type="button" aria-label="Agregar orden demo en este precio">+</button>';
+    crosshair = document.createElement('div'); crosshair.className = 'cl-chart-crosshair'; crosshair.hidden = true;
+    crosshair.innerHTML = '<i class="cl-chart-crosshair__h"></i><i class="cl-chart-crosshair__v"></i><span class="cl-chart-crosshair__price"></span><button class="cl-chart-crosshair__plus" type="button" aria-label="Abrir operación ficticia en este precio">+</button>';
     chart.append(crosshair);
-    crosshair.querySelector('button')?.addEventListener('pointerdown', event => event.stopPropagation());
-    crosshair.querySelector('button')?.addEventListener('click', event => {
+    const plus = crosshair.querySelector('button');
+    plus.addEventListener('pointerdown', event => event.stopPropagation());
+    plus.addEventListener('click', event => {
       event.stopPropagation();
       if (!state.point) return;
-      const symbol = $('symbol')?.value;
-      const demoSymbol = $('clDemoSymbol');
-      if (demoSymbol && symbol && [...demoSymbol.options].some(option => option.value === symbol)) demoSymbol.value = symbol;
-      const type = $('clDemoType');
-      if (type) { type.value = 'LIMIT'; type.dispatchEvent(new Event('change', { bubbles: true })); }
-      const price = $('clDemoPrice');
-      if (price) price.value = String(Number(state.point.price.toPrecision(10)));
-      $('clDemoPrice')?.dispatchEvent(new Event('input', { bubbles: true }));
-      $('clTradeContext').textContent = `${symbol || currentAsset()} · Entrada marcada ${formatPrice(state.point.price)} · BingX VST demo`;
+      $('clDemoType').value = 'LIMIT'; $('clDemoType').dispatchEvent(new Event('change', { bubbles: true }));
+      $('clDemoPrice').value = String(Number(state.point.price.toPrecision(10)));
+      $('clDemoPrice').dispatchEvent(new Event('input', { bubbles: true }));
       openSheet(state.side);
     });
     return crosshair;
   }
-
-  function showCrosshair(x, y) {
-    const layer = ensureCrosshair();
-    const width = chart.clientWidth, height = chart.clientHeight;
+  function showMarkedPoint(x, y) {
+    const layer = ensureCrosshair(), width = chart.clientWidth, height = chart.clientHeight;
     if (!width || !height) return;
     x = clamp(x, 0, width); y = clamp(y, 0, height);
-    const value = priceAt(y);
-    if (!Number.isFinite(value) || value <= 0) return;
-    state.point = { x, y, price: value };
-    layer.hidden = false;
+    const price = priceAt(y); if (!(Number.isFinite(price) && price > 0)) return;
+    state.point = { x, y, price }; layer.hidden = false;
     layer.querySelector('.cl-chart-crosshair__h').style.top = `${y}px`;
     layer.querySelector('.cl-chart-crosshair__v').style.left = `${x}px`;
     layer.querySelector('.cl-chart-crosshair__price').style.top = `${y}px`;
-    layer.querySelector('.cl-chart-crosshair__price').textContent = formatPrice(value);
-    const plus = layer.querySelector('.cl-chart-crosshair__plus');
-    plus.style.left = `${x}px`; plus.style.top = `${y}px`;
+    layer.querySelector('.cl-chart-crosshair__price').textContent = formatPrice(price);
+    const plus = layer.querySelector('.cl-chart-crosshair__plus'); plus.style.left = `${x}px`; plus.style.top = `${y}px`;
+    $('clDemoType').value = 'LIMIT'; $('clDemoType').dispatchEvent(new Event('change', { bubbles: true }));
+    $('clDemoPrice').value = String(Number(price.toPrecision(10)));
+    $('clDemoPrice').dispatchEvent(new Event('input', { bubbles: true }));
+    chartMark.textContent = '✓ Precio marcado'; chartMark.setAttribute('aria-pressed', 'false');
+    $('clDemoStatus').textContent = `Entrada ficticia marcada en ${formatPrice(price)}. Pulsa el «+» pequeño para preparar la orden.`;
+    clearTimeout(markTimer); markTimer = setTimeout(() => { if (crosshair) crosshair.hidden = true; state.point = null; chartMark.textContent = '＋ Marcar entrada'; }, 12000);
   }
-  chart.addEventListener('pointermove', event => {
-    if (event.target.closest?.('.cl-chart-crosshair')) return;
-    const rect = chart.getBoundingClientRect();
-    showCrosshair(event.clientX - rect.left, event.clientY - rect.top);
+  chartMark.hidden = true;
+  chartMark.addEventListener('click', () => {
+    state.markMode = !state.markMode; chartMark.setAttribute('aria-pressed', String(state.markMode));
+    chartMark.textContent = state.markMode ? 'Toca el gráfico…' : '＋ Marcar entrada';
+    if (!state.markMode) $('clDemoStatus').textContent = 'Marcado cancelado. Puedes mover la gráfica normalmente.';
   });
   chart.addEventListener('pointerdown', event => {
-    const rect = chart.getBoundingClientRect();
-    state.pinned = true;
-    showCrosshair(event.clientX - rect.left, event.clientY - rect.top);
-  });
-  chart.addEventListener('pointerleave', event => {
-    if (event.pointerType === 'mouse' && !state.pinned && crosshair) crosshair.hidden = true;
-  });
-  chart.addEventListener('pointerup', () => { state.pinned = true; });
-  document.addEventListener('pointerdown', event => {
-    if (!chart.contains(event.target) && !crosshair?.contains(event.target)) state.pinned = false;
-  });
-
-  function clearTradeLines() {
-    chart.querySelectorAll('.cl-chart-trade-line').forEach(line => line.remove());
-  }
-  function addTradeLine(kind, label, value) {
-    if (!Number.isFinite(value) || value <= 0) return;
-    let y;
-    try { y = state.candle?.priceToCoordinate?.(value); } catch {}
-    if (Number.isFinite(y)) {
-      const line = document.createElement('div');
-      line.className = `cl-chart-trade-line cl-chart-trade-line--${kind}`;
-      line.style.top = `${y}px`;
-      const tag = document.createElement('span'); tag.textContent = `${label} · ${formatPrice(value)}`;
-      line.append(tag); chart.append(line); return;
+    if (event.target.closest?.('.cl-chart-crosshair__plus')) return;
+    if (state.markMode) {
+      const rect = chart.getBoundingClientRect();
+      state.markMode = false;
+      showMarkedPoint(event.clientX - rect.left, event.clientY - rect.top);
+      event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation();
+      return;
     }
-    const rows = state.chartApi?.getRows?.() || [];
-    const values = rows.slice(-120).flatMap(row => [row.high, row.low]);
-    if (!values.length) return;
-    const high = Math.max(...values), low = Math.min(...values), span = high - low;
-    if (!(span > 0)) return;
-    const line = document.createElement('div');
-    line.className = `cl-chart-trade-line cl-chart-trade-line--${kind}`;
-    line.style.top = `${clamp((high - value) / span * 100, 0, 100)}%`;
-    const tag = document.createElement('span'); tag.textContent = `${label} · ${formatPrice(value)}`;
-    line.append(tag); chart.append(line);
+    if (crosshair && !crosshair.hidden) { crosshair.hidden = true; state.point = null; clearTimeout(markTimer); chartMark.textContent = '＋ Marcar entrada'; }
+  }, true);
+
+  function clearTradeLines() { chart.querySelectorAll('.cl-chart-trade-line').forEach(line => line.remove()); }
+  function addTradeLine(kind, label, price) {
+    if (!(Number.isFinite(price) && price > 0)) return;
+    let y; try { y = state.candle?.priceToCoordinate?.(price); } catch {}
+    if (!Number.isFinite(y)) return;
+    const line = document.createElement('div'); line.className = `cl-chart-trade-line cl-chart-trade-line--${kind}`; line.style.top = `${y}px`;
+    const tag = document.createElement('span'); tag.textContent = `${label} · ${formatPrice(price)}`; line.append(tag); chart.append(line);
   }
   function drawTradeLines() {
     clearTradeLines();
-    const entry = Number($('clDemoType')?.value === 'LIMIT' ? $('clDemoPrice')?.value : currentPrice());
-    if (!(entry > 0)) return;
-    const sign = state.side === 'LONG' ? 1 : -1;
-    const tpPercent = Number($('clDemoTpPercent')?.value) || 0;
-    const slPercent = Number($('clDemoSlPercent')?.value) || 0;
-    addTradeLine('entry', 'ENTRADA', entry);
-    if ($('clDemoTpEnabled')?.checked && tpPercent > 0) addTradeLine('tp', 'TP', entry * (1 + sign * tpPercent / 100));
-    if ($('clDemoSlEnabled')?.checked && slPercent > 0) addTradeLine('sl', 'SL', entry * (1 - sign * slPercent / 100));
+    const symbol = currentSymbol();
+    state.account.positions.filter(p => p.symbol === symbol).forEach(p => {
+      addTradeLine('entry', `${p.side} ENTRADA`, p.entry);
+      if (p.tp) addTradeLine('tp', 'TP', p.tp);
+      if (p.sl) addTradeLine('sl', 'SL', p.sl);
+    });
+    if (state.point) addTradeLine('entry', 'MARCA', state.point.price);
   }
   function updateEstimate() {
-    const quantity = Number($('clDemoQuantity')?.value) || 0;
+    const qty = Number($('clDemoQuantity')?.value) || 0;
     const entry = Number($('clDemoType')?.value === 'LIMIT' ? $('clDemoPrice')?.value : currentPrice());
     const leverage = Number($('clDemoLeverage')?.value) || 1;
-    const tpPercent = Number($('clDemoTpPercent')?.value) || 0;
-    const slPercent = Number($('clDemoSlPercent')?.value) || 0;
-    const sign = state.side === 'LONG' ? 1 : -1;
-    const notional = quantity * entry;
-    const margin = notional / leverage;
-    const tpPnl = quantity * entry * tpPercent / 100;
-    const slPnl = quantity * entry * slPercent / 100;
-    const output = $('clDemoEstimate');
-    if (!output) return;
-    output.innerHTML = `<div><small>Valor nocional aprox.</small><strong>${money(notional)} USDT</strong></div><div><small>Margen aprox. · ${leverage}×</small><strong>${money(margin)} USDT</strong></div><div><small>Subida/bajada a TP</small><strong>${state.side === 'LONG' ? '↑' : '↓'} ${money(tpPercent, 2)}% · +${money(tpPnl)} USDT</strong></div><div><small>Movimiento a SL</small><strong>${state.side === 'LONG' ? '↓' : '↑'} ${money(slPercent, 2)}% · −${money(slPnl)} USDT</strong></div>`;
+    const tpPct = Number($('clDemoTpPercent')?.value) || 0, slPct = Number($('clDemoSlPercent')?.value) || 0;
+    const notional = qty * entry, margin = notional / leverage;
+    const output = $('clDemoEstimate'); if (!output) return;
+    const up = state.side === 'LONG' ? '↑' : '↓', down = state.side === 'LONG' ? '↓' : '↑';
+    output.innerHTML = `<div><small>Nocional ficticio</small><strong>${money(notional)} USDT</strong></div><div><small>Margen ficticio · ${leverage}×</small><strong>${money(margin)} USDT</strong></div><div><small>Subida favorable a TP</small><strong>${up} ${money(tpPct, 2)}% · +${money(notional * tpPct / 100)} USDT</strong></div><div><small>Movimiento adverso a SL</small><strong>${down} ${money(slPct, 2)}% · −${money(notional * slPct / 100)} USDT</strong></div><div class="cl-demo-available"><small>Disponible simulado</small><strong>${money(availableBalance())} USDT</strong></div>`;
   }
-  orderForm?.addEventListener('input', () => { drawTradeLines(); updateEstimate(); });
-  orderForm?.addEventListener('change', () => { drawTradeLines(); updateEstimate(); });
+  form.addEventListener('input', () => { updateEstimate(); drawTradeLines(); });
+  form.addEventListener('change', () => { updateEstimate(); drawTradeLines(); });
+  $('clDemoType').addEventListener('change', () => { const limit = $('clDemoType').value === 'LIMIT'; $('clDemoPriceWrap').hidden = !limit; $('clDemoPrice').required = limit; });
 
+  function pushHistory(entry) { state.account.history.unshift({ id: entry.id || `paper-${Date.now()}`, ...entry, time: Date.now() }); state.account.history = state.account.history.slice(0, 500); }
+  function createPosition(order, entry, openedAt = Date.now()) {
+    const sign = sideSign(order.side), notional = order.quantity * entry;
+    return { id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, symbol: order.symbol, side: order.side,
+      entry, mark: entry, quantity: order.quantity, leverage: order.leverage, margin: notional / order.leverage,
+      tp: order.tpPercent ? entry * (1 + sign * order.tpPercent / 100) : null,
+      sl: order.slPercent ? entry * (1 - sign * order.slPercent / 100) : null,
+      openedAt, unrealized: 0, marginMode: order.marginMode };
+  }
+  function renderAccount() {
+    const balance = $('clDemoBalance'), status = accountStatus, list = $('clDemoAccountList');
+    if (!balance || !list) return;
+    balance.textContent = `Saldo inicial ${money(state.account.balance)} USDT · Disponible ${money(availableBalance())} · PnL realizado ${money(state.account.realized)} USDT · Margen ${money(usedMargin())} USDT`;
+    const tab = document.querySelector('[data-demo-account-tab][aria-selected="true"]')?.dataset.demoAccountTab || 'positions';
+    list.replaceChildren();
+    const rowsToShow = tab === 'positions' ? state.account.positions : tab === 'orders' ? state.account.pending : state.account.history;
+    if (!rowsToShow.length) { list.textContent = tab === 'positions' ? 'No hay posiciones ficticias abiertas.' : tab === 'orders' ? 'No hay órdenes límite pendientes.' : 'Todavía no hay operaciones en el historial.'; }
+    for (const item of rowsToShow.slice(0, 50)) {
+      const card = document.createElement('article'); card.className = 'cl-demo-record';
+      const head = document.createElement('div'); head.className = 'cl-demo-record__head';
+      const title = document.createElement('span');
+      title.textContent = `${item.symbol} · ${item.side || item.direction || ''}`;
+      const badge = document.createElement('span'); badge.textContent = tab === 'positions' ? 'ABIERTA' : tab === 'orders' ? 'PENDIENTE' : item.outcome || 'CERRADA';
+      head.append(title, badge); card.append(head);
+      const metrics = document.createElement('div'); metrics.className = 'cl-demo-record__metrics';
+      let fields;
+      if (tab === 'positions') fields = [['Entrada', item.entry], ['Precio actual', item.mark], ['Cantidad', item.quantity], ['Apalancamiento ficticio', `${item.leverage}×`], ['TP', item.tp], ['SL', item.sl]];
+      else if (tab === 'orders') fields = [['Precio límite', item.entry], ['Cantidad', item.quantity], ['Tipo', 'Límite ficticia'], ['Creada', new Date(item.createdAt).toLocaleString('es-MX')]];
+      else fields = [['Entrada', item.entry], ['Salida', item.exit], ['Cantidad', item.quantity], ['PnL ficticio', item.pnl], ['Cierre', new Date(item.time).toLocaleString('es-MX')]];
+      for (const [label, value] of fields) { const cell = document.createElement('span'); cell.textContent = `${label}: ${value == null ? '—' : typeof value === 'string' && value.endsWith('×') ? value : money(value)}`; metrics.append(cell); }
+      card.append(metrics);
+      if (tab === 'positions') {
+        const pnl = document.createElement('strong'); pnl.className = `cl-demo-record__pnl ${item.unrealized >= 0 ? 'positive' : 'negative'}`; pnl.textContent = `PnL ficticio: ${money(item.unrealized)} USDT`; card.append(pnl);
+        const close = document.createElement('button'); close.type = 'button'; close.dataset.paperClose = item.id; close.textContent = 'Cerrar operación ficticia'; card.append(close);
+      }
+      if (tab === 'orders') { const cancel = document.createElement('button'); cancel.type = 'button'; cancel.dataset.paperCancel = item.id; cancel.textContent = 'Cancelar orden ficticia'; card.append(cancel); }
+      list.append(card);
+    }
+    if (status) status.textContent = 'Simulación local · no se envían órdenes a ningún exchange.';
+    save(); updateEstimate(); drawTradeLines();
+  }
+  document.querySelectorAll('[data-demo-account-tab]').forEach(button => button.addEventListener('click', () => {
+    document.querySelectorAll('[data-demo-account-tab]').forEach(tab => tab.setAttribute('aria-selected', String(tab === button)));
+    renderAccount();
+  }));
+  $('clDemoAccountReset').addEventListener('click', () => {
+    if (!confirm('¿Reiniciar el saldo, las posiciones y el historial ficticios?')) return;
+    state.account = { balance: START_BALANCE, realized: 0, positions: [], pending: [], history: [] };
+    save(); renderAccount(); if (result) result.textContent = 'Simulación ficticia reiniciada con 10,000 USDT.';
+  });
+  accountPanel.addEventListener('click', event => {
+    const close = event.target.closest('[data-paper-close]'), cancel = event.target.closest('[data-paper-cancel]');
+    if (close) {
+      const position = state.account.positions.find(item => item.id === close.dataset.paperClose); if (!position) return;
+      const exit = Number(position.mark || currentPrice() || position.entry);
+      finishPosition(position, exit, 'Cierre manual ficticio'); renderAccount();
+    }
+    if (cancel) {
+      const index = state.account.pending.findIndex(item => item.id === cancel.dataset.paperCancel); if (index < 0) return;
+      const order = state.account.pending.splice(index, 1)[0]; pushHistory({ ...order, entry: order.entry, exit: null, pnl: 0, outcome: 'CANCELADA' }); renderAccount();
+    }
+  });
+  function finishPosition(position, exit, outcome) {
+    const index = state.account.positions.findIndex(item => item.id === position.id); if (index < 0) return;
+    const pnl = position.quantity * (exit - position.entry) * sideSign(position.side);
+    state.account.realized += pnl; state.account.positions.splice(index, 1);
+    pushHistory({ symbol: position.symbol, side: position.side, quantity: position.quantity, entry: position.entry, exit, pnl, outcome, leverage: position.leverage });
+  }
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const type = $('clDemoType').value, symbol = $('clDemoSymbol').value;
+    const entry = Number(type === 'LIMIT' ? $('clDemoPrice').value : currentPrice());
+    const order = { symbol, side: state.side, type, quantity: Number($('clDemoQuantity').value), leverage: Number($('clDemoLeverage').value),
+      marginMode: $('clDemoMarginMode').value, tpPercent: $('clDemoTpEnabled').checked ? Number($('clDemoTpPercent').value) : 0,
+      slPercent: $('clDemoSlEnabled').checked ? Number($('clDemoSlPercent').value) : 0 };
+    if (!(order.quantity > 0 && entry > 0 && order.leverage >= 1 && order.leverage <= 125)) { result.textContent = 'Revisa cantidad, apalancamiento y precio de entrada.'; return; }
+    if ((order.tpPercent && !(order.tpPercent >= .1 && order.tpPercent <= 100)) || (order.slPercent && !(order.slPercent >= .1 && order.slPercent <= 100))) { result.textContent = 'TP y SL deben estar entre 0.1% y 100%.'; return; }
+    const neededMargin = order.quantity * entry / order.leverage;
+    if (neededMargin > availableBalance()) { result.textContent = 'Saldo ficticio insuficiente para ese margen.'; return; }
+    const description = `${order.type === 'MARKET' ? 'Mercado' : 'Límite'} ${order.side} · ${order.symbol} · cantidad ${order.quantity} · entrada ${formatPrice(entry)} · margen ${money(neededMargin)} USDT · TP ${order.tpPercent || 0}% · SL ${order.slPercent || 0}%. Solo simulación local. ¿Continuar?`;
+    if (!confirm(description)) return;
+    if (type === 'LIMIT') {
+      state.account.pending.unshift({ ...order, id: `o-${Date.now()}`, entry, createdAt: Date.now() });
+      result.textContent = 'Orden límite ficticia guardada. Se activará si el precio de la gráfica alcanza la entrada.';
+    } else {
+      const position = createPosition(order, entry); state.account.positions.unshift(position);
+      pushHistory({ symbol, side: order.side, quantity: order.quantity, entry, exit: null, pnl: 0, outcome: 'ABIERTA', leverage: order.leverage });
+      result.textContent = `Operación ficticia ${order.side} abierta a ${formatPrice(entry)}. No se envió ninguna orden.`;
+    }
+    save(); renderAccount();
+  });
+
+  function updateFromCandles(event) {
+    const selection = event.detail?.selection || window.CryptolexuzChart?.getSelection?.();
+    const symbol = selection?.symbol || currentSymbol(), data = event.detail?.rows || rows();
+    const bar = data.at(-1); if (!bar || !(bar.close > 0)) return;
+    for (const order of [...state.account.pending]) {
+      if (order.symbol !== symbol || bar.low > order.entry || bar.high < order.entry) continue;
+      const index = state.account.pending.findIndex(item => item.id === order.id); if (index >= 0) state.account.pending.splice(index, 1);
+      const position = createPosition(order, order.entry, bar.time * 1000); state.account.positions.unshift(position);
+      pushHistory({ symbol: order.symbol, side: order.side, quantity: order.quantity, entry: order.entry, exit: null, pnl: 0, outcome: 'LÍMITE ACTIVADA', leverage: order.leverage });
+    }
+    let changed = false;
+    for (const position of [...state.account.positions]) {
+      if (position.symbol !== symbol) continue;
+      position.mark = bar.close; position.unrealized = position.quantity * (bar.close - position.entry) * sideSign(position.side); changed = true;
+      const hitSL = position.sl && (position.side === 'LONG' ? bar.low <= position.sl : bar.high >= position.sl);
+      const hitTP = position.tp && (position.side === 'LONG' ? bar.high >= position.tp : bar.low <= position.tp);
+      if (hitSL && hitTP) finishPosition(position, position.sl, 'TP y SL tocaron la misma vela; cierre ficticio conservador por SL');
+      else if (hitSL) finishPosition(position, position.sl, 'STOP ficticio');
+      else if (hitTP) finishPosition(position, position.tp, 'TP ficticio');
+    }
+    if (changed || state.account.pending.length) renderAccount(); else drawTradeLines();
+  }
+  window.addEventListener('cryptolexuz:chart-ready', event => attachChart(event.detail));
+  window.addEventListener('cryptolexuz:candles-updated', event => { if (event.detail?.chart) attachChart(event.detail); updateFromCandles(event); });
   function attachChart(api) {
     state.chartApi = api?.chart || api?.chartApi || window.CryptolexuzChart?.chart;
     state.candle = api?.candle || api?.candleSeries || window.CryptolexuzChart?.candle;
     updateEstimate(); drawTradeLines();
-    if (state.chartApi && !state.chartApi.__clDemoCrosshairAttached) {
-      state.chartApi.__clDemoCrosshairAttached = true;
-      state.chartApi.subscribeCrosshairMove?.(param => {
-        if (!param?.point || !Number.isFinite(param.point.x) || !Number.isFinite(param.point.y)) return;
-        showCrosshair(param.point.x, param.point.y);
-      });
-    }
   }
-  window.addEventListener('cryptolexuz:chart-ready', event => attachChart(event.detail));
   if (window.CryptolexuzChart) attachChart(window.CryptolexuzChart);
-  window.addEventListener('cryptolexuz:candles-updated', event => {
-    if (event.detail?.chart) attachChart(event.detail);
-    drawTradeLines(); updateEstimate();
+  form.addEventListener('change', () => {
+    const symbol = $('clDemoSymbol').value;
+    if ([...$('symbol').options].some(option => option.value === symbol) && $('symbol').value !== symbol) {
+      $('symbol').value = symbol; $('symbol').dispatchEvent(new Event('change', { bubbles: true }));
+    }
   });
   window.addEventListener('resize', drawTradeLines);
-
-  window.CryptolexuzDemoTrading = {
-    open: openSheet,
-    close: closeSheet,
-    setDirection: syncSide,
-    getMarkedPrice: () => state.point?.price ?? null,
-    version: '2.0.0'
-  };
+  window.CryptolexuzDemoTrading = { open: openSheet, close: closeSheet, getMarkedPrice: () => state.point?.price ?? null, mode: 'local-paper', version: '3.0.0' };
+  renderAccount(); updateEstimate();
 })();
