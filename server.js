@@ -1,5 +1,5 @@
-/* CRYPTOLEXUZ — SERVER.JS V18 DEMO BingX VST
-   API multi-exchange, operaciones demo VST, precios WS y profundidad Bybit Level 2.
+/* CRYPTOLEXUZ — SERVER.JS V19 · Operaciones ficticias locales
+   API multi-exchange de datos, precios WS y profundidad Bybit Level 2.
    Historial de profundidad en RAM: se pierde al reiniciar Render.
    No mezcla libros de diferentes exchanges ni inventa liquidez.
 */
@@ -8,7 +8,6 @@ import cors from 'cors';
 import http from 'node:http';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { WebSocket, WebSocketServer } from 'ws';
 
 const app=express(),server=http.createServer(app);
@@ -18,121 +17,6 @@ app.disable('x-powered-by');
 app.use(cors({origin:origin==='*'?'*':origin.split(',').map(x=>x.trim())}));
 app.use(express.json({limit:'32kb'}));
 app.use(express.static(path.join(process.cwd(),'public')));
-// Operaciones de práctica: host VST fijo y claves solo en variables del servidor.
-const DEMO_VST='https://open-api-vst.bingx.com';
-const demoSessions=new Map(),demoLoginAttempts=new Map();
-const DEMO_SYMBOLS=new Set(['BTC-USDT','ETH-USDT','BNB-USDT','SOL-USDT','XRP-USDT','DOGE-USDT','NCCOGOLD2USD-USDT','NCCO1OILWTI2USD-USDT','NCSKTSLA2USD-USDT','NCSKNVDA2USD-USDT','NCSKSPCX2USD-USDT','NCSKANTHROPIC2USD-USDT','NCSKDELL2USD-USDT','NCSISP5002USD-USDT']);
-const demoPin=()=>String(process.env.CRYPTOLEXUZ_DEMO_PIN||'').trim();
-const demoKeysReady=()=>Boolean(String(process.env.BINGX_VST_API_KEY||'').trim()&&String(process.env.BINGX_VST_SECRET_KEY||'').trim());
-const demoError=(res,status,error)=>res.status(status).json({ok:false,error});
-function demoSession(req){const raw=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('cl_demo_session=')),token=raw?.slice('cl_demo_session='.length);if(!token)return null;const expiry=demoSessions.get(token);if(!expiry||expiry<Date.now()){demoSessions.delete(token);return null;}return token;}
-function secureEqual(a,b){const aa=Buffer.from(String(a)),bb=Buffer.from(String(b));return aa.length===bb.length&&timingSafeEqual(aa,bb);}
-function signedVstUrl(route,params){const values={...params,timestamp:Date.now(),recvWindow:5000},query=Object.keys(values).sort().map(k=>`${encodeURIComponent(k)}=${encodeURIComponent(String(values[k]))}`).join('&'),signature=createHmac('sha256',String(process.env.BINGX_VST_SECRET_KEY).trim()).update(query).digest('hex');return {url:`${DEMO_VST}${route}?${query}&signature=${signature}`,key:String(process.env.BINGX_VST_API_KEY).trim()};}
-async function vstPositionMode(){const signed=signedVstUrl('/openApi/swap/v1/positionSide/dual',{}),response=await fetch(signed.url,{headers:{'X-BX-APIKEY':signed.key,Accept:'application/json'},signal:AbortSignal.timeout(10000)}),json=await response.json();if(!response.ok||Number(json?.code)!==0)throw new Error(String(json?.msg||`No se pudo leer el modo de posición BingX (${response.status})`));return Boolean(json?.data?.dualSidePosition);}
-async function vstRequest(method,route,params={}){const signed=signedVstUrl(route,params),response=await fetch(signed.url,{method,headers:{'X-BX-APIKEY':signed.key,Accept:'application/json'},signal:AbortSignal.timeout(12000)});let json;try{json=await response.json();}catch{throw new Error('BingX VST devolvió una respuesta no válida.');}if(!response.ok||Number(json?.code)!==0)throw new Error(String(json?.msg||`BingX VST respondió HTTP ${response.status}`));return json.data;}
-app.get('/api/demo/status',(req,res)=>res.json({ok:true,configured:Boolean(demoPin()&&demoKeysReady()),authenticated:Boolean(demoSession(req)),environment:'BingX VST · simulación'}));
-app.post('/api/demo/auth/login',(req,res)=>{const pin=demoPin();if(!pin||!demoKeysReady())return demoError(res,503,'El modo demo no está configurado en el servidor.');const ip=String(req.ip||req.socket?.remoteAddress||'unknown'),now=Date.now(),prior=demoLoginAttempts.get(ip);if(prior&&prior.until>now&&prior.count>=8)return demoError(res,429,'Demasiados intentos. Espera quince minutos.');if(!secureEqual(req.body?.pin||'',pin)){const attempt=prior&&prior.until>now?prior:{count:0,until:now+15*60*1000};attempt.count++;demoLoginAttempts.set(ip,attempt);return demoError(res,401,'PIN incorrecto.');}demoLoginAttempts.delete(ip);const token=randomBytes(32).toString('hex');demoSessions.set(token,now+12*60*60*1000);res.setHeader('Set-Cookie',`cl_demo_session=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=43200`);res.json({ok:true,environment:'BingX VST · simulación'});});
-app.post('/api/demo/auth/logout',(req,res)=>{const token=demoSession(req);if(token)demoSessions.delete(token);res.setHeader('Set-Cookie','cl_demo_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0');res.json({ok:true});});
-app.get('/api/demo/balance',async(req,res)=>{
-  if(!demoSession(req))return demoError(res,401,'Inicia sesión en el modo demo.');
-  if(!demoKeysReady())return demoError(res,503,'Faltan las credenciales VST de BingX en el servidor.');
-  try{const data=await vstRequest('GET','/openApi/swap/v3/user/balance',{});return res.json({ok:true,data:Array.isArray(data)?data:[]});}
-  catch(error){return demoError(res,502,`No se pudo consultar el saldo VST: ${error.message}`);}
-});
-app.get('/api/demo/positions',async(req,res)=>{
-  if(!demoSession(req))return demoError(res,401,'Inicia sesión en el modo demo.');
-  if(!demoKeysReady())return demoError(res,503,'Faltan las credenciales VST de BingX en el servidor.');
-  try{const data=await vstRequest('GET','/openApi/swap/v2/user/positions',req.query.symbol?{symbol:String(req.query.symbol).toUpperCase()}:{});return res.json({ok:true,data:Array.isArray(data)?data:[]});}
-  catch(error){return demoError(res,502,`No se pudieron consultar las posiciones VST: ${error.message}`);}
-});
-app.get('/api/demo/open-orders',async(req,res)=>{
-  if(!demoSession(req))return demoError(res,401,'Inicia sesión en el modo demo.');
-  if(!demoKeysReady())return demoError(res,503,'Faltan las credenciales VST de BingX en el servidor.');
-  try{const data=await vstRequest('GET','/openApi/swap/v2/trade/openOrders',req.query.symbol?{symbol:String(req.query.symbol).toUpperCase()}:{});return res.json({ok:true,data:Array.isArray(data)?data:[]});}
-  catch(error){return demoError(res,502,`No se pudieron consultar las órdenes VST: ${error.message}`);}
-});
-app.get('/api/demo/order-history',async(req,res)=>{
-  if(!demoSession(req))return demoError(res,401,'Inicia sesión en el modo demo.');
-  if(!demoKeysReady())return demoError(res,503,'Faltan las credenciales VST de BingX en el servidor.');
-  const endTime=Date.now(),startTime=endTime-7*24*60*60*1000;
-  try{const data=await vstRequest('GET','/openApi/swap/v2/trade/allOrders',{...(req.query.symbol?{symbol:String(req.query.symbol).toUpperCase()}:{}),startTime,endTime});return res.json({ok:true,data:Array.isArray(data)?data:[]});}
-  catch(error){return demoError(res,502,`No se pudo consultar el historial VST: ${error.message}`);}
-});
-app.post('/api/demo/close-position',async(req,res)=>{
-  if(!demoSession(req))return demoError(res,401,'Inicia sesión en el modo demo.');
-  if(!demoKeysReady())return demoError(res,503,'Faltan las credenciales VST de BingX en el servidor.');
-  const positionId=String(req.body?.positionId||'').trim();
-  if(!/^\d{1,30}$/.test(positionId))return demoError(res,400,'ID de posición inválido.');
-  try{
-    const positions=await vstRequest('GET','/openApi/swap/v2/user/positions',{});
-    const position=(Array.isArray(positions)?positions:[]).find(item=>String(item.positionId)===positionId&&Number(item.positionAmt)!==0);
-    if(!position)return demoError(res,404,'La posición ya no aparece abierta en BingX VST.');
-    const data=await vstRequest('POST','/openApi/swap/v1/trade/closePosition',{positionId});
-    return res.json({ok:true,data,environment:'BingX VST · simulación'});
-  }catch(error){return demoError(res,502,`No se pudo cerrar la posición VST: ${error.message}`);}
-});
-app.post('/api/demo/order',async(req,res)=>{
-  if(!demoSession(req))return demoError(res,401,'Inicia sesión en el modo demo.');
-  if(!demoKeysReady())return demoError(res,503,'Faltan las credenciales VST de BingX en el servidor.');
-
-  const body=req.body||{};
-  const symbol=String(body.symbol||'').toUpperCase();
-  const direction=String(body.direction||'').toUpperCase();
-  const type=String(body.type||'').toUpperCase();
-  const quantity=Number(body.quantity);
-  const price=Number(body.price);
-  const referencePrice=Number(body.referencePrice);
-  const marginType=String(body.marginType||'ISOLATED').toUpperCase();
-  const leverage=Number(body.leverage);
-  const takeProfit=body.takeProfitEnabled===true?Number(body.takeProfit):null;
-  const stopLoss=body.stopLossEnabled===true?Number(body.stopLoss):null;
-
-  if(!DEMO_SYMBOLS.has(symbol))return demoError(res,400,'Activo no permitido para órdenes demo.');
-  if(!['LONG','SHORT'].includes(direction))return demoError(res,400,'Dirección inválida.');
-  if(!['MARKET','LIMIT'].includes(type))return demoError(res,400,'Tipo de orden inválido.');
-  if(!Number.isFinite(quantity)||quantity<=0)return demoError(res,400,'La cantidad debe ser mayor que cero.');
-  if(type==='LIMIT'&&(!Number.isFinite(price)||price<=0))return demoError(res,400,'El precio límite debe ser mayor que cero.');
-  if(!Number.isFinite(referencePrice)||referencePrice<=0)return demoError(res,400,'Precio de referencia inválido.');
-  if(!['ISOLATED','CROSSED'].includes(marginType))return demoError(res,400,'Tipo de margen inválido.');
-  if(!Number.isInteger(leverage)||leverage<1||leverage>125)return demoError(res,400,'El apalancamiento debe ser un entero de 1 a 125.');
-  if(takeProfit!==null&&(!Number.isFinite(takeProfit)||takeProfit<=0))return demoError(res,400,'Precio Take Profit inválido.');
-  if(stopLoss!==null&&(!Number.isFinite(stopLoss)||stopLoss<=0))return demoError(res,400,'Precio Stop Loss inválido.');
-  const isLong=direction==='LONG';
-  if(takeProfit!==null&&(isLong?takeProfit<=referencePrice:takeProfit>=referencePrice))return demoError(res,400,'El Take Profit debe quedar del lado favorable respecto al precio de referencia.');
-  if(stopLoss!==null&&(isLong?stopLoss>=referencePrice:stopLoss<=referencePrice))return demoError(res,400,'El Stop Loss debe quedar del lado de riesgo respecto al precio de referencia.');
-
-  let dual;
-  try{
-    dual=await vstPositionMode();
-    const currentMargin=await vstRequest('GET','/openApi/swap/v2/trade/marginType',{symbol});
-    if(String(currentMargin?.marginType||'').toUpperCase()!==marginType){
-      await vstRequest('POST','/openApi/swap/v2/trade/marginType',{symbol,marginType});
-    }
-    await vstRequest('POST','/openApi/swap/v2/trade/leverage',{
-      symbol,side:dual?direction:'BOTH',leverage
-    });
-  }catch(error){
-    return demoError(res,502,`No se envió la orden: no se pudo aplicar el margen o apalancamiento VST. ${error.message}`);
-  }
-
-  const order={
-    symbol,
-    side:isLong?'BUY':'SELL',
-    positionSide:dual?direction:'BOTH',
-    type,
-    quantity,
-    ...(type==='LIMIT'?{price,timeInForce:'GTC'}:{}),
-    ...(stopLoss!==null?{stopLoss:JSON.stringify({type:'STOP_MARKET',stopPrice:stopLoss,workingType:'MARK_PRICE'})}:{}),
-    ...(takeProfit!==null?{takeProfit:JSON.stringify({type:'TAKE_PROFIT_MARKET',stopPrice:takeProfit,workingType:'MARK_PRICE'})}:{})
-  };
-  try{
-    const data=await vstRequest('POST','/openApi/swap/v2/trade/order',order);
-    return res.json({ok:true,environment:'BingX VST · simulación',data});
-  }catch(error){
-    console.error('[DEMO ORDER]',error.message);
-    return demoError(res,502,`BingX VST rechazó la orden: ${error.message}`);
-  }
-});
 const EXCHANGES=['bingx','binance','bybit','okx'];
 const INTERVALS=new Set(['1m','3m','5m','15m','30m','1h','2h','4h','6h','8h','12h','1d','3d','1w','1M']);
 const HOSTS={bingx:'https://open-api.bingx.com',binanceSpot:'https://api.binance.com',binanceFutures:'https://fapi.binance.com',bybit:'https://api.bybit.com',okx:'https://www.okx.com'};
