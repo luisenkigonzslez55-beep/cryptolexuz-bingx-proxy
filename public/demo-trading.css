@@ -1,4 +1,4 @@
-/* CRYPTOLEXUZ · Panel de operación VST, aislado del análisis de gráficas. */
+/* CRYPTOLEXUZ · Simulador ficticio local y marcador de entradas en la gráfica. */
 .cl-demo-source{display:none!important}
 .cl-trade-dock{position:fixed;z-index:10000;left:0;right:0;bottom:calc(70px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px max(12px,calc((100vw - 720px)/2));background:linear-gradient(180deg,transparent,rgba(5,7,16,.88));pointer-events:none}
 .cl-trade-dock[hidden],.cl-trade-sheet[hidden],.cl-chart-crosshair[hidden]{display:none!important}
@@ -15,7 +15,6 @@
 .cl-trade-sheet__mount form label{display:grid;gap:5px;color:#c6cbe0;font-size:12px}
 .cl-trade-sheet__mount input,.cl-trade-sheet__mount select{box-sizing:border-box;width:100%;min-height:42px;padding:9px 10px;border:1px solid #454d68;border-radius:9px;background:#171c2b;color:#f2f4ff}
 .cl-trade-sheet__mount button{min-height:44px;padding:10px 14px;border:1px solid #8e51d2;border-radius:10px;background:#48216c;color:#fff;font-weight:750}
-.cl-trade-sheet__mount #clDemoLogout{background:#202532;border-color:#47516b}
 .cl-demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .cl-demo-check{grid-template-columns:1fr auto!important;align-items:center;padding:8px 10px;border:1px solid #343b50;border-radius:9px;background:#0d111a}
 .cl-demo-check input{width:18px!important;min-height:18px!important;accent-color:#19c784}
@@ -43,6 +42,8 @@
 .cl-chart-crosshair__v{position:absolute;top:0;bottom:0;border-left:1px dashed rgba(255,255,255,.94)}
 .cl-chart-crosshair__price{position:absolute;right:2px;transform:translateY(-50%);padding:3px 5px;border-radius:4px;background:#fff;color:#111;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
 .cl-chart-crosshair__plus{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);width:24px;height:24px;padding:0;border:1px solid #fff;border-radius:50%;background:#fff;color:#15151b;font-size:18px;font-weight:800;line-height:20px;box-shadow:0 0 0 3px #ffffff30;touch-action:manipulation}
+.cl-chart-mark-toggle{position:absolute;z-index:90;top:8px;left:8px;min-height:34px;padding:6px 10px;border:1px solid #ffffff55;border-radius:18px;background:#111a;color:#fff;font-size:12px;font-weight:700;touch-action:manipulation}
+.cl-chart-mark-toggle[aria-pressed=true]{background:#6c2db4;border-color:#d3a0ff}
 .cl-chart-trade-line{position:absolute;z-index:4;left:0;right:0;border-top:1px dashed var(--line-color);pointer-events:none}
 .cl-chart-trade-line span{position:absolute;right:2px;top:-11px;padding:2px 5px;border-radius:4px;background:var(--line-color);color:#090b10;font-size:9px;font-weight:800}
 .cl-chart-trade-line--entry{--line-color:#fff}.cl-chart-trade-line--tp{--line-color:#19c784}.cl-chart-trade-line--sl{--line-color:#fa5269}
