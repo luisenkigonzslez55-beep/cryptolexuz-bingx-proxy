@@ -268,15 +268,63 @@
     const line = document.createElement('div'); line.className = 'cl-chart-current-price'; line.style.top = `${y}px`;
     const tag = document.createElement('span'); tag.textContent = formatPrice(price); line.append(tag); chart.append(line);
   }
+  // Las líneas de liquidación pertenecen a la serie y siguen su escala al mover el gráfico.
+  const liquidationLines = new Map();
+  let scaleSeries = null;
+  const fitLiquidation = document.createElement('button');
+  fitLiquidation.type = 'button';
+  fitLiquidation.className = 'cl-fit-liquidation';
+  fitLiquidation.hidden = true;
+  chart.append(fitLiquidation);
+  fitLiquidation.addEventListener('click', () => {
+    state.candle?.priceScale().applyOptions({autoScale: true});
+  });
+  function syncLiquidations(symbol) {
+    const series = state.candle;
+    if (!series) return;
+    if (series !== scaleSeries) {
+      if (scaleSeries) for (const item of liquidationLines.values()) scaleSeries.removePriceLine(item.line);
+      liquidationLines.clear();
+      scaleSeries = series;
+      series.applyOptions({autoscaleInfoProvider: original => {
+        const base = original();
+        if (!base?.priceRange) return base;
+        let {minValue, maxValue} = base.priceRange;
+        for (const item of liquidationLines.values()) {
+          minValue = Math.min(minValue, item.price);
+          maxValue = Math.max(maxValue, item.price);
+        }
+        return {...base, priceRange: {minValue, maxValue}};
+      }});
+    }
+    const active = new Set();
+    for (const pos of state.account.positions) {
+      const price = Number(pos.liquidation);
+      if (pos.symbol !== symbol || !Number.isFinite(price) || price <= 0) continue;
+      active.add(pos.id);
+      const previous = liquidationLines.get(pos.id);
+      if (previous?.price === price) continue;
+      if (previous) series.removePriceLine(previous.line);
+      const line = series.createPriceLine({price, color:'#ffe15a', lineWidth:2, lineStyle:2,
+        axisLabelVisible:true, title:pos.side === 'SHORT' ? 'Short Liq.' : 'Long Liq.'});
+      liquidationLines.set(pos.id, {price, line});
+    }
+    for (const [id, item] of liquidationLines) if (!active.has(id)) {
+      series.removePriceLine(item.line);
+      liquidationLines.delete(id);
+    }
+    fitLiquidation.hidden = active.size === 0;
+    fitLiquidation.textContent = 'Ver liquidación';
+  }
   function drawTradeLines() {
     clearTradeLines();
     const symbol = currentSymbol();
+    syncLiquidations(symbol);
     state.account.positions.filter(p => p.symbol === symbol).forEach(p => {
       const pnlPercent = p.margin ? p.unrealized / p.margin * 100 : 0;
       const pnlText = `${pnlPercent >= 0 ? '+' : ''}${money(pnlPercent, 2)}%`;
       addTradeLine(p.side === 'LONG' ? 'long' : 'short', `${p.side} ENTRADA`, p.entry,
         { pnl: pnlText, quantity: p.quantity, positive: pnlPercent >= 0, side: p.side });
-      addTradeLine('liquidation', `${p.side === 'LONG' ? 'Long' : 'Short'} Liq.`, p.liquidation);
       if (p.tp) addTradeLine('tp', 'TP', p.tp);
       if (p.sl) addTradeLine('sl', 'SL', p.sl);
     });
