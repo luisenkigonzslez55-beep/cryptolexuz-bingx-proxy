@@ -122,3 +122,5 @@ body.cl-trade-sheet-open{overflow:hidden}
 @media(min-width:769px){.cl-trade-dock{bottom:calc(82px + env(safe-area-inset-bottom));left:auto;right:18px;width:min(480px,42vw)}.cl-leverage-modal__panel{border-radius:26px;margin:auto}}
 
 .cl-trade-sheet [hidden]{display:none!important}
+
+.cl-fit-liquidation{position:absolute;z-index:89;top:8px;right:76px;padding:6px 9px;border-radius:15px;background:#15140e;color:#ffe15a;border:1px solid #9f8d32;font-size:12px;touch-action:manipulation}.cl-fit-liquidation[hidden]{display:none!important}
