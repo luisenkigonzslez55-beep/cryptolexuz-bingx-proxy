@@ -1,4 +1,4 @@
-/* CRYPTOLEXUZ — signals-engine.js V2
+/* CRYPTOLEXUZ — signals-engine.js V2 · revisión de frescura de datos
    Análisis de velas cerradas para señales informativas de 5m y 15m.
 */
 'use strict';
@@ -324,11 +324,17 @@
 
     for (const tf of ['1h', '15m', '5m', '1m']) {
       const candles = closedCandles(candlesByTf?.[tf], tf, asOf);
-      const metrics = analyzeClosedCandles(candles, tf);
+      // Use the same two-second close buffer as the scanner UI.
+      const expected = Math.floor((asOf - 2) / TF[tf]) * TF[tf] - TF[tf];
+      const latest = candles.at(-1)?.time ?? null;
+      const fresh = latest === expected;
+      const metrics = fresh ? analyzeClosedCandles(candles, tf) : null;
       result.metrics[tf] = metrics;
       result.dataByTf[tf] = {
         closedCandles: candles.length,
-        lastCandleTime: candles.at(-1)?.time ?? null,
+        lastCandleTime: latest,
+        expectedCandleTime: expected,
+        fresh,
         available: Boolean(metrics)
       };
 
@@ -336,7 +342,9 @@
         result.reasons.push(
           candles.length < CONFIG.minClosedCandles
             ? `${tf}: ${candles.length}/${CONFIG.minClosedCandles} velas cerradas válidas.`
-            : `${tf}: indicadores no disponibles.`
+            : !fresh
+              ? `${tf}: falta la última vela cerrada.`
+              : `${tf}: indicadores no disponibles.`
         );
       }
     }
@@ -349,7 +357,9 @@
     const context = result.metrics[triggerTf === '5m' ? '15m' : '5m'];
 
     if (!five || !fifteen) {
-      result.summary = `Datos insuficientes para evaluar ${triggerTf}.`;
+      result.state = 'SIN DATOS';
+      result.summary = `No se evalúa ${triggerTf} sin velas actuales de 5m y 15m. ` +
+        result.reasons.filter(reason => /^(5m|15m):/.test(reason)).join(' ');
       return result;
     }
 
@@ -428,6 +438,7 @@
 
   window.CryptolexuzSignalsEngine = Object.freeze({
     version: VERSION,
+    revision: '2.0.0-freshness.1',
     CONFIG,
     TF,
     closedCandles,
