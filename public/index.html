@@ -163,19 +163,37 @@ body.cl-theme-open{overflow:hidden}
 html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-behavior:none}
 #chartSection.cl-chart-fullscreen{position:fixed!important;z-index:2147483000;inset:0;width:100%;height:100vh;height:100dvh;height:var(--cl-chart-viewport,100dvh);box-sizing:border-box;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#000!important;display:flex;flex-direction:column;overflow:hidden}
 #chartSection.cl-chart-fullscreen:fullscreen{width:100%;height:100%}
-#chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clGraphContent),
+#chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clGraphContent):not(#clSettingsOverlay),
 #chartSection.cl-chart-fullscreen #clGraphContent>:not(#priceChartArea),
 #chartSection.cl-chart-fullscreen .chart-heading small,
-#chartSection.cl-chart-fullscreen .cl-chart-action-right{display:none!important}
+#chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings){display:none!important}
+#chartSection.cl-chart-fullscreen .cl-chart-action-right{flex:0 0 auto}
+#chartSection.cl-chart-fullscreen #clChartSettings{width:34px;height:34px;font-size:17px}
+#chartSection.cl-chart-fullscreen>#clSettingsOverlay{z-index:20000}
 #chartSection.cl-chart-fullscreen .chart-heading{flex:0 0 auto;min-height:0;margin:0;padding:4px 12px 0}
 #chartSection.cl-chart-fullscreen .chart-heading h2{margin:0;font-size:14px}
 #chartSection.cl-chart-fullscreen #clChartActionBar{position:relative;z-index:100;flex:0 0 auto;min-height:0;margin:0;padding:2px 10px}
 #chartSection.cl-chart-fullscreen #clGraphContent{display:flex;flex:1 1 auto;min-width:0;min-height:0}
 #chartSection.cl-chart-fullscreen #priceChartArea{flex:1 1 auto;min-width:0;min-height:0;margin:0;border:0;border-radius:0}
 #chartSection.cl-chart-fullscreen #chart{height:100%!important;min-height:0!important}
+#clFullscreenSymbol,#clFullscreenPatterns,#clFullscreenIndicators{display:none}
+#chartSection.cl-chart-fullscreen #clChartActionsLeft{flex:1 1 auto;min-width:0;gap:5px}
+#chartSection.cl-chart-fullscreen :is(#clFullscreenSymbol,#clFullscreenPatterns,#clFullscreenIndicators){display:block;flex:0 1 auto;box-sizing:border-box;min-height:32px;min-width:0;padding:0 7px;border:1px solid #54446d;border-radius:9px;background:#191625;color:#f5edff;font-size:12px}
+#chartSection.cl-chart-fullscreen #clFullscreenSymbol{max-width:clamp(65px,25vw,130px);text-overflow:ellipsis}
+#chartSection.cl-chart-fullscreen :is(#clFullscreenPatterns,#clFullscreenIndicators){white-space:nowrap;line-height:1.08;text-align:center;overflow:hidden;text-overflow:ellipsis}
+#chartSection.cl-chart-fullscreen :is(#clFullscreenPatterns,#clFullscreenIndicators)[aria-expanded="true"]{background:#48216c;border-color:#c477ff}
+#chartSection.cl-chart-fullscreen #clGraphContent{position:relative}
+#chartSection.cl-chart-fullscreen.cl-chart-tools-open #clGraphContent>#clTradingControlRows{display:flex!important;flex-direction:column;position:absolute;z-index:93;top:2px;left:8px;right:8px;margin:0;padding:9px;max-height:55%;overflow:auto;overscroll-behavior:contain;border:1px solid #54446d;border-radius:10px;background:#10111cf5;box-shadow:0 6px 22px #000a}
+#chartSection.cl-chart-fullscreen #clFullscreenSymbol{order:1}
+#chartSection.cl-chart-fullscreen #clFullscreenPatterns{order:2}
+#chartSection.cl-chart-fullscreen #clFullscreenIndicators{order:3}
+#chartSection.cl-chart-fullscreen[data-cl-chart-tools="patterns"] #clFullscreenIndicatorRow,
+#chartSection.cl-chart-fullscreen[data-cl-chart-tools="indicators"] #clFullscreenPatternRow{display:none}
+#chartSection.cl-chart-fullscreen .cl-timeframe-popover{max-width:min(88vw,520px)}
+@media(max-width:360px){#chartSection.cl-chart-fullscreen :is(#clFullscreenSymbol,#clFullscreenPatterns,#clFullscreenIndicators){padding:0 4px;font-size:11px}}
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
-<script defer src="fibonacci.js?v=11"></script>
+<script defer src="fibonacci.js?v=12"></script>
 <script defer src="patterns.js?v=9"></script>
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
@@ -200,7 +218,6 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <a href="#clScreenMarkets" data-screen="markets">📋 Mercados</a>
 <a href="#chartSection" data-screen="charts">📈 Gráficas</a>
 <a href="#clRangeBoxesTools" data-screen="charts">🟪 Cajas moradas</a>
-<a href="#clFibonacciTools" data-screen="charts">📐 Fibonacci</a>
 <a href="#clPatternsPanel" data-screen="charts">🧩 Patrones</a>
 <a href="#liquiditySection" data-screen="charts">🌡️ Liquidez</a>
 <a href="#orderbookSection" data-screen="charts">📚 Libro de órdenes</a>
@@ -274,6 +291,9 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
         <button type="button" data-tf="1m">1m</button><button type="button" data-tf="3m">3m</button><button type="button" data-tf="5m">5m</button><button type="button" data-tf="15m">15m</button><button type="button" data-tf="30m">30m</button><button type="button" data-tf="1h">1h</button><button type="button" data-tf="2h">2h</button><button type="button" data-tf="4h">4h</button><button type="button" data-tf="6h">6h</button><button type="button" data-tf="8h">8h</button><button type="button" data-tf="12h">12h</button><button type="button" data-tf="1d">1d</button><button type="button" data-tf="3d">3d</button><button type="button" data-tf="1w">1w</button><button type="button" data-tf="1M">1M</button>
       </div>
     </div>
+    <select id="clFullscreenSymbol" aria-label="Cambiar activo en pantalla completa"></select>
+    <button id="clFullscreenPatterns" type="button" aria-expanded="false" aria-controls="clFullscreenPatternRow">Patrones</button>
+    <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
   </div>
   <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar gráfica" title="Actualizar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
@@ -282,10 +302,11 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <div id="clGraphContent">
 <div class="cl-chart-control-stack" id="clTradingControlRows">
 
-<div class="cl-control-row"><span class="cl-control-label">Indicadores</span><div id="indicatorButtons" class="indicator-buttons cl-indicator-strip">
-<button type="button" data-indicator="ema21" aria-pressed="true">EMA 21</button><button type="button" data-indicator="ma55" aria-pressed="true">MA 55</button><button type="button" data-indicator="ma100" aria-pressed="false">MA 100</button><button type="button" data-indicator="ma200" aria-pressed="false">MA 200</button><button type="button" data-indicator="rsi" aria-pressed="true">RSI</button><button type="button" data-indicator="adx" aria-pressed="false">ADX</button><button type="button" data-indicator="ao" aria-pressed="false">AO</button><button type="button" data-indicator="fvg" aria-pressed="true">FVG</button><button type="button" data-indicator="ifvg" aria-pressed="false">IFVG</button><button type="button" data-indicator="liquidity" aria-pressed="false">Liquidez</button><button type="button" data-indicator="sweeps" aria-pressed="false">Barridos</button><button type="button" data-indicator="support" aria-pressed="false">Soportes</button><button type="button" data-indicator="resistance" aria-pressed="false">Resistencias</button>
-<button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button></div></div>
-<div class="cl-control-row"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
+<div class="cl-control-row" id="clFullscreenIndicatorRow"><span class="cl-control-label">Indicadores</span><div id="indicatorButtons" class="indicator-buttons cl-indicator-strip">
+<button id="fibAuto" type="button" aria-pressed="false" aria-describedby="fibAutoStatus" disabled>Fibonacci</button><button type="button" data-indicator="ema21" aria-pressed="true">EMA 21</button><button type="button" data-indicator="ma55" aria-pressed="true">MA 55</button><button type="button" data-indicator="ma100" aria-pressed="false">MA 100</button><button type="button" data-indicator="ma200" aria-pressed="false">MA 200</button><button type="button" data-indicator="rsi" aria-pressed="true">RSI</button><button type="button" data-indicator="adx" aria-pressed="false">ADX</button><button type="button" data-indicator="ao" aria-pressed="false">AO</button><button type="button" data-indicator="fvg" aria-pressed="true">FVG</button><button type="button" data-indicator="ifvg" aria-pressed="false">IFVG</button><button type="button" data-indicator="liquidity" aria-pressed="false">Liquidez</button><button type="button" data-indicator="sweeps" aria-pressed="false">Barridos</button><button type="button" data-indicator="support" aria-pressed="false">Soportes</button><button type="button" data-indicator="resistance" aria-pressed="false">Resistencias</button>
+<button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
+</div>
+<div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
 </div></div></div>
 <div class="chart-controls chart-help-row"><span id="chartTouchStatus" class="chart-control-note">Desliza las velas y utiliza dos dedos para el zoom.</span></div>
@@ -296,7 +317,6 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <div id="aoSection" class="oscillator-section" hidden><div class="oscillator-heading"><strong>Awesome Oscillator (AO)</strong><span id="aoValue">—</span></div><div id="aoChart"></div><p id="aoInterpretation">Esperando cálculo del AO...</p></div>
 <div id="squeezeSection" class="oscillator-section" hidden><strong>Squeeze Momentum</strong><span id="squeezeValue">—</span><div id="squeezeChart"></div></div>
 <p id="message" role="status">Cargando datos...</p>
-<details id="clFibonacciTools" class="cl-tool-panel"><summary>📐 Fibonacci</summary><div id="clFibonacciHost" class="cl-tool-content"><div id="fibFallback">Cargando Fibonacci...</div></div></details>
 <details id="clRangeBoxesTools" class="cl-tool-panel"><summary>🟪 Cajas moradas</summary><div id="clRangeBoxesHost" class="cl-tool-content"><p class="cl-notice">Cajas moradas ajustables. Activa el modo edición para moverlas o cambiar sus bordes.</p><div id="clRangeBoxesControls"></div></div></details>
 </div>
 <div id="clCoinContent" hidden><section class="cl-module"><h3>Información del activo</h3><p id="clCoinName">Esperando activo…</p><div class="cl-coin-grid"><div><span>Símbolo</span><strong id="clCoinSymbol">—</strong></div><div><span>Último precio</span><strong id="clCoinPrice">—</strong></div><div><span>Variación 24 h</span><strong id="clCoinChange">—</strong></div><div><span>Máximo 24 h</span><strong id="clCoinHigh">—</strong></div><div><span>Mínimo 24 h</span><strong id="clCoinLow">—</strong></div><div><span>Apertura 24 h</span><strong id="clCoinOpen">—</strong></div><div><span>Volumen 24 h</span><strong id="clCoinVolume">—</strong></div><div><span>Exchange / mercado</span><strong id="clCoinSource">—</strong></div></div><p class="cl-notice">Datos de mercado del activo seleccionado. La variación y el volumen corresponden al periodo informado por el exchange.</p></section></div>
@@ -530,7 +550,7 @@ if(explanation&&voice){
   content.append(el("p",explanation(name)),voice(()=>explanation(name),"Escuchar "+name));
 }
 content.append(button("Guardar",closeSettings,"cl-settings-save"));}
-function settingsOther(){const names={drawing:"Herramientas de dibujo",interface:"Interfaz",guide:"Guía de velas japonesas"};content.append(el("h2",names[settingsPage]||"Configuración"));if(settingsPage==="drawing"){content.append(button("Fibonacci",()=>{closeSettings();if($("clFibonacciTools"))$("clFibonacciTools").open=true;activateTab("charts","clFibonacciTools");}),button("Cajas moradas",()=>{closeSettings();if($("clRangeBoxesTools"))$("clRangeBoxesTools").open=true;activateTab("charts","clRangeBoxesTools");}));}else content.append(el("p",settingsPage==="interface"?"La interfaz conserva el fondo oscuro y los colores de velas verde y rojo.":"Guía de velas japonesas pendiente de completar."));content.append(button("Volver",()=>openSettings("main"),"cl-settings-save"));}
+function settingsOther(){const names={drawing:"Herramientas de dibujo",interface:"Interfaz",guide:"Guía de velas japonesas"};content.append(el("h2",names[settingsPage]||"Configuración"));if(settingsPage==="drawing"){content.append(button("Cajas moradas",()=>{closeSettings();if($("clRangeBoxesTools"))$("clRangeBoxesTools").open=true;activateTab("charts","clRangeBoxesTools");}));}else content.append(el("p",settingsPage==="interface"?"La interfaz conserva el fondo oscuro y los colores de velas verde y rojo.":"Guía de velas japonesas pendiente de completar."));content.append(button("Volver",()=>openSettings("main"),"cl-settings-save"));}
 $("clChartSettings")?.addEventListener("click",()=>openSettings("main"));$("clSettingsClose")?.addEventListener("click",closeSettings);$("clSettingsBack")?.addEventListener("click",()=>openSettings(settingsPage==="edit"?"indicators":"main"));overlay?.addEventListener("click",e=>{if(e.target===overlay)closeSettings();});
 overlay?.addEventListener("keydown",event=>{if(event.key!=="Tab")return;const focusable=qa('#clSettingsOverlay button:not([disabled]):not([hidden]),#clSettingsOverlay input:not([disabled]):not([hidden]),#clSettingsOverlay select:not([disabled]):not([hidden])').filter(x=>x.getClientRects().length);if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
 window.addEventListener("cryptolexuz:indicator-settings-change",event=>{const next=event.detail?.settings;if(next&&next!==prefs&&typeof next==="object"){prefs={...prefs,...next,maLines:normalizeLines(next.maLines,defaultMA),emaLines:normalizeLines(next.emaLines,defaultEMA),options:{...prefs.options,...(next.options||{})},indicators:{...prefs.indicators,...(next.indicators||{})}};}syncPanels();});
@@ -683,6 +703,55 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   if (!root || !button) return;
   const doc = document.documentElement;
   let active = false, wantedNative = false, queued = false, pendingRange = null;
+  const asset = document.getElementById('symbol');
+  const assetPicker = document.getElementById('clFullscreenSymbol');
+  const toolButtons = {patterns:document.getElementById('clFullscreenPatterns'),indicators:document.getElementById('clFullscreenIndicators')};
+  const toolRows = document.getElementById('clTradingControlRows');
+  const gear = document.getElementById('clChartSettings');
+  const settingsOverlay = document.getElementById('clSettingsOverlay');
+  const settingsHome = settingsOverlay?.parentElement;
+  const settingsNext = settingsOverlay?.nextSibling;
+  const settingsClose = document.getElementById('clSettingsClose');
+  const tfToggle = document.getElementById('clIntervalToggle');
+  const tfMenu = document.getElementById('clTfMenu');
+  function refreshAssetPicker() {
+    if (!asset || !assetPicker) return;
+    const all = Array.from(asset.options, opt => opt.cloneNode(true));
+    assetPicker.replaceChildren(...all);
+    assetPicker.value = asset.value;
+  }
+  function showTools(kind = '') {
+    root.classList.toggle('cl-chart-tools-open', Boolean(kind));
+    if (kind) root.dataset.clChartTools = kind;
+    else delete root.dataset.clChartTools;
+    for (const [key, control] of Object.entries(toolButtons)) {
+      control?.setAttribute('aria-expanded', String(key === kind));
+    }
+  }
+  function closeTimeMenu() {
+    if (tfMenu) tfMenu.hidden = true;
+    tfToggle?.setAttribute('aria-expanded', 'false');
+  }
+  asset?.addEventListener('change', () => { if (active) refreshAssetPicker(); });
+  assetPicker?.addEventListener('change', () => {
+    if (!active || !asset || asset.value === assetPicker.value ||
+        !Array.from(asset.options).some(option => option.value === assetPicker.value && !option.disabled)) return;
+    asset.value = assetPicker.value;
+    asset.dispatchEvent(new Event('change', {bubbles:true}));
+  });
+  assetPicker?.addEventListener('focus', () => { showTools(); closeTimeMenu(); });
+  for (const [key, control] of Object.entries(toolButtons)) {
+    control?.addEventListener('click', () => {
+      if (!active) return;
+      closeTimeMenu();
+      showTools(root.dataset.clChartTools === key ? '' : key);
+    });
+  }
+  tfToggle?.addEventListener('click', () => { if (active) showTools(); });
+  gear?.addEventListener('click', () => { if (active) { showTools(); closeTimeMenu(); } });
+  document.addEventListener('click', event => {
+    if (active && !toolRows?.contains(event.target) && !Object.values(toolButtons).some(control => control?.contains(event.target))) showTools();
+  });
   const scale = () => window.CryptolexuzChart?.timeScale?.();
   function range() {
     const r = scale()?.getVisibleLogicalRange?.();
@@ -711,6 +780,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     active = wantedNative = true;
     root.classList.add('cl-chart-fullscreen');
     doc.classList.add('cl-chart-expanded');
+    refreshAssetPicker();
+    if (settingsOverlay && settingsHome) root.appendChild(settingsOverlay);
     viewport();
     button.setAttribute('aria-pressed', 'true');
     button.setAttribute('aria-label', 'Salir de pantalla completa');
@@ -730,8 +801,14 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   function leave() {
     const saved = range();
     active = wantedNative = false;
+    if (settingsOverlay && settingsHome && settingsOverlay.parentElement === root) {
+      if (!settingsOverlay.hidden) settingsClose?.click();
+      settingsHome.insertBefore(settingsOverlay, settingsNext?.parentNode === settingsHome ? settingsNext : null);
+    }
     root.classList.remove('cl-chart-fullscreen');
     doc.classList.remove('cl-chart-expanded');
+    showTools();
+    closeTimeMenu();
     root.style.removeProperty('--cl-chart-viewport');
     button.setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-label', 'Ampliar gráfica');
@@ -749,7 +826,13 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if (active) leave(); else enter();
   });
   document.addEventListener('keydown', e => {
-    if (active && e.key === 'Escape') { e.preventDefault(); leave(); button.focus(); }
+    if (!active || e.key !== 'Escape' || e.defaultPrevented) return;
+    e.preventDefault();
+    if (settingsOverlay && !settingsOverlay.hidden) { settingsClose?.click(); return; }
+    if (root.dataset.clChartTools) { const control = toolButtons[root.dataset.clChartTools]; showTools(); control?.focus(); return; }
+    if (tfMenu && !tfMenu.hidden) { closeTimeMenu(); tfToggle?.focus(); return; }
+    leave();
+    button.focus();
   });
   const changed = () => { if (active) resize(); };
   window.addEventListener('resize', changed, {passive:true});
