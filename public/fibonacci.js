@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ — FIBONACCI.JS V12
+ CRYPTOLEXUZ — FIBONACCI.JS V13
 
  Compatible con:
  - Lightweight Charts 4.2.2
@@ -23,7 +23,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzFibonacci?.version === "12") {
+  if (window.CryptolexuzFibonacci?.version === "13") {
     return;
   }
 
@@ -95,6 +95,19 @@
   let initialized = false;
   let automatic = false;
   let latestContext = null;
+  const ANCHORS_KEY = "cryptolexuz_fib_adjusted_anchors_v1";
+  const adjusted = new Map();
+  try {
+    for (const [key, pair] of Object.entries(JSON.parse(localStorage.getItem(ANCHORS_KEY) || "{}")).slice(-120)) {
+      if (validPair(pair)) adjusted.set(key, pair);
+    }
+  } catch (_) {}
+  let editing = false;
+  let anchorDrag = null;
+  let adjustControl = null;
+  let resetControl = null;
+  let chartArea = null;
+  const anchorHandles = Object.create(null);
   let automaticButton = null;
   let automaticStatus = null;
   const AUTO_LEVELS_KEY = "cryptolexuz_fib_auto_levels_v1";
@@ -737,10 +750,144 @@
     return best;
   }
 
+  function validPair(pair) {
+    return pair && [pair.a, pair.b].every(p => p && Number.isFinite(p.time) && Number.isFinite(p.price)) &&
+      pair.a.time < pair.b.time && pair.a.price !== pair.b.price;
+  }
+
+  function copyPair(a, b) {
+    return { a: { time: a.time, price: a.price }, b: { time: b.time, price: b.price } };
+  }
+
+  function saveAdjusted(key, pair) {
+    adjusted.delete(key);
+    if (validPair(pair)) adjusted.set(key, pair);
+    try {
+      localStorage.setItem(ANCHORS_KEY, JSON.stringify(Object.fromEntries([...adjusted].slice(-120))));
+    } catch (_) {}
+  }
+
+  function updateAdjustedPoint(pair, side, time, price) {
+    const next = { ...pair, [side]: { time, price } };
+    return validPair(next) ? next : null;
+  }
+
+  function anchorCoordinates(event) {
+    if (!chartArea || !chart || !candle) return null;
+    const rect = chartArea.getBoundingClientRect();
+    const scaleWidth = Number(chart.priceScale?.("right")?.width?.()) || 0;
+    const x = Math.max(0, Math.min(rect.width - scaleWidth - 1, event.clientX - rect.left));
+    const y = Math.max(0, Math.min(rect.height - 1, event.clientY - rect.top));
+    const logical = chart.timeScale().coordinateToLogical(x);
+    const data = rows();
+    if (!Number.isFinite(logical) || !data.length) return null;
+    const i = Math.max(0, Math.min(data.length - 1, Math.round(logical)));
+    const time = timeNumber(data[i].time), price = candle.coordinateToPrice(y);
+    return Number.isFinite(time) && Number.isFinite(price) ? { time, price } : null;
+  }
+
+  function setAnchorMode(value) {
+    editing = value;
+    if (!value) anchorDrag = null;
+    adjustControl?.setAttribute("aria-pressed", String(editing));
+    if (adjustControl) adjustControl.textContent = editing ? "Listo" : "Ajustar";
+    redraw();
+  }
+
+  function mountAnchorHandles(area) {
+    chartArea = area;
+    for (const [side, name] of [["a", "uno, origen del impulso"], ["b", "cero, fin del impulso"]]) {
+      const handle = document.createElement("button");
+      handle.type = "button";
+      handle.className = "cl-fib-anchor-handle";
+      handle.hidden = true;
+      handle.setAttribute("aria-label", "Mover extremo " + name);
+      handle.title = "Arrastra este extremo";
+      handle.textContent = "+";
+      area.appendChild(handle);
+      anchorHandles[side] = handle;
+      handle.addEventListener("pointerdown", event => {
+        if (!editing || anchorDrag || (event.button !== undefined && event.button !== 0)) return;
+        const result = autoResult();
+        if (!result) return;
+        event.stopPropagation();
+        event.preventDefault();
+        anchorDrag = { side, id: event.pointerId, key: currentKey(), pair: copyPair(result.a, result.b), changed: false };
+        handle.setPointerCapture?.(event.pointerId);
+      });
+      handle.addEventListener("pointermove", event => {
+        if (anchorDrag?.id !== event.pointerId || anchorDrag.side !== side || anchorDrag.key !== currentKey()) return;
+        event.stopPropagation();
+        event.preventDefault();
+        const point = anchorCoordinates(event);
+        if (!point) return;
+        const pair = updateAdjustedPoint(anchorDrag.pair, side, point.time, point.price);
+        if (!pair) return;
+        anchorDrag.pair = pair;
+        anchorDrag.changed = true;
+        redraw();
+      });
+      const finish = (event, keep) => {
+        if (anchorDrag?.id !== event.pointerId || anchorDrag.side !== side) return;
+        event.stopPropagation();
+        if (keep && anchorDrag.changed && anchorDrag.key === currentKey()) saveAdjusted(anchorDrag.key, anchorDrag.pair);
+        anchorDrag = null;
+        if (handle.hasPointerCapture?.(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+        redraw();
+      };
+      handle.addEventListener("pointerup", event => finish(event, true));
+      handle.addEventListener("pointercancel", event => finish(event, false));
+      handle.addEventListener("lostpointercapture", event => finish(event, false));
+      handle.addEventListener("click", event => event.stopPropagation());
+      handle.addEventListener("keydown", event => {
+        if (!editing || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+        const result = autoResult();
+        if (!result) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const { time, price } = result[side];
+        let nextTime = time, nextPrice = price;
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          const i = timeIndex(time);
+          const next = rows()[i + (event.key === "ArrowLeft" ? -1 : 1)];
+          if (i < 0 || !next) return;
+          nextTime = timeNumber(next.time);
+        } else {
+          const y = candle.priceToCoordinate(price);
+          if (!Number.isFinite(y)) return;
+          nextPrice = candle.coordinateToPrice(y + (event.key === "ArrowUp" ? -5 : 5));
+        }
+        const pair = updateAdjustedPoint(copyPair(result.a, result.b), side, nextTime, nextPrice);
+        if (pair) { saveAdjusted(currentKey(), pair); redraw(); }
+      });
+    }
+  }
+
+  function renderAnchorHandles(result, width, height) {
+    if (adjustControl) {
+      adjustControl.hidden = !automatic;
+      adjustControl.disabled = !result;
+    }
+    if (resetControl) resetControl.hidden = !automatic || !adjusted.has(currentKey());
+    const right = width - (Number(chart.priceScale?.("right")?.width?.()) || 0);
+    for (const [side, node] of Object.entries(anchorHandles)) {
+      const point = result?.[side];
+      node.hidden = !editing || !point || right < 60 || height < 64;
+      if (node.hidden) continue;
+      let x = coordinateForTime(point.time);
+      const y = candle.priceToCoordinate(point.price);
+      if (x === null) x = point.time < (timeNumber(rows()[0]?.time) ?? point.time) ? 0 : right;
+      node.style.left = Math.min(right - 18, Math.max(18, x)) + "px";
+      node.style.top = Math.min(height - 25, Math.max(18, Number.isFinite(y) ? y : height / 2)) + "px";
+    }
+  }
+
   function autoResult() {
     if (!automatic || latestContext !== currentKey()) return null;
-    const result = findImpulse(rows(), selection().tf);
-    return result && { ...result, levels: automaticLevels(result.a.price, result.b.price), box: BOX_RATIOS.map(ratio => priceAt(result.b.price, result.a.price, ratio)) };
+    const key = currentKey();
+    const manual = anchorDrag?.key === key ? anchorDrag.pair : adjusted.get(key);
+    const result = manual || findImpulse(rows(), selection().tf);
+    return result && { ...result, manual: Boolean(manual), rising: result.b.price > result.a.price, levels: automaticLevels(result.a.price, result.b.price), box: BOX_RATIOS.map(ratio => priceAt(result.b.price, result.a.price, ratio)) };
   }
 
   function paintAutomatic(ctx, result, width, height) {
@@ -1030,7 +1177,10 @@
 
     const result = autoResult();
     if (result) paintAutomatic(ctx, result, width, height);
+    renderAnchorHandles(result, width, height);
     const message = !automatic ? "Pulsa para mostrar el retroceso automático."
+      : editing && result ? "Arrastra una cruz para mover solo ese extremo. Pulsa Listo al terminar."
+      : result?.manual ? (result.rising ? "Fibonacci alcista ajustado." : "Fibonacci bajista ajustado.")
       : result ? (result.rising ? "Zona de interés alcista." : "Zona de interés bajista.")
       : "Esperando un impulso confirmado en las velas cerradas.";
     if (automaticStatus && automaticStatus.textContent !== message) automaticStatus.textContent = message;
@@ -1639,6 +1789,8 @@
 
     automaticButton = $("fibAuto");
     automaticStatus = $("fibAutoStatus");
+    adjustControl = $("fibAdjust");
+    resetControl = $("fibReset");
 
     if (!area || !automaticButton) {
       return;
@@ -1668,9 +1820,16 @@
       area.appendChild(canvas);
     }
 
+    mountAnchorHandles(area);
+    adjustControl?.addEventListener("click", () => { if (autoResult()) setAnchorMode(!editing); });
+    resetControl?.addEventListener("click", () => {
+      saveAdjusted(currentKey(), null);
+      setAnchorMode(false);
+    });
     automaticButton.disabled = false;
     automaticButton.addEventListener("click", () => {
       automatic = !automatic;
+      if (!automatic) setAnchorMode(false);
       automaticButton.setAttribute("aria-pressed", String(automatic));
       automaticButton.classList.toggle("active", automatic);
       if (automaticStatus) automaticStatus.hidden = !automatic;
@@ -1695,7 +1854,10 @@
       $(id)?.addEventListener(
         "change",
         () => {
-          if (latestContext !== currentKey()) latestContext = null;
+          if (latestContext !== currentKey()) {
+            latestContext = null;
+            setAnchorMode(false);
+          }
           redraw();
         }
       );
@@ -1924,7 +2086,7 @@
   load();
 
   window.CryptolexuzFibonacci = {
-    version: "12",
+    version: "13",
 
     attach,
     redraw,
@@ -2056,6 +2218,6 @@
   }
 
   console.info(
-    "CRYPTOLEXUZ — Fibonacci V12 cargado"
+    "CRYPTOLEXUZ — Fibonacci V13 cargado"
   );
 })();
