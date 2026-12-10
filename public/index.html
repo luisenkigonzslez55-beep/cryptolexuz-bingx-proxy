@@ -146,7 +146,7 @@ body.cl-theme-open{overflow:hidden}
 #clSettingsOverlay{align-items:flex-end;justify-content:flex-end;background:rgba(0,0,0,.18);backdrop-filter:none;padding-bottom:max(14px,env(safe-area-inset-bottom))}
 #clSettingsOverlay .cl-settings-sheet{max-height:min(55dvh,560px);background:rgba(18,21,34,.93)}
 #clChartVisualSettings label{max-width:100%}
-.cl-order-list{display:grid;gap:8px;margin:12px 0}.cl-order-row{display:grid;grid-template-columns:minmax(80px,1fr) auto 38px;align-items:center;gap:8px;padding:9px 10px;border:1px solid #343b50;border-radius:12px;background:rgba(25,31,47,.8)}.cl-order-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:none;cursor:grab}.cl-order-visible{display:flex;align-items:center;gap:3px;font-size:12px}.cl-order-handle{width:36px;height:36px;border:1px solid #48516b;border-radius:9px;background:#202638;color:#d9c5ff;font-size:20px;touch-action:none;cursor:grab}.cl-order-row.is-dragging{opacity:.55;border-color:#bb52ff}.cl-order-row{touch-action:pan-y}
+.cl-order-list{display:grid;gap:8px;margin:12px 0}.cl-order-row{display:grid;grid-template-columns:minmax(80px,1fr) auto 38px;align-items:center;gap:8px;padding:9px 10px;border:1px solid #343b50;border-radius:12px;background:rgba(25,31,47,.8)}.cl-order-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:none;cursor:grab}.cl-order-visible{display:flex;align-items:center;gap:3px;font-size:12px}.cl-order-handle{width:36px;height:36px;border:1px solid #48516b;border-radius:9px;background:#202638;color:#d9c5ff;font-size:20px;touch-action:none;cursor:grab}.cl-order-row.is-dragging{opacity:.55;border-color:#bb52ff}.cl-order-row{touch-action:pan-y}.cl-order-list.is-indicators .cl-order-row{grid-template-columns:minmax(58px,1fr) auto 36px 36px;gap:5px;padding:6px}.cl-order-gear{width:36px;height:36px;border:1px solid #48516b;border-radius:9px;background:#202638;color:#f4eaff;font-size:17px;touch-action:manipulation}.cl-order-list.is-indicators .cl-order-name{touch-action:pan-y;cursor:default}.cl-order-handle[disabled]{opacity:.45;cursor:default}.cl-order-visible input{accent-color:#a56cff}
 
 /* Barra compacta de temporalidad y acciones, en una sola línea. */
 #clChartActionBar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;margin:8px 0 10px;position:relative;z-index:20}
@@ -321,8 +321,8 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <div class="cl-chart-control-stack" id="clTradingControlRows">
 
 <div class="cl-control-row" id="clFullscreenIndicatorRow"><span class="cl-control-label">Indicadores</span><div id="indicatorButtons" class="indicator-buttons cl-indicator-strip">
-<button id="fibAuto" type="button" aria-pressed="false" aria-describedby="fibAutoStatus" disabled>Fibonacci</button><button id="fibReset" type="button" hidden>Volver a automático</button><button type="button" data-indicator="ema21" aria-pressed="true">EMA 21</button><button type="button" data-indicator="ma55" aria-pressed="true">MA 55</button><button type="button" data-indicator="ma100" aria-pressed="false">MA 100</button><button type="button" data-indicator="ma200" aria-pressed="false">MA 200</button><button type="button" data-indicator="rsi" aria-pressed="true">RSI</button><button type="button" data-indicator="adx" aria-pressed="false">ADX</button><button type="button" data-indicator="ao" aria-pressed="false">AO</button><button type="button" data-indicator="fvg" aria-pressed="true">FVG</button><button type="button" data-indicator="ifvg" aria-pressed="false">IFVG</button><button type="button" data-indicator="liquidity" aria-pressed="false">Liquidez</button><button type="button" data-indicator="sweeps" aria-pressed="false">Barridos</button><button type="button" data-indicator="support" aria-pressed="false">Soportes</button><button type="button" data-indicator="resistance" aria-pressed="false">Resistencias</button>
-<button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
+<button id="fibAuto" data-order-indicator="fibonacci" type="button" aria-pressed="false" aria-describedby="fibAutoStatus" disabled>Fibonacci</button><button id="fibReset" type="button" hidden>Volver a automático</button><button type="button" data-indicator="ema21" aria-pressed="true">EMA 21</button><button type="button" data-indicator="ma55" aria-pressed="true">MA 55</button><button type="button" data-indicator="ma100" aria-pressed="false">MA 100</button><button type="button" data-indicator="ma200" aria-pressed="false">MA 200</button><button type="button" data-indicator="rsi" aria-pressed="true">RSI</button><button type="button" data-indicator="adx" aria-pressed="false">ADX</button><button type="button" data-indicator="ao" aria-pressed="false">AO</button><button type="button" data-indicator="fvg" aria-pressed="true">FVG</button><button type="button" data-indicator="ifvg" aria-pressed="false">IFVG</button><button type="button" data-indicator="liquidity" aria-pressed="false">Liquidez</button><button type="button" data-indicator="sweeps" aria-pressed="false">Barridos</button><button type="button" data-indicator="support" aria-pressed="false">Soportes</button><button type="button" data-indicator="resistance" aria-pressed="false">Resistencias</button>
+<button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button><button type="button" data-indicator="vol" hidden>Volumen</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
 </div>
 <div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
@@ -507,7 +507,7 @@ function mountChartControls(){
 function openSettings(page="main"){if(!overlay||!content)return;if(overlay.hidden)lastFocus=document.activeElement;settingsPage=page;overlay.hidden=false;document.body.classList.add("cl-settings-open");parkChartControls();content.replaceChildren();$("clSettingsBack").hidden=page==="main";if(page==="main")settingsMain();else if(page==="indicators")settingsIndicators();else if(page==="fibonacci"){content.append(el("h2","Fibonacci · niveles del retroceso"));window.CryptolexuzFibonacci?.mountAutoLevelSettings?.(content);}else if(page==="patterns"){content.append(el("h2","Patrones automáticos"),el("p","Ordénalos y elige cuáles aparecen en la fila de la gráfica."));content.append(checkbox("Mostrar la fila de patrones",rowVisible("patterns"),value=>setRowVisible("patterns",value)));renderOrderControls("patterns");}else if(page==="edit")settingsEdit();else settingsOther();const heading=content.querySelector("h2");if(heading)heading.id="clSettingsTitle";const sheet=overlay.querySelector(".cl-settings-sheet");if(sheet){sheet.scrollTop=0;sheet.focus({preventScroll:true});}}
 function closeSettings(){if(overlay)overlay.hidden=true;parkChartControls();document.body.classList.remove("cl-settings-open");persist();notify();if(lastFocus&&typeof lastFocus.focus==="function")lastFocus.focus({preventScroll:true});lastFocus=null;requestAnimationFrame(()=>requestAnimationFrame(()=>window.CryptolexuzChart?.resize?.()));}
 function settingsMain(){content.append(el("h2","Configuración del gráfico"));const grid=el("div");grid.className="cl-settings-grid";for(const [name,icon,page] of [["Indicadores","▧","indicators"],["Patrones automáticos","⌁","patterns"],["Dibujo","✎","drawing"],["Interfaz","⚙","interface"],["Guía de velas","▣","guide"]]){const tile=button(name,()=>openSettings(page),"cl-settings-tile");tile.prepend(el("span",icon));grid.append(tile);}content.append(grid,el("h3","Visualización del gráfico"));const visual=el("div");visual.id="clChartVisualSettings";content.append(visual);mountChartControls();for(const [name,key] of [["Cuenta regresiva","countdown"],["Cambios multiperíodo","multiperiod"],["Precios de compra y venta","bidask"]])content.append(checkbox(name,Boolean(prefs.options[key]),value=>{prefs.options[key]=value;persist();notify();}));content.append(el("h3","Altura de la gráfica"));const range=el("input");range.type="range";range.min="240";range.max="600";range.step="20";range.value=prefs.height;range.style.width="100%";const heightText=el("p",String(prefs.height)+" px");heightText.className="cl-settings-hint";range.addEventListener("input",()=>heightText.textContent=range.value+" px");range.addEventListener("change",()=>{prefs.height=Number(range.value);if($("chart"))$("chart").style.height=prefs.height+"px";persist();notify();refreshCharts();});content.append(range,heightText,button("Guardar",closeSettings,"cl-settings-save"));}
-function settingsIndicators(){content.append(el("h2","Indicadores"),button("Fibonacci · niveles del retroceso",()=>openSettings("fibonacci"),"cl-settings-indicator"),el("p","Ordena los botones y decide cuáles quieres ver en la fila de la gráfica."));content.append(checkbox("Mostrar la fila de indicadores",rowVisible("indicators"),value=>setRowVisible("indicators",value)));renderOrderControls("indicators");content.append(el("h3","Configuración"));for(const name of ["MA","EMA","BOLL","SAR","VWAP","FVG","IFVG","VOL","MACD","KDJ","RSI","WR","CCI","SKDJ","ADX","AO","Squeeze","LSR"])indicatorRow(name);}
+function settingsIndicators(){content.append(el("h2","Indicadores"),el("p","En barra muestra u oculta el botón sin apagar el indicador. Arrastra el asa para ordenar o toca el engrane para configurar."));content.append(checkbox("Mostrar la fila de indicadores",rowVisible("indicators"),value=>setRowVisible("indicators",value)));renderOrderControls("indicators");}
 function orderStore(){try{return JSON.parse(localStorage.getItem("cryptolexuz-control-order-v1")||"{}")||{};}catch{return {};}}
 function saveOrderStore(value){try{localStorage.setItem("cryptolexuz-control-order-v1",JSON.stringify(value));}catch(e){console.warn("Orden de controles:",e);}}
 function beginOrderDrag(event,row,wrap,save){if(event.button!==undefined&&event.button!==0)return;event.preventDefault();activeOrderDrag={pointerId:event.pointerId,row,wrap,save};row.classList.add("is-dragging");try{event.currentTarget.setPointerCapture?.(event.pointerId);}catch{}}
@@ -516,57 +516,88 @@ function finishOrderDrag(event){const drag=activeOrderDrag;if(!drag||event.point
 document.addEventListener("pointermove",moveOrderDrag,{passive:false});document.addEventListener("pointerup",finishOrderDrag);document.addEventListener("pointercancel",finishOrderDrag);
 function rowVisible(type){return orderStore()[type]?.rowVisible!==false;}
 function setRowVisible(type,visible){const store=orderStore();store[type]={...(store[type]||{}),rowVisible:Boolean(visible)};saveOrderStore(store);applyControlOrder(type);}
-function controlsFor(type){return [...document.querySelectorAll(type==="indicators"?"#indicatorButtons [data-indicator]":"#patternButtons [data-pattern]")];}
-function defaultOrder(type){return controlsFor(type).map(item=>item.dataset[type==="indicators"?"indicator":"pattern"]);}
+function controlsFor(type){return [...document.querySelectorAll(type==="indicators"?"#indicatorButtons [data-indicator],#indicatorButtons [data-order-indicator]":"#patternButtons [data-pattern]")];}
+function controlId(item,type){return type==="indicators"?(item.dataset.orderIndicator||item.dataset.indicator):item.dataset.pattern;}
+const fixedSlots=new Set(["support","resistance"]);
+const indicatorConfig={rsi:"RSI",adx:"ADX",ao:"AO",fvg:"FVG",ifvg:"IFVG",boll:"BOLL",sar:"SAR",macd:"MACD",kdj:"KDJ",wr:"WR",cci:"CCI",skdj:"SKDJ",squeeze:"Squeeze",vwap:"VWAP",lsr:"LSR",vol:"VOL",liquidity:"liquidity",sweeps:"sweeps",support:"support",resistance:"resistance"};
+function controlLayout(type,items,entry){
+  const ids=items.map(item=>controlId(item,type)), saved=[...new Set(Array.isArray(entry?.order)?entry.order:[])].filter(id=>ids.includes(id));
+  const added=ids.filter(id=>!saved.includes(id)), order=[...saved,...added];
+  if(type==="indicators"&&added.includes("fibonacci"))order.unshift(order.splice(order.indexOf("fibonacci"),1)[0]);
+  const shown=new Set(Array.isArray(entry?.shown)?entry.shown:[]);
+  for(const id of (Array.isArray(entry?.shown)?added:ids))if(type!=="indicators"||id!=="vol")shown.add(id);
+  return {order,shown};
+}
+function preserveFixedSlots(before,requested){
+  const movable=requested.filter(id=>!fixedSlots.has(id));
+  return before.map(id=>fixedSlots.has(id)?id:movable.shift());
+}
+function configureOrderIndicator(id){
+  if(id==="fibonacci"){openSettings("fibonacci");return;}
+  editName=/^ema\d+$/.test(id)?"EMA":/^ma\d+$/.test(id)?"MA":indicatorConfig[id];
+  if(editName)openSettings("edit");
+}
 function renderOrderControls(type){
-  const list=controlsFor(type),key=type==="indicators"?"indicator":"pattern",store=orderStore();
-  const defaults=list.map(item=>item.dataset[key]),saved=Array.isArray(store[type]?.order)?store[type].order:[];
-  const order=[...saved.filter(id=>defaults.includes(id)),...defaults.filter(id=>!saved.includes(id))];
-  const shown=new Set(Array.isArray(store[type]?.shown)?store[type].shown:defaults);
-  const wrap=el("div");wrap.className="cl-order-list";
+  const list=controlsFor(type),isIndicators=type==="indicators";
+  const {order,shown}=controlLayout(type,list,orderStore()[type]);
+  const wrap=el("div");wrap.className="cl-order-list"+(isIndicators?" is-indicators":"");
   function saveCurrentOrder(){
-    const next=orderStore(),nextOrder=[...wrap.children].map(row=>row.dataset.orderId);
+    const next=orderStore(),requested=[...wrap.children].map(row=>row.dataset.orderId);
+    const nextOrder=isIndicators?preserveFixedSlots(order,requested):requested;
+    if(isIndicators&&requested.join("|")!==nextOrder.join("|")){
+      const byId=new Map([...wrap.children].map(row=>[row.dataset.orderId,row]));
+      for(const id of nextOrder)wrap.append(byId.get(id));
+    }
     const nextShown=[...wrap.querySelectorAll(".cl-order-visible input:checked")].map(input=>input.closest(".cl-order-row").dataset.orderId);
     next[type]={...(next[type]||{}),order:nextOrder,shown:nextShown};
     saveOrderStore(next);
     applyControlOrder(type);
   }
   order.forEach(id=>{
-    const source=list.find(item=>item.dataset[key]===id);if(!source)return;
+    const source=list.find(item=>controlId(item,type)===id);if(!source)return;
     const row=el("div");row.className="cl-order-row";row.dataset.orderId=id;
     const name=el("span",source.textContent.trim());name.className="cl-order-name";name.title="Desliza el nombre o el asa para cambiar el orden";
     const showLabel=el("label");showLabel.className="cl-order-visible";
     const check=el("input");check.type="checkbox";check.checked=shown.has(id);
     check.addEventListener("change",saveCurrentOrder);
-    showLabel.append(check,document.createTextNode(" En fila"));
+    check.setAttribute("aria-label","Mostrar botón de "+source.textContent.trim()+" en la barra");
+    showLabel.append(check,document.createTextNode(isIndicators?" En barra":" En fila"));
     const handle=el("button","☰");handle.type="button";handle.className="cl-order-handle";
     handle.setAttribute("aria-label","Arrastrar para reordenar "+source.textContent.trim());
     handle.title="Mantén y desliza para cambiar el orden";
-    name.addEventListener("pointerdown",event=>beginOrderDrag(event,row,wrap,saveCurrentOrder));
-    handle.addEventListener("pointerdown",event=>beginOrderDrag(event,row,wrap,saveCurrentOrder));
+    const pinned=isIndicators&&fixedSlots.has(id);
+    if(pinned){handle.disabled=true;handle.title="Posición fija";handle.setAttribute("aria-label",source.textContent.trim()+" conserva su posición");}
+    if(!isIndicators)name.addEventListener("pointerdown",event=>beginOrderDrag(event,row,wrap,saveCurrentOrder));
+    if(!pinned)handle.addEventListener("pointerdown",event=>beginOrderDrag(event,row,wrap,saveCurrentOrder));
     handle.addEventListener("keydown",event=>{
-      if(!["ArrowUp","ArrowDown"].includes(event.key))return;
+      if(pinned||!["ArrowUp","ArrowDown"].includes(event.key))return;
       event.preventDefault();
-      const sibling=event.key==="ArrowUp"?row.previousElementSibling:row.nextElementSibling;
+      const direction=event.key==="ArrowUp"?"previousElementSibling":"nextElementSibling";
+      let sibling=row[direction];
+      while(isIndicators&&sibling&&fixedSlots.has(sibling.dataset.orderId))sibling=sibling[direction];
       if(sibling){event.key==="ArrowUp"?wrap.insertBefore(row,sibling):wrap.insertBefore(sibling,row);saveCurrentOrder();}
     });
-    row.append(name,showLabel,handle);wrap.append(row);
+    row.append(name,showLabel);
+    if(isIndicators){
+      const gear=button("⚙",()=>configureOrderIndicator(id),"cl-order-gear");
+      gear.title="Configurar "+source.textContent.trim();gear.setAttribute("aria-label",gear.title);row.append(gear);
+    }
+    row.append(handle);wrap.append(row);
   });
   content.append(wrap);
 }
 function applyControlOrder(type){
-  const key=type==="indicators"?"indicator":"pattern",strip=$(type==="indicators"?"indicatorButtons":"patternButtons"),store=orderStore()[type];
+  const strip=$(type==="indicators"?"indicatorButtons":"patternButtons"),store=orderStore()[type];
   if(!strip)return;
   const controlRow=strip.closest(".cl-control-row");
   if(controlRow)controlRow.hidden=store?.rowVisible===false;
-  const items=controlsFor(type),ids=items.map(item=>item.dataset[key]),order=[...(store?.order||[]).filter(id=>ids.includes(id)),...ids.filter(id=>!(store?.order||[]).includes(id))],shown=new Set(store?.shown||ids);
-  for(const id of order){const item=items.find(button=>button.dataset[key]===id);if(item){item.hidden=!shown.has(id);strip.append(item);}}
+  const items=controlsFor(type),{order,shown}=controlLayout(type,items,store);
+  for(const id of order){const item=items.find(button=>controlId(button,type)===id);if(item){item.hidden=!shown.has(id);strip.append(item);}}
   if(type==="patterns"){const wedge=$("clWedgeMode");if(wedge)strip.prepend(wedge);}
 }
 function applyAllControlOrders(){applyControlOrder("indicators");applyControlOrder("patterns");}
 function settingsIndicatorsOrPatterns(type){if(type==="indicators")openSettings("indicators");else openSettings("patterns");}
-function indicatorRow(name){const available=availableIndicators.has(name),active=Boolean(prefs.indicators[name]);const row=button(name,()=>{editName=name;openSettings("edit");},"cl-settings-indicator");const label=el("span",name);label.className="cl-settings-indicator-name";const status=el("span",available?(active?"Activo ›":"Configurar ›"):"Pendiente");status.className="cl-settings-indicator-status";row.replaceChildren(label,status);row.classList.toggle("is-unavailable",!available);if(!available){row.disabled=true;row.title="Indicador pendiente de implementación";}content.append(row);}
-function settingsEdit(){content.append(el("h2",editName));if(editName==="MA"||editName==="EMA"){const isEMA=editName==="EMA",key=isEMA?"emaLines":"maLines",defaults=isEMA?defaultEMA:defaultMA,lines=prefs[key],grid=el("div");grid.className="cl-ma-grid";for(const title of ["Línea","Valor","Ancho","Color"])grid.append(el("small",title));lines.forEach((line,index)=>{const label=el("label",editName+(index+1));label.className="cl-ma-label";const enabled=el("input");enabled.type="checkbox";enabled.checked=Boolean(line.enabled);enabled.addEventListener("change",()=>{line.enabled=enabled.checked;persist();notify();});label.prepend(enabled);const period=el("input");period.type="number";period.min="1";period.max="1000";period.value=line.period;period.addEventListener("change",()=>{line.period=Math.max(1,Math.min(1000,Math.round(Number(period.value)||21)));period.value=line.period;persist();notify();});const width=el("select");for(const v of [1,2,3,4,5]){const o=el("option",v+" px");o.value=v;width.append(o);}width.value=String(line.width);width.addEventListener("change",()=>{line.width=Number(width.value);persist();notify();});const color=el("input");color.type="color";color.value=/^#[0-9a-f]{6}$/i.test(line.color)?line.color:"#bb52ff";color.addEventListener("change",()=>{line.color=color.value;persist();notify();});grid.append(label,period,width,color);});content.append(grid);const actions=el("div");actions.className="cl-settings-actions";actions.append(button("Restablecer",()=>{prefs[key]=cloneLines(defaults);persist();notify();openSettings("edit");}),button("Agregar",()=>{if(prefs[key].length>=12)return;prefs[key].push({period:isEMA?9:50,color:isEMA?"#bb52ff":"#479eff",width:2,enabled:true});persist();notify();openSettings("edit");}),button("Eliminar",()=>{if(prefs[key].length>1)prefs[key].pop();persist();notify();openSettings("edit");}));content.append(actions);const hint=el("p","Cada línea tiene período, grosor, color e interruptor independiente.");hint.className="cl-settings-hint";content.append(hint);}else if(availableIndicators.has(editName)){content.append(checkbox("Mostrar "+editName,Boolean(prefs.indicators[editName]),value=>{prefs.indicators[editName]=value;persist();notify();syncPanels();}));if(editName==="AO")content.append(el("p","AO: diferencia entre medias simples de cinco y treinta y cuatro períodos del precio medio."));}else{const warning=el("p","Este indicador todavía no está integrado.");warning.className="cl-settings-disabled-note";content.append(warning);}const explanation=window.CryptolexuzIndicatorStudy;
+function settingsEdit(){content.append(el("h2",editName));if(editName==="MA"||editName==="EMA"){const isEMA=editName==="EMA",key=isEMA?"emaLines":"maLines",defaults=isEMA?defaultEMA:defaultMA,lines=prefs[key],grid=el("div");grid.className="cl-ma-grid";for(const title of ["Línea","Valor","Ancho","Color"])grid.append(el("small",title));lines.forEach((line,index)=>{const label=el("label",editName+(index+1));label.className="cl-ma-label";const enabled=el("input");enabled.type="checkbox";enabled.checked=Boolean(line.enabled);enabled.addEventListener("change",()=>{line.enabled=enabled.checked;persist();notify();});label.prepend(enabled);const period=el("input");period.type="number";period.min="1";period.max="1000";period.value=line.period;period.addEventListener("change",()=>{line.period=Math.max(1,Math.min(1000,Math.round(Number(period.value)||21)));period.value=line.period;persist();notify();});const width=el("select");for(const v of [1,2,3,4,5]){const o=el("option",v+" px");o.value=v;width.append(o);}width.value=String(line.width);width.addEventListener("change",()=>{line.width=Number(width.value);persist();notify();});const color=el("input");color.type="color";color.value=/^#[0-9a-f]{6}$/i.test(line.color)?line.color:"#bb52ff";color.addEventListener("change",()=>{line.color=color.value;persist();notify();});grid.append(label,period,width,color);});content.append(grid);const actions=el("div");actions.className="cl-settings-actions";actions.append(button("Restablecer",()=>{prefs[key]=cloneLines(defaults);persist();notify();openSettings("edit");}),button("Agregar",()=>{if(prefs[key].length>=12)return;prefs[key].push({period:isEMA?9:50,color:isEMA?"#bb52ff":"#479eff",width:2,enabled:true});persist();notify();openSettings("edit");}),button("Eliminar",()=>{if(prefs[key].length>1)prefs[key].pop();persist();notify();openSettings("edit");}));content.append(actions);const hint=el("p","Cada línea tiene período, grosor, color e interruptor independiente.");hint.className="cl-settings-hint";content.append(hint);}else if(availableIndicators.has(editName)||Object.values(indicatorConfig).includes(editName)){const chartButton=controlsFor("indicators").find(item=>indicatorConfig[controlId(item,"indicators")]===editName);const label=chartButton?.textContent.trim()||editName;content.append(checkbox("Activar "+label+" en la gráfica",chartButton?chartButton.getAttribute("aria-pressed")==="true":Boolean(prefs.indicators[editName]),value=>{prefs.indicators[editName]=value;persist();notify();syncPanels();}));if(editName==="AO")content.append(el("p","AO: diferencia entre medias simples de cinco y treinta y cuatro períodos del precio medio."));}else{const warning=el("p","Este indicador todavía no está integrado.");warning.className="cl-settings-disabled-note";content.append(warning);}const explanation=window.CryptolexuzIndicatorStudy;
 const voice=window.CryptolexuzVoiceButton;
 if(explanation&&voice){
   const name=editName;
@@ -576,6 +607,10 @@ content.append(button("Guardar",closeSettings,"cl-settings-save"));}
 function settingsOther(){const names={drawing:"Herramientas de dibujo",interface:"Interfaz",guide:"Guía de velas japonesas"};content.append(el("h2",names[settingsPage]||"Configuración"));if(settingsPage==="drawing"){content.append(button("Cajas moradas",()=>{closeSettings();if($("clRangeBoxesTools"))$("clRangeBoxesTools").open=true;activateTab("charts","clRangeBoxesTools");}));}else content.append(el("p",settingsPage==="interface"?"La interfaz conserva el fondo oscuro y los colores de velas verde y rojo.":"Guía de velas japonesas pendiente de completar."));content.append(button("Volver",()=>openSettings("main"),"cl-settings-save"));}
 $("clChartSettings")?.addEventListener("click",()=>openSettings("main"));$("clSettingsClose")?.addEventListener("click",closeSettings);$("clSettingsBack")?.addEventListener("click",()=>openSettings(["edit","fibonacci"].includes(settingsPage)?"indicators":"main"));overlay?.addEventListener("click",e=>{if(e.target===overlay)closeSettings();});
 overlay?.addEventListener("keydown",event=>{if(event.key!=="Tab")return;const focusable=qa('#clSettingsOverlay button:not([disabled]):not([hidden]),#clSettingsOverlay input:not([disabled]):not([hidden]),#clSettingsOverlay select:not([disabled]):not([hidden])').filter(x=>x.getClientRects().length);if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
+window.addEventListener("cryptolexuz:indicator-state-updated",event=>{
+  const next=event.detail?.settings;if(!next||typeof next!=="object")return;
+  prefs={...prefs,maLines:normalizeLines(next.maLines||prefs.maLines,defaultMA),emaLines:normalizeLines(next.emaLines||prefs.emaLines,defaultEMA),indicators:{...prefs.indicators,...(next.indicators||{})}};
+});
 window.addEventListener("cryptolexuz:indicator-settings-change",event=>{const next=event.detail?.settings;if(next&&next!==prefs&&typeof next==="object"){prefs={...prefs,...next,maLines:normalizeLines(next.maLines,defaultMA),emaLines:normalizeLines(next.emaLines,defaultEMA),options:{...prefs.options,...(next.options||{})},indicators:{...prefs.indicators,...(next.indicators||{})}};}syncPanels();});
 function init(){
   applyAllControlOrders();
