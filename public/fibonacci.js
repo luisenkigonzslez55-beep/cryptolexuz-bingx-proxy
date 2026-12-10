@@ -93,7 +93,9 @@
 
   let raf = 0;
   let initialized = false;
+  const AUTO_ACTIVE_KEY = "cryptolexuz_fib_auto_active_v1";
   let automatic = false;
+  try { automatic = localStorage.getItem(AUTO_ACTIVE_KEY) === "1"; } catch (_) {}
   let latestContext = null;
   const ANCHORS_KEY = "cryptolexuz_fib_adjusted_anchors_v1";
   const adjusted = new Map();
@@ -1934,8 +1936,13 @@
       redraw();
     });
     automaticButton.disabled = false;
+    automaticButton.setAttribute("aria-pressed", String(automatic));
+    automaticButton.classList.toggle("active", automatic);
+    if (automaticStatus) automaticStatus.hidden = !automatic;
+    if (automatic) requestAnimationFrame(reserveProjectionSpace);
     automaticButton.addEventListener("click", () => {
       automatic = !automatic;
+      try { localStorage.setItem(AUTO_ACTIVE_KEY, automatic ? "1" : "0"); } catch (_) {}
       if (!automatic) { anchorDrag = null; releaseProjectionSpace(); }
       else requestAnimationFrame(reserveProjectionSpace);
       automaticButton.setAttribute("aria-pressed", String(automatic));
