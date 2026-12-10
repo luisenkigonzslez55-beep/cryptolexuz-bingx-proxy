@@ -221,7 +221,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 
 #clChartViewport{min-width:0}
 #clChartPlotStack{min-width:0;overflow-y:auto;overflow-x:hidden;max-height:max(380px,72vh);max-height:max(380px,72dvh);touch-action:pan-y}
-#clChartTimeStrip{position:relative;height:24px;min-height:24px;overflow:hidden;box-sizing:border-box;background:#000;color:#c9d3ee;border-top:1px solid #343434;pointer-events:none;font:11px/22px system-ui}
+#clChartTimeStrip{position:relative;height:19px;min-height:19px;overflow:hidden;box-sizing:border-box;background:#000;color:#c9d3ee;border-top:1px solid #343434;pointer-events:none;font:11px/17px system-ui}
 #clChartTimeStrip span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-variant-numeric:tabular-nums}
 #chartSection.cl-chart-fullscreen #clGraphContent{overflow:hidden}
 #chartSection.cl-chart-fullscreen #clChartViewport{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden}
@@ -234,6 +234,21 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clChartPlotStack .cl-study-voice button{flex:none;display:grid;place-items:center;margin:0;width:40px;height:32px;padding:0;border-radius:7px;font-size:16px;line-height:1;touch-action:manipulation}
 #clChartPlotStack .oscillator-section>strong{display:inline-block;padding-right:52px}
 #clChartPlotStack .oscillator-section>strong+span{padding-right:44px}
+
+#clAssetPickerWrap{display:none}
+#chartSection.cl-chart-fullscreen #clAssetPickerWrap{display:block;order:1;min-width:0}
+#chartSection.cl-chart-fullscreen #clFullscreenSymbol{width:100%;overflow:hidden;white-space:nowrap}
+#clFullscreenAssetList[hidden]{display:none!important}
+#clFullscreenAssetList{position:absolute;z-index:140;top:calc(100% + 5px);left:10px;width:min(290px,calc(100vw - 24px));max-height:min(430px,70dvh);overflow:auto;overscroll-behavior:contain;padding:7px;box-sizing:border-box;background:var(--cl-asset-bg,#000);color:var(--cl-asset-fg,#fff);border:1px solid #54446d;border-radius:10px;box-shadow:0 9px 22px #000a;color-scheme:dark}
+#clFullscreenAssetList button{color:inherit;background:transparent;border:1px solid currentColor;border-radius:7px;min-height:34px;margin:0;padding:4px 8px}
+#clFullscreenAssetOptions{display:grid;gap:4px}
+#clFullscreenAssetOptions button{text-align:left}
+#clFullscreenAssetOptions [aria-current=true]{font-weight:bold;box-shadow:inset 3px 0 #b778f5}
+.cl-asset-color-row{display:flex;gap:7px;align-items:center;position:sticky;top:-7px;background:inherit;padding:4px 0;margin:0 0 5px;font-size:12px}
+.cl-asset-color-row input{flex:none;width:32px;height:27px;padding:1px;border:1px solid currentColor;border-radius:5px}
+.cl-asset-color-row button{margin-left:auto!important}
+#chartSection.cl-chart-fullscreen[data-cl-chart-tools=indicators] #clGraphContent>#clTradingControlRows{padding:4px 6px}
+#chartSection.cl-chart-fullscreen[data-cl-chart-tools=indicators] .cl-indicator-strip button{min-height:29px;padding:3px 7px}
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=18"></script>
@@ -334,7 +349,13 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
         <button type="button" data-tf="1m">1m</button><button type="button" data-tf="3m">3m</button><button type="button" data-tf="5m">5m</button><button type="button" data-tf="15m">15m</button><button type="button" data-tf="30m">30m</button><button type="button" data-tf="1h">1h</button><button type="button" data-tf="2h">2h</button><button type="button" data-tf="4h">4h</button><button type="button" data-tf="6h">6h</button><button type="button" data-tf="8h">8h</button><button type="button" data-tf="12h">12h</button><button type="button" data-tf="1d">1d</button><button type="button" data-tf="3d">3d</button><button type="button" data-tf="1w">1w</button><button type="button" data-tf="1M">1M</button>
       </div>
     </div>
-    <select id="clFullscreenSymbol" aria-label="Cambiar activo en pantalla completa"></select>
+    <div id="clAssetPickerWrap">
+      <button id="clFullscreenSymbol" type="button" aria-label="Cambiar activo en pantalla completa" aria-expanded="false" aria-controls="clFullscreenAssetList">Activo</button>
+      <div id="clFullscreenAssetList" hidden>
+        <div class="cl-asset-color-row"><label for="clFullscreenAssetColor">Color de la lista</label><input id="clFullscreenAssetColor" type="color" value="#000000"><button id="clFullscreenAssetColorReset" type="button">Negro</button></div>
+        <div id="clFullscreenAssetOptions" role="group" aria-label="Activos disponibles"></div>
+      </div>
+    </div>
     <button id="clFullscreenPatterns" type="button" aria-expanded="false" aria-controls="clFullscreenPatternRow">Patrones</button>
     <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
   </div>
@@ -905,6 +926,30 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   });
   const asset = document.getElementById('symbol');
   const assetPicker = document.getElementById('clFullscreenSymbol');
+  const assetList = document.getElementById('clFullscreenAssetList');
+  const assetOptions = document.getElementById('clFullscreenAssetOptions');
+  const assetWrap = document.getElementById('clAssetPickerWrap');
+  const assetColor = document.getElementById('clFullscreenAssetColor');
+  const assetColorKey = 'cryptolexuz-fullscreen-asset-color-v1';
+  function applyAssetColor(value, save = false) {
+    if (!/^#[0-9a-f]{6}$/i.test(value)) value = '#000000';
+    const [r,g,b] = value.slice(1).match(/../g).map(h => {
+      const c = parseInt(h,16)/255;
+      return c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4;
+    });
+    assetList?.style.setProperty('--cl-asset-bg',value);
+    assetList?.style.setProperty('--cl-asset-fg',.2126*r+.7152*g+.0722*b > .179 ? '#000' : '#fff');
+    if (assetColor) assetColor.value = value;
+    if (save) try {localStorage.setItem(assetColorKey,value);} catch {}
+  }
+  try {applyAssetColor(localStorage.getItem(assetColorKey) || '#000000');} catch {applyAssetColor('#000000');}
+  assetColor?.addEventListener('input',() => applyAssetColor(assetColor.value,true));
+  document.getElementById('clFullscreenAssetColorReset')?.addEventListener('click',() => applyAssetColor('#000000',true));
+  function closeAssetPicker(focus = false) {
+    if (assetList) assetList.hidden = true;
+    assetPicker?.setAttribute('aria-expanded','false');
+    if (focus) assetPicker?.focus();
+  }
   const toolButtons = {patterns:document.getElementById('clFullscreenPatterns'),indicators:document.getElementById('clFullscreenIndicators')};
   const toolRows = document.getElementById('clTradingControlRows');
   const gear = document.getElementById('clChartSettings');
@@ -915,10 +960,16 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   const tfToggle = document.getElementById('clIntervalToggle');
   const tfMenu = document.getElementById('clTfMenu');
   function refreshAssetPicker() {
-    if (!asset || !assetPicker) return;
-    const all = Array.from(asset.options, opt => opt.cloneNode(true));
-    assetPicker.replaceChildren(...all);
-    assetPicker.value = asset.value;
+    if (!asset || !assetPicker || !assetOptions) return;
+    const all=[...asset.options];
+    assetPicker.textContent=(asset.value || 'Activo')+' ⌄';
+    assetOptions.replaceChildren(...all.map(option=>{
+      const control=document.createElement('button');
+      control.type='button';control.disabled=option.disabled;control.textContent=option.label;
+      control.dataset.assetValue=option.value;
+      if (asset.value===option.value) control.setAttribute('aria-current','true');
+      return control;
+    }));
   }
   function showTools(kind = '') {
     root.classList.toggle('cl-chart-tools-open', Boolean(kind));
@@ -936,23 +987,31 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     tfToggle?.setAttribute('aria-expanded', 'false');
   }
   asset?.addEventListener('change', () => { if (active) refreshAssetPicker(); });
-  assetPicker?.addEventListener('change', () => {
-    if (!active || !asset || asset.value === assetPicker.value ||
-        !Array.from(asset.options).some(option => option.value === assetPicker.value && !option.disabled)) return;
-    asset.value = assetPicker.value;
-    asset.dispatchEvent(new Event('change', {bubbles:true}));
+  assetPicker?.addEventListener('click', () => {
+    if (!active || !assetList) return;
+    if (!assetList.hidden) {closeAssetPicker();return;}
+    closeTimeMenu();showTools();refreshAssetPicker();
+    assetList.hidden=false;assetPicker.setAttribute('aria-expanded','true');
   });
-  assetPicker?.addEventListener('focus', () => { showTools(); closeTimeMenu(); });
+  assetOptions?.addEventListener('click', e => {
+    const option=e.target.closest('button[data-asset-value]');
+    if (!active || !asset || !option || option.disabled) return;
+    const value=option.dataset.assetValue;
+    if (!Array.from(asset.options).some(o=>o.value===value&&!o.disabled)) return;
+    closeAssetPicker(true);
+    if (asset.value!==value) {asset.value=value;asset.dispatchEvent(new Event('change',{bubbles:true}));}
+  });
   for (const [key, control] of Object.entries(toolButtons)) {
     control?.addEventListener('click', () => {
       if (!active) return;
-      closeTimeMenu();
+      closeAssetPicker();closeTimeMenu();
       showTools(root.dataset.clChartTools === key ? '' : key);
     });
   }
-  tfToggle?.addEventListener('click', () => { if (active) showTools(); });
+  tfToggle?.addEventListener('click', () => { if (active) {closeAssetPicker();showTools();} });
   gear?.addEventListener('click', () => { if (active) { showTools(); closeTimeMenu(); } });
   document.addEventListener('click', event => {
+    if(active && !assetWrap?.contains(event.target))closeAssetPicker();
     if (active && !toolRows?.contains(event.target) && !Object.values(toolButtons).some(control => control?.contains(event.target))) showTools();
   });
   const scale = () => window.CryptolexuzChart?.timeScale?.();
@@ -1011,6 +1070,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     const saved = range();
     active = wantedNative = false;
     panelObserver?.disconnect();
+    closeAssetPicker();
     if(jump)jump.hidden=true;
     if (settingsOverlay && settingsHome && settingsOverlay.parentElement === root) {
       if (!settingsOverlay.hidden) settingsClose?.click();
@@ -1043,6 +1103,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     e.preventDefault();
     if (settingsOverlay && !settingsOverlay.hidden) { settingsClose?.click(); return; }
     if (root.dataset.clChartTools) { const control = toolButtons[root.dataset.clChartTools]; showTools(); control?.focus(); return; }
+    if (assetList && !assetList.hidden) {closeAssetPicker(true);return;}
     if (tfMenu && !tfMenu.hidden) { closeTimeMenu(); tfToggle?.focus(); return; }
     leave();
     button.focus();
