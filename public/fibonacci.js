@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ — FIBONACCI.JS V10
+ CRYPTOLEXUZ — FIBONACCI.JS V11
 
  Compatible con:
  - Lightweight Charts 4.2.2
@@ -23,7 +23,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzFibonacci?.version === "10") {
+  if (window.CryptolexuzFibonacci?.version === "11") {
     return;
   }
 
@@ -97,11 +97,129 @@
   let latestContext = null;
   let automaticButton = null;
   let automaticStatus = null;
-  const INTEREST_LEVELS = [
-    { value: 0.618, color: "#f4e665" },
-    { value: 0.786, color: "#52e385" },
-    { value: 0.88, color: "#52e385" }
-  ];
+  const AUTO_LEVELS_KEY = "cryptolexuz_fib_auto_levels_v1";
+  const AUTO_DEFAULTS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 0.88, 1];
+  const BOX_RATIOS = [0.618, 0.786];
+  let showInterestZone = true;
+  let suppressed = new Set();
+  let added = [];
+  try {
+    const prefs = JSON.parse(localStorage.getItem(AUTO_LEVELS_KEY) || "{}");
+    showInterestZone = prefs.showInterestZone !== false;
+    added = Array.isArray(prefs.added) ? [...new Set(prefs.added.filter(ratio =>
+      Number.isFinite(ratio) && ratio > 0 && ratio < 1 && !AUTO_DEFAULTS.includes(ratio)
+    ))].slice(0, 8) : [];
+    suppressed = new Set(Array.isArray(prefs.suppressed) ? prefs.suppressed.filter(ratio =>
+      AUTO_DEFAULTS.includes(ratio) || added.includes(ratio)
+    ) : []);
+  } catch (_) {}
+
+  function autoRatios() {
+    return [...AUTO_DEFAULTS, ...added].sort((a, b) => a - b);
+  }
+
+  function saveAutoLevels() {
+    try { localStorage.setItem(AUTO_LEVELS_KEY, JSON.stringify({ suppressed: [...suppressed], added, showInterestZone })); }
+    catch (_) {}
+    redraw();
+  }
+
+  function addAutoZoneControl(host) {
+    const label = document.createElement("label");
+    label.className = "cl-settings-check";
+    label.style.cssText = "display:flex;align-items:center;gap:7px;margin:8px 0";
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = showInterestZone;
+    check.setAttribute("data-fib-interest-zone", "");
+    check.addEventListener("change", () => {
+      showInterestZone = check.checked;
+      document.querySelectorAll("[data-fib-interest-zone]").forEach(input => {
+        input.checked = showInterestZone;
+      });
+      saveAutoLevels();
+    });
+    label.append(check, document.createTextNode("Mostrar zona de interés"));
+    host.appendChild(label);
+  }
+
+  function mountAutoLevelSettings(host) {
+    if (!host) return;
+    const group = document.createElement("details");
+    group.className = "cl-tool-panel";
+    const summary = document.createElement("summary");
+    summary.textContent = "Fibonacci · niveles del retroceso";
+    group.appendChild(summary);
+    const body = document.createElement("div");
+    body.style.cssText = "padding:8px 10px";
+    group.appendChild(body);
+    host.appendChild(group);
+    function render() {
+      body.replaceChildren();
+      const note = document.createElement("p");
+      note.textContent = "Activa los niveles que quieres ver. La zona de interés se mantiene entre 0,618 y 0,786.";
+      body.appendChild(note);
+      addAutoZoneControl(body);
+      const list = document.createElement("div");
+      list.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px";
+      for (const ratio of autoRatios()) {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;gap:6px;align-items:center";
+        const label = document.createElement("label");
+        label.className = "cl-settings-check";
+        const check = document.createElement("input");
+        check.type = "checkbox";
+        check.checked = !suppressed.has(ratio);
+        check.addEventListener("change", () => {
+          if (check.checked) suppressed.delete(ratio);
+          else suppressed.add(ratio);
+          saveAutoLevels();
+        });
+        label.append(check, document.createTextNode(formatLevel(ratio)));
+        row.appendChild(label);
+        if (added.includes(ratio)) {
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.textContent = "×";
+          remove.setAttribute("aria-label", "Quitar nivel " + formatLevel(ratio));
+          remove.addEventListener("click", () => {
+            added = added.filter(value => value !== ratio);
+            suppressed.delete(ratio); saveAutoLevels(); render();
+          });
+          row.appendChild(remove);
+        }
+        list.appendChild(row);
+      }
+      body.appendChild(list);
+      const field = document.createElement("input");
+      field.type = "text";
+      field.inputMode = "decimal";
+      field.placeholder = "Ejemplo: 0,705";
+      field.setAttribute("aria-label", "Nuevo nivel de Fibonacci");
+      field.style.cssText = "width:100%;max-width:160px;margin:8px 6px 8px 0";
+      const add = document.createElement("button");
+      add.type = "button";
+      add.textContent = "Agregar nivel";
+      add.className = "cl-settings-row";
+      const message = document.createElement("p");
+      message.setAttribute("role", "status");
+      add.addEventListener("click", () => {
+        const value = field.value.trim().replace(",", ".");
+        const ratio = /^0?\.\d{1,4}$/.test(value) ? Number(value) : NaN;
+        if (!(ratio > 0 && ratio < 1)) { message.textContent = "Escribe un nivel entre cero y uno, con hasta cuatro decimales."; return; }
+        if (autoRatios().includes(ratio)) { message.textContent = "Ese nivel ya está en la lista."; return; }
+        if (added.length >= 8) { message.textContent = "Puedes guardar hasta ocho niveles adicionales."; return; }
+        added.push(ratio); saveAutoLevels(); render();
+      });
+      const reset = document.createElement("button");
+      reset.type = "button";
+      reset.textContent = "Restaurar los ocho niveles";
+      reset.className = "cl-settings-row";
+      reset.addEventListener("click", () => { suppressed.clear(); added = []; saveAutoLevels(); render(); });
+      body.append(field, add, reset, message);
+    }
+    render();
+  }
   let subscribedChart = null;
   let resizeObserver = null;
 
@@ -561,8 +679,9 @@
   }
 
   function automaticLevels(start, end) {
-    return INTEREST_LEVELS.map(level => ({
-      ...level, price: priceAt(end, start, level.value)
+    return autoRatios().filter(value => !suppressed.has(value)).map(value => ({
+      value, price: priceAt(end, start, value),
+      color: value === 0.618 ? "#f4e665" : [0.786, 0.88].includes(value) ? "#52e385" : "#bac3d5"
     }));
   }
 
@@ -621,43 +740,79 @@
   function autoResult() {
     if (!automatic || latestContext !== currentKey()) return null;
     const result = findImpulse(rows(), selection().tf);
-    return result && { ...result, levels: automaticLevels(result.a.price, result.b.price) };
+    return result && { ...result, levels: automaticLevels(result.a.price, result.b.price), box: BOX_RATIOS.map(ratio => priceAt(result.b.price, result.a.price, ratio)) };
   }
 
   function paintAutomatic(ctx, result, width, height) {
     const scaleWidth = Number(chart.priceScale?.("right")?.width?.()) || 0;
     const edge = width - scaleWidth - 7;
     if (edge < 100) return;
-    const textOf = level => formatLevel(level.value) + " · " + formatPrice(level.price);
+    const zoneColor = result.rising ? "#48e381" : "#ff587c";
+    const display = result.levels.map(level => ({ ...level, showLine: true, edge: false }));
+    if (showInterestZone) BOX_RATIOS.forEach((value, i) => {
+      const existing = display.find(level => level.value === value);
+      if (existing) existing.edge = true;
+      else display.push({ value, price: result.box[i], color: zoneColor, showLine: false, edge: true });
+    });
+    const textOf = level => level.edge ? formatPrice(level.price) : formatLevel(level.value) + " · " + formatPrice(level.price);
     ctx.save();
     ctx.font = "bold 11px system-ui";
-    const labelWidth = Math.max(...result.levels.map(l => ctx.measureText(textOf(l)).width));
+    const labelWidth = Math.max(...autoRatios().map(value => {
+      const price = priceAt(result.b.price, result.a.price, value);
+      return ctx.measureText(formatLevel(value) + " · " + formatPrice(price)).width + 8;
+    }));
     const right = edge - labelWidth - 9;
     if (right < 50) { ctx.restore(); return; }
     const left = Math.min(right * 0.30, Math.max(3, coordinateForTime(result.a.time) ?? 3));
-    const y = result.levels.map(l => candle.priceToCoordinate(l.price));
-    if (y.every(Number.isFinite)) {
+    const y = display.map(l => candle.priceToCoordinate(l.price));
+    const boxY = result.box.map(price => candle.priceToCoordinate(price));
+    if (showInterestZone && boxY.every(Number.isFinite)) {
       const anchorX = coordinateForTime(result.b.time);
       const zoneX = Math.min(right * 0.78, Math.max(right * 0.55, anchorX ?? right * 0.55));
-      const y1 = Math.min(y[0], y[1]), y2 = Math.max(y[0], y[1]);
+      const y1 = Math.min(...boxY), y2 = Math.max(...boxY);
       ctx.fillStyle = result.rising ? "rgba(28, 196, 82, .34)" : "rgba(232, 39, 87, .38)";
       ctx.fillRect(zoneX, y1, right - zoneX, y2 - y1);
+    }
+    {
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.lineWidth = 1;
-      let labelY = -100;
-      for (const item of result.levels.map((l, i) => ({ l, pos: y[i] })).sort((a, b) => a.pos - b.pos)) {
-        const { l, pos } = item;
-        if (pos < 0 || pos > height) continue;
+      const visible = display.map((l, i) => ({ l, pos: y[i] }))
+        .filter(item => Number.isFinite(item.pos) && item.pos >= 0 && item.pos <= height)
+        .sort((a, b) => a.pos - b.pos);
+      const step = Math.min(13, (height - 16) / Math.max(1, visible.length - 1));
+      let previous = 8 - step;
+      visible.forEach(({ l, pos }, i) => {
+        const nextY = Math.min(height - 8 - step * (visible.length - 1 - i), Math.max(l.edge ? pos - 11 : pos, previous + step, 8));
         ctx.strokeStyle = l.color;
         ctx.fillStyle = l.color;
-        ctx.beginPath(); ctx.moveTo(left, pos); ctx.lineTo(right, pos); ctx.stroke();
-        const nextY = Math.max(8, Math.min(height - 8, Math.max(pos, labelY + 13)));
-        if (nextY >= labelY + 10) {
-          ctx.fillText(textOf(l), right + 5, nextY);
-          labelY = nextY;
+        if (l.showLine) {
+          ctx.beginPath(); ctx.moveTo(left, pos); ctx.lineTo(right, pos); ctx.stroke();
         }
-      }
+        if (!l.edge && Math.abs(nextY - pos) > 2 && l.showLine) {
+          ctx.strokeStyle = l.edge ? zoneColor : l.color;
+          ctx.beginPath(); ctx.moveTo(right, pos); ctx.lineTo(right + 4, nextY); ctx.stroke();
+        }
+        if (l.edge) {
+          const badge = result.rising ? "#23704a" : "#9b2246";
+          const border = result.rising ? "#99e9bc" : "#ffabc1";
+          const x = right + 5, y = nextY - 7, w = ctx.measureText(textOf(l)).width + 8;
+          ctx.strokeStyle = border;
+          ctx.beginPath(); ctx.moveTo(right, pos); ctx.lineTo(x + 5, y + 14); ctx.stroke();
+          ctx.fillStyle = badge;
+          ctx.fillRect(x, y, w, 14);
+          ctx.strokeRect(x + .5, y + .5, w - 1, 13);
+          ctx.fillStyle = "#fff";
+          ctx.fillText(textOf(l), x + 4, nextY);
+          if (l.showLine && Math.abs(nextY - pos) < 60) {
+            ctx.fillStyle = l.color;
+            ctx.fillText(formatLevel(l.value), left, Math.max(8, pos - 6));
+          }
+        } else {
+          ctx.fillText(textOf(l), right + 5, nextY);
+        }
+        previous = nextY;
+      });
     }
     ctx.restore();
   }
@@ -1522,6 +1677,7 @@
       redraw();
     });
     automaticButton.setAttribute("aria-pressed", "false");
+    addAutoZoneControl(host);
     automaticStatus = document.createElement("p");
     automaticStatus.style.cssText = "font:12px system-ui;color:#b9a5d1";
     automaticStatus.setAttribute("role", "status");
@@ -1775,10 +1931,11 @@
   load();
 
   window.CryptolexuzFibonacci = {
-    version: "10",
+    version: "11",
 
     attach,
     redraw,
+    mountAutoLevelSettings,
     calculate,
     priceAt,
 
@@ -1906,6 +2063,6 @@
   }
 
   console.info(
-    "CRYPTOLEXUZ — Fibonacci V10 cargado"
+    "CRYPTOLEXUZ — Fibonacci V11 cargado"
   );
 })();
