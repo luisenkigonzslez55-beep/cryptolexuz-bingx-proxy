@@ -292,6 +292,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
 <script defer src="app.js?v=65.level-spacing1"></script>
+<script defer src="liquidation-heatmap.js?v=1"></script>
 <script defer src="demo-trading.js?v=8"></script>
 
 <script defer src="liquidity.js?v=25"></script>
@@ -302,6 +303,16 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="drawing-tools.js?v=6"></script>
 <script defer src="mercado-pro.js?v=3"></script>
 <script defer src="mercados-live.js?v=4"></script>
+<style>
+#clLiquidationHeatmap[hidden],#clLiqHeatOptions[hidden],#clLiqHeatLegend[hidden]{display:none!important}
+#clLiqHeatOptions{position:absolute;inset:0;z-index:35;pointer-events:none;font:11px/1.25 system-ui;color:#edf0ff}
+#clLiqHeatLegend{position:absolute;left:6px;top:20%;bottom:16%;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-shadow:0 1px 4px #000}
+#clLiqHeatLegend i{display:block;width:5px;flex:1;border-radius:5px;background:linear-gradient(#ffd323,#bbcb37,#4cb64b,#199e96,#237c9c,#333d7b,#332052)}
+.cl-liq-heat-controls{position:absolute;right:calc(var(--cl-plot-gutter,75px) + 5px);bottom:26px;display:flex;align-items:end;justify-content:end;gap:4px;max-width:calc(100% - var(--cl-plot-gutter,75px) - 24px)}
+.cl-liq-heat-controls select{pointer-events:auto;background:#1b1a24;border:1px solid #4a4562;border-radius:6px;color:#fff;padding:5px;font:inherit;min-height:27px}
+#clLiqHeatStatus{background:#11111de8;padding:3px 5px;border-radius:4px;min-width:0}
+#clLiqHeatStatus:empty{display:none}
+</style>
 </head>
 <body>
 <header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><span id="connection" class="connection" role="status">● Conectando...</span></header>
@@ -403,13 +414,17 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 
 <div class="cl-control-row" id="clFullscreenIndicatorRow"><span class="cl-control-label">Indicadores</span><div id="indicatorButtons" class="indicator-buttons cl-indicator-strip">
 <button id="fibAuto" data-order-indicator="fibonacci" type="button" aria-pressed="false" aria-describedby="fibAutoStatus" disabled>Fibonacci</button><button id="fibReset" type="button" hidden>Volver a automático</button><button type="button" data-indicator="ema21" aria-pressed="true">EMA 21</button><button type="button" data-indicator="ma55" aria-pressed="true">MA 55</button><button type="button" data-indicator="ma100" aria-pressed="false">MA 100</button><button type="button" data-indicator="ma200" aria-pressed="false">MA 200</button><button type="button" data-indicator="rsi" aria-pressed="true">RSI</button><button type="button" data-indicator="adx" aria-pressed="false">ADX</button><button type="button" data-indicator="ao" aria-pressed="false">AO</button><button type="button" data-indicator="fvg" aria-pressed="true">FVG</button><button type="button" data-indicator="ifvg" aria-pressed="false">IFVG</button><button type="button" data-indicator="liquidity" aria-pressed="false">Liquidez</button><button type="button" data-indicator="sweeps" aria-pressed="false">Barridos</button><button type="button" data-indicator="support" aria-pressed="false">Soportes</button><button type="button" data-indicator="resistance" aria-pressed="false">Resistencias</button>
-<button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button><button type="button" data-indicator="vol">Volumen</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
+<button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button><button type="button" data-indicator="vol">Volumen</button><button type="button" id="clLiquidationHeatmap" aria-pressed="false" hidden>Mapa de liquidaciones</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
 </div>
 <div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
 </div></div></div>
 <div class="chart-controls chart-help-row"><span id="chartTouchStatus" class="chart-control-note">Desliza las velas y utiliza dos dedos para el zoom.</span></div>
-<div id="clChartViewport"><div id="clChartPlotStack" aria-label="Gráfica e indicadores"><div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas></div>
+<div id="clChartViewport"><div id="clChartPlotStack" aria-label="Gráfica e indicadores"><div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas>
+<div id="clLiqHeatOptions" hidden>
+  <div id="clLiqHeatLegend" hidden aria-label="Intensidad del mapa"><span></span><i></i><span>0</span></div>
+  <div class="cl-liq-heat-controls"><span id="clLiqHeatStatus" role="status"></span><select id="clLiqHeatRange" aria-label="Rango del mapa de liquidaciones"></select></div>
+</div></div>
 <div class="volume-section"><div class="volume-heading"><strong>Volumen</strong><span id="volumeLabel">BTC</span></div><p id="volumeInterpretation">Esperando volumen...</p></div>
 <section id="clIndicatorDeck" aria-label="Indicadores activos"><div id="rsiSection" class="oscillator-section"><div class="oscillator-heading"><strong class="cl-study-title">RSI 14 <output id="rsiChartValue" aria-label="Valor actual del RSI">—</output></strong></div><div id="rsiChart"></div><p id="rsiInterpretation">Esperando RSI...</p><button id="rsiSpeak" type="button" aria-label="Escuchar RSI" title="Escuchar RSI" disabled>🔊</button></div>
 <div id="adxSection" class="oscillator-section" hidden><div class="oscillator-heading"><strong>ADX 14 / +DI / −DI</strong><span id="adxChartValue">—</span></div><div id="adxChart"></div><p id="adxInterpretation">Esperando ADX...</p></div>
