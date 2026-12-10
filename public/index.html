@@ -263,6 +263,15 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection #rsiChartValue{color:#d6a8ff;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #chartSection #volumeLabel{margin-left:7px}
 #chartSection.cl-chart-fullscreen #volumeChart{margin:0}
+
+#clIndicatorDeck{display:none;min-width:0;background:#000;border-top:1px solid #343434}
+#clIndicatorDeck:has(>.oscillator-section:not([hidden])){display:block}
+#chartSection.cl-chart-fullscreen #clIndicatorDeck{flex:0 0 auto}
+#clChartPlotStack #clIndicatorDeck>.oscillator-section{margin:0;padding:4px 0 2px;border-radius:0;border:0}
+#clChartPlotStack #clIndicatorDeck>.oscillator-section:has(~.oscillator-section:not([hidden])){border-bottom:1px solid #2c2c39}
+#clChartTimeLabels{position:absolute;inset:0;pointer-events:none}
+#clChartAttribution{position:absolute;right:3px;top:0;font-size:10px;line-height:22px;color:#b9c1d5;text-decoration:none;pointer-events:auto}
+#clChartAttribution:hover,#clChartAttribution:focus-visible{text-decoration:underline}
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=18"></script>
@@ -270,7 +279,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=65.volume-overlay1"></script>
+<script defer src="app.js?v=65.indicator-deck1"></script>
 <script defer src="demo-trading.js?v=8"></script>
 
 <script defer src="liquidity.js?v=25"></script>
@@ -390,11 +399,14 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <div class="chart-controls chart-help-row"><span id="chartTouchStatus" class="chart-control-note">Desliza las velas y utiliza dos dedos para el zoom.</span></div>
 <div id="clChartViewport"><div id="clChartPlotStack" aria-label="Gráfica e indicadores"><div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
 <div class="volume-section"><div class="volume-heading"><strong>Volumen</strong><span id="volumeLabel">BTC</span></div><p id="volumeInterpretation">Esperando volumen...</p></div>
-<div id="rsiSection" class="oscillator-section"><div class="oscillator-heading"><strong class="cl-study-title">RSI 14 <output id="rsiChartValue" aria-label="Valor actual del RSI">—</output></strong></div><div id="rsiChart"></div><p id="rsiInterpretation">Esperando RSI...</p><button id="rsiSpeak" type="button" aria-label="Escuchar RSI" title="Escuchar RSI" disabled>🔊</button></div>
+<section id="clIndicatorDeck" aria-label="Indicadores activos"><div id="rsiSection" class="oscillator-section"><div class="oscillator-heading"><strong class="cl-study-title">RSI 14 <output id="rsiChartValue" aria-label="Valor actual del RSI">—</output></strong></div><div id="rsiChart"></div><p id="rsiInterpretation">Esperando RSI...</p><button id="rsiSpeak" type="button" aria-label="Escuchar RSI" title="Escuchar RSI" disabled>🔊</button></div>
 <div id="adxSection" class="oscillator-section" hidden><div class="oscillator-heading"><strong>ADX 14 / +DI / −DI</strong><span id="adxChartValue">—</span></div><div id="adxChart"></div><p id="adxInterpretation">Esperando ADX...</p></div>
 <div id="aoSection" class="oscillator-section" hidden><div class="oscillator-heading"><strong>Awesome Oscillator (AO)</strong><span id="aoValue">—</span></div><div id="aoChart"></div><p id="aoInterpretation">Esperando cálculo del AO...</p></div>
 <div id="squeezeSection" class="oscillator-section" hidden><strong>Squeeze Momentum</strong><span id="squeezeValue">—</span><div id="squeezeChart"></div></div>
-</div><div id="clChartTimeStrip" aria-hidden="true"></div></div>
+</section></div>
+<!-- TradingView Lightweight Charts™
+Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
+<div id="clChartTimeStrip"><div id="clChartTimeLabels" aria-hidden="true"></div><a id="clChartAttribution" href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" aria-label="Gráficas de TradingView">TradingView</a></div></div>
 <p id="message" role="status">Cargando datos...</p>
 <details id="clRangeBoxesTools" class="cl-tool-panel"><summary>🟪 Cajas moradas</summary><div id="clRangeBoxesHost" class="cl-tool-content"><p class="cl-notice">Cajas moradas ajustables. Activa el modo edición para moverlas o cambiar sus bordes.</p><div id="clRangeBoxesControls"></div></div></details>
 </div>
@@ -905,7 +917,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   let panelOptions = "", panelQueued = false;
   function activePanels() {
     if (!stack) return [];
-    return [...stack.children].filter(el => !el.hidden &&
+    return [...(document.getElementById('clIndicatorDeck')?.children||[])].filter(el => !el.hidden &&
       el.classList.contains("oscillator-section"));
   }
   function panelName(el) {
