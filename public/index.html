@@ -278,10 +278,12 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clChartHeadingTitle{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;min-width:0}
 #clChartHeadingTitle #clChartAttribution{position:static;font-size:9px;line-height:1.1;white-space:nowrap;pointer-events:auto}
 #clIndicatorDeck>.oscillator-section{position:relative}
-#chartSection #clChartPlotStack :is(.oscillator-section,#priceChartArea)>.cl-study-voice{right:calc(var(--cl-plot-gutter,75px) + 8px);top:34px;z-index:72}
-#chartSection #clChartPlotStack #priceChartArea>.cl-study-voice{top:6px;right:calc(var(--cl-plot-gutter,75px) + 43px)}
-#chartSection #clChartPlotStack .cl-study-voice button{background:#14141ed9;border:1px solid #535166;color:#fff}
-#chartSection #clChartPlotStack .cl-study-voice button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#chartSection #clChartPlotStack :is(.oscillator-section,#priceChartArea)>.cl-study-voice{right:calc(var(--cl-plot-gutter,75px) + 3px);top:auto;bottom:2px;z-index:72;pointer-events:none}
+#chartSection #clChartPlotStack .cl-study-voice[hidden]{display:none!important}
+#chartSection #clChartPlotStack .cl-study-voice button{position:relative;isolation:isolate;width:32px;height:30px;background:transparent;border:0;color:#fff;font-size:11px;pointer-events:auto}
+#chartSection #clChartPlotStack .cl-study-voice button::before{content:"";position:absolute;inset:6px 7px;z-index:-1;border-radius:4px;border:1px solid #535166;background:#14141ed9}
+#chartSection #clChartPlotStack .cl-study-voice button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+#chartSection #clChartPlotStack .cl-study-voice small{background:#14141ed9;color:#eee}
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=18"></script>
