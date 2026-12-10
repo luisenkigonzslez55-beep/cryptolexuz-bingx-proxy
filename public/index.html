@@ -177,7 +177,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection.cl-chart-fullscreen{position:fixed!important;z-index:2147483000;inset:0;width:100%;height:100vh;height:100dvh;height:var(--cl-chart-viewport,100dvh);box-sizing:border-box;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#000!important;display:flex;flex-direction:column;overflow:hidden}
 #chartSection.cl-chart-fullscreen:fullscreen{width:100%;height:100%}
 #chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clGraphContent):not(#clSettingsOverlay),
-#chartSection.cl-chart-fullscreen #clGraphContent>:not(#priceChartArea):not(.oscillator-section):not(.volume-section),
+#chartSection.cl-chart-fullscreen #clGraphContent>:not(#clChartViewport),
 #chartSection.cl-chart-fullscreen .chart-heading small,
 #chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#refresh){display:none!important}
 #chartSection.cl-chart-fullscreen #refresh{display:grid;width:32px;height:32px;font-size:18px}
@@ -218,6 +218,22 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection.cl-chart-fullscreen[data-cl-chart-tools="indicators"] #clFullscreenPatternRow{display:none}
 #chartSection.cl-chart-fullscreen .cl-timeframe-popover{max-width:min(88vw,520px)}
 @media(max-width:360px){#chartSection.cl-chart-fullscreen :is(#clFullscreenSymbol,#clFullscreenPatterns,#clFullscreenIndicators){padding:0 4px;font-size:11px}}
+
+#clChartViewport{min-width:0}
+#clChartPlotStack{min-width:0;overflow-y:auto;overflow-x:hidden;max-height:max(380px,72vh);max-height:max(380px,72dvh);touch-action:pan-y}
+#clChartTimeStrip{position:relative;height:24px;min-height:24px;overflow:hidden;box-sizing:border-box;background:#000;color:#c9d3ee;border-top:1px solid #343434;pointer-events:none;font:11px/22px system-ui}
+#clChartTimeStrip span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-variant-numeric:tabular-nums}
+#chartSection.cl-chart-fullscreen #clGraphContent{overflow:hidden}
+#chartSection.cl-chart-fullscreen #clChartViewport{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden}
+#chartSection.cl-chart-fullscreen #clChartPlotStack{display:flex;flex-direction:column;flex:1 1 0;min-height:0;max-height:none;overscroll-behavior:contain;scrollbar-width:none}
+#chartSection.cl-chart-fullscreen #clChartPlotStack::-webkit-scrollbar{display:none}
+#chartSection.cl-chart-fullscreen #clChartPlotStack>:is(.oscillator-section,.volume-section){flex:0 0 auto;min-width:0;margin:0;padding:4px 0 2px;border-top:1px solid #2c2c39;border-radius:0}
+#clChartPlotStack>:is(.oscillator-section,.volume-section){position:relative}
+#clChartPlotStack :is(.oscillator-heading,.volume-heading){padding-right:52px}
+#clChartPlotStack .cl-study-voice{position:absolute;top:1px;right:5px;z-index:2;display:flex;align-items:center;flex-direction:row-reverse}
+#clChartPlotStack .cl-study-voice button{flex:none;display:grid;place-items:center;margin:0;width:40px;height:32px;padding:0;border-radius:7px;font-size:16px;line-height:1;touch-action:manipulation}
+#clChartPlotStack .oscillator-section>strong{display:inline-block;padding-right:52px}
+#clChartPlotStack .oscillator-section>strong+span{padding-right:44px}
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=18"></script>
@@ -225,7 +241,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=65.fs-osc3"></script>
+<script defer src="app.js?v=65.shared-axis1"></script>
 <script defer src="demo-trading.js?v=8"></script>
 
 <script defer src="liquidity.js?v=25"></script>
@@ -337,12 +353,13 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
 </div></div></div>
 <div class="chart-controls chart-help-row"><span id="chartTouchStatus" class="chart-control-note">Desliza las velas y utiliza dos dedos para el zoom.</span></div>
-<div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
+<div id="clChartViewport"><div id="clChartPlotStack" aria-label="Gráfica e indicadores"><div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
 <div class="volume-section"><div class="volume-heading"><strong>Volumen</strong><span id="volumeLabel">BTC</span></div><div id="volumeChart"></div><p id="volumeInterpretation">Esperando volumen...</p></div>
-<div id="rsiSection" class="oscillator-section"><div class="oscillator-heading"><strong>RSI 14</strong><span id="rsiChartValue">—</span></div><div id="rsiChart"></div><p id="rsiInterpretation">Esperando RSI...</p><button id="rsiSpeak" type="button" disabled>🔊 Escuchar RSI</button></div>
+<div id="rsiSection" class="oscillator-section"><div class="oscillator-heading"><strong>RSI 14</strong><span id="rsiChartValue">—</span></div><div id="rsiChart"></div><p id="rsiInterpretation">Esperando RSI...</p><button id="rsiSpeak" type="button" aria-label="Escuchar RSI" title="Escuchar RSI" disabled>🔊</button></div>
 <div id="adxSection" class="oscillator-section" hidden><div class="oscillator-heading"><strong>ADX 14 / +DI / −DI</strong><span id="adxChartValue">—</span></div><div id="adxChart"></div><p id="adxInterpretation">Esperando ADX...</p></div>
 <div id="aoSection" class="oscillator-section" hidden><div class="oscillator-heading"><strong>Awesome Oscillator (AO)</strong><span id="aoValue">—</span></div><div id="aoChart"></div><p id="aoInterpretation">Esperando cálculo del AO...</p></div>
 <div id="squeezeSection" class="oscillator-section" hidden><strong>Squeeze Momentum</strong><span id="squeezeValue">—</span><div id="squeezeChart"></div></div>
+</div><div id="clChartTimeStrip" aria-hidden="true"></div></div>
 <p id="message" role="status">Cargando datos...</p>
 <details id="clRangeBoxesTools" class="cl-tool-panel"><summary>🟪 Cajas moradas</summary><div id="clRangeBoxesHost" class="cl-tool-content"><p class="cl-notice">Cajas moradas ajustables. Activa el modo edición para moverlas o cambiar sus bordes.</p><div id="clRangeBoxesControls"></div></div></details>
 </div>
@@ -845,14 +862,15 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   const root = document.getElementById('chartSection');
   const graph = document.getElementById('clGraphContent');
   const jump = document.getElementById('clFullscreenPanelJump');
+  const stack = document.getElementById('clChartPlotStack');
   const button = document.getElementById('clChartFullscreen');
   if (!root || !button) return;
   const doc = document.documentElement;
   let active = false, wantedNative = false, queued = false, pendingRange = null;
   let panelOptions = "", panelQueued = false;
   function activePanels() {
-    if (!graph) return [];
-    return [...graph.children].filter(el => !el.hidden &&
+    if (!stack) return [];
+    return [...stack.children].filter(el => !el.hidden &&
       (el.classList.contains("oscillator-section") ||
        (el.classList.contains("volume-section") && el.querySelector("#volumeChart:not([hidden])"))));
   }
@@ -878,12 +896,12 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   }
   const panelObserver=typeof MutationObserver==="function"?new MutationObserver(schedulePanelJump):null;
   jump?.addEventListener("change",()=>{
-    if (!active || !graph) return;
+    if (!active || !stack) return;
     const key=jump.value;
     jump.value="";
-    if (key==="price") {graph.scrollTop=0;return;}
+    if (key==="price") {stack.scrollTop=0;return;}
     const target=activePanels().find(el=>(el.id||"volume")===key);
-    if(target)graph.scrollTop=graph.scrollTop+target.getBoundingClientRect().top-graph.getBoundingClientRect().top;
+    if(target)stack.scrollTop=stack.scrollTop+target.getBoundingClientRect().top-stack.getBoundingClientRect().top;
   });
   const asset = document.getElementById('symbol');
   const assetPicker = document.getElementById('clFullscreenSymbol');
@@ -906,7 +924,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     root.classList.toggle('cl-chart-tools-open', Boolean(kind));
     if (kind) {
       root.dataset.clChartTools = kind;
-      if (graph) graph.scrollTop=0;
+      if (stack) stack.scrollTop=0;
     }
     else delete root.dataset.clChartTools;
     for (const [key, control] of Object.entries(toolButtons)) {
@@ -946,7 +964,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if (!active) return;
     const px = window.visualViewport?.height || window.innerHeight;
     if (px > 0) root.style.setProperty('--cl-chart-viewport', Math.floor(px) + 'px');
-    if (graph?.clientHeight > 0) root.style.setProperty('--cl-full-price-height', graph.clientHeight + 'px');
+    if (stack?.clientHeight > 0) root.style.setProperty('--cl-full-price-height', stack.clientHeight + 'px');
   }
   function resize(saved = range()) {
     if (saved && !pendingRange) pendingRange = saved;
@@ -965,9 +983,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     const saved = range();
     active = wantedNative = true;
     root.classList.add('cl-chart-fullscreen');
-    if (graph) {
-      graph.scrollTop=0;
-      panelObserver?.observe(graph,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
+    if (stack) {
+      stack.scrollTop=0;
+      panelObserver?.observe(stack,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
     }
     schedulePanelJump();
     doc.classList.add('cl-chart-expanded');
@@ -1004,7 +1022,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     closeTimeMenu();
     root.style.removeProperty('--cl-chart-viewport');
     root.style.removeProperty('--cl-full-price-height');
-    if (graph) graph.scrollTop=0;
+    if (stack) stack.scrollTop=0;
     button.setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-label', 'Ampliar gráfica');
     button.title = 'Ampliar gráfica';
