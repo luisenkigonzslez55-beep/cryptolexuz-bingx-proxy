@@ -169,9 +169,9 @@ body.cl-theme-open{overflow:hidden}
 </style>
 <style>
 /* Pantalla completa de la gráfica: mismo gráfico y datos, otra vista. */
-#clChartFullscreen{position:absolute;z-index:91;right:10px;bottom:28px;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;background:transparent;color:#fff;filter:drop-shadow(0 1px 2px #000);cursor:pointer;touch-action:manipulation}
+#clChartActionBar #clChartFullscreen{flex:0 0 auto;cursor:pointer;touch-action:manipulation}
 #clChartFullscreen:focus-visible{outline:2px solid #fff;outline-offset:-3px}
-#clChartFullscreen svg{width:23px;height:23px;pointer-events:none}
+#clChartFullscreen svg{width:18px;height:18px;pointer-events:none}
 #clChartFullscreen[aria-pressed="false"] .cl-expand-off,#clChartFullscreen[aria-pressed="true"] .cl-expand-on{display:none}
 html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-behavior:none}
 #chartSection.cl-chart-fullscreen{position:fixed!important;z-index:2147483000;inset:0;width:100%;height:100vh;height:100dvh;height:var(--cl-chart-viewport,100dvh);box-sizing:border-box;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#000!important;display:flex;flex-direction:column;overflow:hidden}
@@ -179,9 +179,9 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clGraphContent):not(#clSettingsOverlay),
 #chartSection.cl-chart-fullscreen #clGraphContent>:not(#clChartViewport),
 #chartSection.cl-chart-fullscreen .chart-heading small,
-#chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#refresh){display:none!important}
-#chartSection.cl-chart-fullscreen #refresh{display:grid;width:32px;height:32px;font-size:18px}
-@media(max-width:360px){#chartSection.cl-chart-fullscreen :is(#refresh,#clChartSettings){width:28px;height:30px}}
+#chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#refresh):not(#clChartFullscreen){display:none!important}
+#chartSection.cl-chart-fullscreen :is(#refresh,#clChartFullscreen){display:grid;width:32px;height:32px;font-size:18px}
+@media(max-width:360px){#chartSection.cl-chart-fullscreen :is(#refresh,#clChartSettings,#clChartFullscreen){width:28px;height:30px}}
 #chartSection.cl-chart-fullscreen .cl-chart-action-right{flex:0 0 auto}
 #chartSection.cl-chart-fullscreen #clChartSettings{width:34px;height:34px;font-size:17px}
 #chartSection.cl-chart-fullscreen>#clSettingsOverlay{z-index:20000}
@@ -275,8 +275,6 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clChartAttribution:hover,#clChartAttribution:focus-visible{text-decoration:underline}
 
 /* Buttons stay on the plotting surface, not on the numeric scales. */
-#chartSection #clChartTimeStrip>#clChartFullscreen{right:0;bottom:0;width:44px;height:100%;border-left:1px solid #343434;border-radius:0;background:#15141e;pointer-events:auto;filter:none}
-#chartSection #clChartTimeStrip>#clChartFullscreen svg{width:16px;height:16px}
 #clChartHeadingTitle{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;min-width:0}
 #clChartHeadingTitle #clChartAttribution{position:static;font-size:9px;line-height:1.1;white-space:nowrap;pointer-events:auto}
 #clIndicatorDeck>.oscillator-section{position:relative}
@@ -394,7 +392,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
     <button id="clFullscreenPatterns" type="button" aria-expanded="false" aria-controls="clFullscreenPatternRow">Patrones</button>
     <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
   </div>
-  <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
+  <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
 </div>
 <label id="clInternalIntervalField" hidden><select aria-label="Temporalidad" id="interval"><option value="1m">1 minuto</option><option value="3m">3 minutos</option><option value="5m">5 minutos</option><option value="15m" selected>15 minutos</option><option value="30m">30 minutos</option><option value="1h">1 hora</option><option value="2h">2 horas</option><option value="4h">4 horas</option><option value="6h">6 horas</option><option value="8h">8 horas</option><option value="12h">12 horas</option><option value="1d">1 día</option><option value="3d">3 días</option><option value="1w">1 semana</option><option value="1M">1 mes</option></select></label>
 <div class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><button class="cl-chip" type="button" data-chart-view="coin">Info de la moneda</button><button class="cl-chip" type="button" data-chart-view="info">Información</button></div>
@@ -418,7 +416,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 </section></div>
 <!-- TradingView Lightweight Charts™
 Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
-<div id="clChartTimeStrip"><div id="clChartTimeLabels" aria-hidden="true"></div><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div></div>
+<div id="clChartTimeStrip"><div id="clChartTimeLabels" aria-hidden="true"></div></div></div>
 <p id="message" role="status">Cargando datos...</p>
 <details id="clRangeBoxesTools" class="cl-tool-panel"><summary>🟪 Cajas moradas</summary><div id="clRangeBoxesHost" class="cl-tool-content"><p class="cl-notice">Cajas moradas ajustables. Activa el modo edición para moverlas o cambiar sus bordes.</p><div id="clRangeBoxesControls"></div></div></details>
 </div>
