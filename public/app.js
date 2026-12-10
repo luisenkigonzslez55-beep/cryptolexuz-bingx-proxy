@@ -332,9 +332,9 @@
       bottomFillColor1:'rgba(202,23,52,.72)',bottomFillColor2:'rgba(245,37,65,.93)',
       priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false
     });
-    area.createPriceLine({price:0,color:'#5b5a64',lineWidth:1,axisLabelVisible:false});
+    area.createPriceLine({price:0,color:'#ffffff',lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:false});
     const dif=chart.addLineSeries({visible:false,priceLineVisible:false,lastValueVisible:false});
-    const signal=chart.addLineSeries({color:'#f6f6f6',lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+    const signal=chart.addLineSeries({color:'#b9c3d2',lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
     return [dif,signal,area];
   }
 
