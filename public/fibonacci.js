@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ — FIBONACCI.JS V17
+ CRYPTOLEXUZ — FIBONACCI.JS V18
 
  Compatible con:
  - Lightweight Charts 4.2.2
@@ -23,7 +23,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzFibonacci?.version === "17") {
+  if (window.CryptolexuzFibonacci?.version === "18") {
     return;
   }
 
@@ -156,15 +156,9 @@
 
   function mountAutoLevelSettings(host) {
     if (!host) return;
-    const group = document.createElement("details");
-    group.className = "cl-tool-panel";
-    const summary = document.createElement("summary");
-    summary.textContent = "Fibonacci · niveles del retroceso";
-    group.appendChild(summary);
     const body = document.createElement("div");
-    body.style.cssText = "padding:8px 10px";
-    group.appendChild(body);
-    host.appendChild(group);
+    body.className = "cl-fib-level-content";
+    host.appendChild(body);
     function render() {
       body.replaceChildren();
       const note = document.createElement("p");
@@ -2202,7 +2196,7 @@
   load();
 
   window.CryptolexuzFibonacci = {
-    version: "17",
+    version: "18",
 
     attach,
     redraw,
@@ -2335,6 +2329,6 @@
   }
 
   console.info(
-    "CRYPTOLEXUZ — Fibonacci V17 cargado"
+    "CRYPTOLEXUZ — Fibonacci V18 cargado"
   );
 })();
