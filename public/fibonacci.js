@@ -114,11 +114,13 @@
   const AUTO_DEFAULTS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 0.88, 1];
   const BOX_RATIOS = [0.618, 0.786];
   let showInterestZone = true;
+  let labelSide = "right";
   let suppressed = new Set();
   let added = [];
   try {
     const prefs = JSON.parse(localStorage.getItem(AUTO_LEVELS_KEY) || "{}");
     showInterestZone = prefs.showInterestZone !== false;
+    labelSide = prefs.labelSide === "left" ? "left" : "right";
     added = Array.isArray(prefs.added) ? [...new Set(prefs.added.filter(ratio =>
       Number.isFinite(ratio) && ratio > 0 && ratio < 1 && !AUTO_DEFAULTS.includes(ratio)
     ))].slice(0, 8) : [];
@@ -132,7 +134,7 @@
   }
 
   function saveAutoLevels() {
-    try { localStorage.setItem(AUTO_LEVELS_KEY, JSON.stringify({ suppressed: [...suppressed], added, showInterestZone })); }
+    try { localStorage.setItem(AUTO_LEVELS_KEY, JSON.stringify({ suppressed: [...suppressed], added, showInterestZone, labelSide })); }
     catch (_) {}
     redraw();
   }
@@ -167,6 +169,21 @@
       note.textContent = "Activa los niveles que quieres ver. La zona de interés se mantiene entre 0,618 y 0,786.";
       body.appendChild(note);
       addAutoZoneControl(body);
+      const sideLabel = document.createElement("label");
+      sideLabel.className = "cl-settings-check";
+      sideLabel.textContent = "Lado de las etiquetas";
+      const selector = document.createElement("select");
+      selector.setAttribute("aria-label", "Lado de las etiquetas de Fibonacci");
+      for (const [value, name] of [["right", "Derecha"], ["left", "Izquierda"]]) {
+        const opt = document.createElement("option"); opt.value = value; opt.textContent = name; selector.appendChild(opt);
+      }
+      selector.value = labelSide;
+      selector.addEventListener("change", () => {
+        labelSide = selector.value === "left" ? "left" : "right";
+        saveAutoLevels();
+      });
+      sideLabel.appendChild(selector);
+      body.appendChild(sideLabel);
       const list = document.createElement("div");
       list.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px";
       for (const ratio of autoRatios()) {
@@ -845,10 +862,11 @@
     return Number.isFinite(time) && Number.isFinite(price) ? { time, price, logical } : null;
   }
 
-  function horizontalBounds(result, maxRight) {
+  function horizontalBounds(result, maxRight, minLeft = 3, minSpan = 32) {
     const a = coordinateForTime(result.a.time), b = coordinateForTime(result.b.time);
-    const left = Math.min(maxRight - 32, Math.max(3, a ?? 3));
-    return { left, right: Math.min(maxRight, Math.max(left + 32, b ?? maxRight)) };
+    const span = Math.min(minSpan, maxRight - minLeft);
+    const left = Math.min(maxRight - span, Math.max(minLeft, a ?? minLeft));
+    return { left, right: Math.min(maxRight, Math.max(left + span, b ?? maxRight)) };
   }
 
   function mountAnchorHandles(area) {
@@ -980,7 +998,7 @@
     return BOX_PRICE_FORMAT.get(precision).format(value);
   }
 
-  function drawInnerBoxLabels(ctx, entries, box, chartHeight, rising) {
+  function drawInnerBoxLabels(ctx, entries, box, chartHeight, rising, onLeft) {
     const yTop = Math.max(0, box.top), yBottom = Math.min(chartHeight, box.bottom);
     const maxWidth = box.right - box.left - 6, room = yBottom - yTop - 2;
     if (!(maxWidth > 6 && room >= 9)) return;
@@ -999,7 +1017,9 @@
       labels.forEach(({ text, y }, i) => {
         const atTop = Math.abs(y - box.top) < Math.abs(y - box.bottom);
         const w = widths[i];
-        const x = box.right - 3 - w - (sideBySide && i === 0 ? widths[1] + 3 : 0);
+        const x = onLeft
+          ? box.left + 3 + (sideBySide && i === 1 ? widths[0] + 3 : 0)
+          : box.right - 3 - w - (sideBySide && i === 0 ? widths[1] + 3 : 0);
         const top = sideBySide ? yTop + (yBottom - yTop - badgeHeight) / 2
           : atTop ? yTop + 1 : yBottom - badgeHeight - 1;
         ctx.strokeStyle = rising ? "#99e9bc" : "#ffabc1";
@@ -1027,9 +1047,12 @@
       const price = priceAt(result.b.price, result.a.price, value);
       return ctx.measureText(textOf({ value, price })).width + 8;
     }));
-    const bound = edge - labelWidth - 9;
-    if (bound < 50) { ctx.restore(); return null; }
-    const { left, right } = horizontalBounds(result, bound);
+    const onLeft = labelSide === "left";
+    const bound = onLeft ? edge : edge - labelWidth - 9;
+    const start = onLeft ? labelWidth + 9 : 3;
+    if (bound - start < 45) { ctx.restore(); return null; }
+    const { left, right } = horizontalBounds(result, bound, start, onLeft && showInterestZone ? 64 : 32);
+    const axisX = onLeft ? left : right, labelX = axisX + (onLeft ? -5 : 5);
     const boxY = result.box.map(price => candle.priceToCoordinate(price));
     let box = null, badges = [];
     if (showInterestZone && boxY.every(Number.isFinite)) {
@@ -1048,29 +1071,26 @@
       ctx.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
     }
 
-    ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.lineWidth = 1;
+    ctx.textAlign = onLeft ? "right" : "left"; ctx.textBaseline = "middle"; ctx.lineWidth = 1;
     const visible = result.levels.map(l => ({ l, pos: candle.priceToCoordinate(l.price) }))
       .filter(item => Number.isFinite(item.pos) && item.pos >= 0 && item.pos <= height)
       .sort((a, b) => a.pos - b.pos);
-    const axisLabels = visible.filter(({l}) => !isBoxLevel(l.value));
-    const step = Math.min(13, (height - 16) / Math.max(1, axisLabels.length - 1));
+    const step = Math.min(13, (height - 16) / Math.max(1, visible.length - 1));
     let previous = 8 - step, index = 0;
     visible.forEach(({ l, pos }) => {
       ctx.strokeStyle = l.color; ctx.fillStyle = l.color;
+      ctx.lineWidth = isBoxLevel(l.value) ? 1.35 : 1;
       ctx.beginPath(); ctx.moveTo(left, pos); ctx.lineTo(right, pos); ctx.stroke();
-      if (isBoxLevel(l.value)) {
-        ctx.fillText(formatLevel(l.value), left, Math.max(8, pos - 6));
-        return;
-      }
-      const nextY = Math.min(height - 8 - step * (axisLabels.length - 1 - index), Math.max(pos, previous + step, 8));
+      ctx.lineWidth = 1;
+      const nextY = Math.min(height - 8 - step * (visible.length - 1 - index), Math.max(pos, previous + step, 8));
       if (Math.abs(nextY - pos) > 2) {
-        ctx.beginPath(); ctx.moveTo(right, pos); ctx.lineTo(right + 4, nextY); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(axisX, pos); ctx.lineTo(axisX + (onLeft ? -4 : 4), nextY); ctx.stroke();
       }
-      ctx.fillText(textOf(l), right + 5, nextY);
+      ctx.fillText(textOf(l), labelX, nextY);
       previous = nextY;
       index++;
     });
-    if (box) drawInnerBoxLabels(ctx, badges, box, height, result.rising);
+    if (box) drawInnerBoxLabels(ctx, badges, box, height, result.rising, onLeft);
     ctx.restore();
     return { left, right };
   }
