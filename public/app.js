@@ -509,7 +509,7 @@
     }
   }
 
-  function chartOptions(height){return {width:Math.max(300,$('chart')?.clientWidth||300),height,layout:{background:{type:'solid',color:'#000000'},textColor:'#c9d3ee',fontSize:priceLabelSize()},grid:{vertLines:{color:'#141414'},horzLines:{color:'#141414'}},rightPriceScale:{borderColor:'#343434',minimumWidth:65},timeScale:{visible:false,borderColor:'#343434',timeVisible:true,secondsVisible:false,rightOffset:5,barSpacing:9,minBarSpacing:2},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:true}};}
+  function chartOptions(height){return {width:Math.max(300,$('chart')?.clientWidth||300),height,layout:{attributionLogo:false,background:{type:'solid',color:'#000000'},textColor:'#c9d3ee',fontSize:priceLabelSize()},grid:{vertLines:{color:'#141414'},horzLines:{color:'#141414'}},rightPriceScale:{borderColor:'#343434',minimumWidth:65},timeScale:{visible:false,borderColor:'#343434',timeVisible:true,secondsVisible:false,rightOffset:5,barSpacing:9,minBarSpacing:2},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:true}};}
   function range(){try{const r=charts.price?.timeScale().getVisibleLogicalRange();return Number.isFinite(r?.from)&&Number.isFinite(r?.to)?{from:r.from,to:r.to}:null;}catch{return null;}}
   function restore(r){if(!r||!charts.price)return;try{charts.price.timeScale().setVisibleLogicalRange(r);}catch{}}
   function resetView(){if(!charts.price||!rows.length)return;restore({from:Math.max(0,rows.length-50),to:rows.length+3});}
@@ -546,10 +546,10 @@
     requestAnimationFrame(()=>{timelineQueued=false;renderSharedTimeline();});
   }
   function renderSharedTimeline(){
-    const strip=$('clChartTimeStrip'), chart=charts.price, r=range();
+    const strip=$('clChartTimeLabels'), chart=charts.price, r=range();
     if(!strip||!chart||!strip.clientWidth)return;
     const scale=chart.timeScale();
-    const width=$('chart').clientWidth-chart.priceScale('right').width();
+    const width=$('chart').clientWidth-Math.max(65,chart.priceScale('right').width());
     const requiredWidth=chart.priceScale('right').width();
     // A longer indicator value must never push its candles out of alignment.
     for(const name of Object.keys(panelTimelines)){
