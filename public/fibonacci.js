@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ — FIBONACCI.JS V11
+ CRYPTOLEXUZ — FIBONACCI.JS V12
 
  Compatible con:
  - Lightweight Charts 4.2.2
@@ -23,7 +23,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzFibonacci?.version === "11") {
+  if (window.CryptolexuzFibonacci?.version === "12") {
     return;
   }
 
@@ -1637,11 +1637,10 @@
 
     const area = $("priceChartArea");
 
-    const host =
-      $("clFibonacciHost") ||
-      $("chartSection");
+    automaticButton = $("fibAuto");
+    automaticStatus = $("fibAutoStatus");
 
-    if (!area || !host) {
+    if (!area || !automaticButton) {
       return;
     }
 
@@ -1669,20 +1668,14 @@
       area.appendChild(canvas);
     }
 
-    $("fibFallback")?.remove();
-    automaticButton = makeButton("Retroceso automático", "fibAuto", host, () => {
+    automaticButton.disabled = false;
+    automaticButton.addEventListener("click", () => {
       automatic = !automatic;
       automaticButton.setAttribute("aria-pressed", String(automatic));
       automaticButton.classList.toggle("active", automatic);
+      if (automaticStatus) automaticStatus.hidden = !automatic;
       redraw();
     });
-    automaticButton.setAttribute("aria-pressed", "false");
-    addAutoZoneControl(host);
-    automaticStatus = document.createElement("p");
-    automaticStatus.style.cssText = "font:12px system-ui;color:#b9a5d1";
-    automaticStatus.setAttribute("role", "status");
-    automaticStatus.textContent = "Pulsa para mostrar el retroceso automático.";
-    host.appendChild(automaticStatus);
     if (window.ResizeObserver) {
       resizeObserver = new ResizeObserver(redraw);
       resizeObserver.observe(area);
@@ -1931,7 +1924,7 @@
   load();
 
   window.CryptolexuzFibonacci = {
-    version: "11",
+    version: "12",
 
     attach,
     redraw,
@@ -2063,6 +2056,6 @@
   }
 
   console.info(
-    "CRYPTOLEXUZ — Fibonacci V11 cargado"
+    "CRYPTOLEXUZ — Fibonacci V12 cargado"
   );
 })();
