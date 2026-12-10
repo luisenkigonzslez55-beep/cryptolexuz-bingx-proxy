@@ -656,55 +656,59 @@
     return result;
   }
   function detectSweeps(data){const result=[];for(let i=20;i<data.length-1;i++){const previous=data.slice(i-20,i),high=Math.max(...previous.map(c=>c.high)),low=Math.min(...previous.map(c=>c.low));if(data[i].high>high&&data[i].close<high)result.push({time:data[i].time,position:'aboveBar',color:C.red,shape:'arrowDown',text:'Barrido ↑'});if(data[i].low<low&&data[i].close>low)result.push({time:data[i].time,position:'belowBar',color:C.green,shape:'arrowUp',text:'Barrido ↓'});}return result.slice(-25);}
+  function deriveKeyLevels(candles,current,enabled){
+    if(candles.length<9||!(current>0)||(!enabled.support&&!enabled.resistance))return [];
+    const typicalRange=atr(candles)??0;
+    const tolerance=Math.max(current*.0005,typicalRange*.25);
+    const requiredGap=Math.max(current*.00025,typicalRange*.15);
+    const minReaction=Math.max(typicalRange*2,current*.005);
+    const swings=detectPivots(candles,candles.length*2);
+    const pool=[];
+    const rank=(a,b)=>b.touches-a.touches||Number(b.rejection)-Number(a.rejection)||
+      Math.abs(a.price-current)-Math.abs(b.price-current);
+    for(const [control,type,label,color] of [
+      ['support','low','Soporte',C.green],['resistance','high','Resistencia',C.red]
+    ]){
+      if(!enabled[control])continue;
+      const groups=[];
+      for(const swing of swings.filter(item=>item.type===type).sort((a,b)=>a.price-b.price)){
+        let group=groups.at(-1);
+        if(!group||swing.price-group.low>tolerance){
+          group={low:swing.price,high:swing.price,touches:0,total:0,recentReaction:0};
+          groups.push(group);
+        }
+        group.high=swing.price;group.touches++;group.total+=swing.price;
+        if(swing.index>=candles.length-60){
+          const closes=candles.slice(swing.index,swing.index+5).map(c=>c.close);
+          const reaction=type==='high'?swing.price-Math.min(...closes):Math.max(...closes)-swing.price;
+          group.recentReaction=Math.max(group.recentReaction,reaction);
+        }
+      }
+      const candidates=groups.filter(g=>type==='low'?g.high<current:g.low>current);
+      const strongestRejection=candidates.reduce((max,g)=>Math.max(max,g.recentReaction),0);
+      pool.push(...candidates.map(g=>({...g,price:g.total/g.touches,control,label,color,
+        rejection:g.recentReaction>=minReaction&&g.recentReaction===strongestRejection})));
+    }
+    const picked=[];
+    // Compare band edges, not just average prices; never let a duplicate cover a stronger zone.
+    for(const zone of pool.sort(rank)){
+      if(picked.filter(other=>other.control===zone.control).length>=3)continue;
+      if(picked.some(other=>Math.max(zone.low,other.low)-Math.min(zone.high,other.high)<requiredGap))continue;
+      picked.push(zone);
+    }
+    return ['support','resistance'].flatMap(control=>{
+      const group=picked.filter(z=>z.control===control);
+      const strongest=group[0]?.touches>=2?group[0]:null;
+      return group.sort((a,b)=>Math.abs(a.price-current)-Math.abs(b.price-current)).map((zone,index)=>({
+        ...zone,title:zone.label+' '+(index+1),strong:zone===strongest
+      }));
+    });
+  }
   function updateLevels(){
     if(!series.price)return;
-    const candles=closed(rows,selection().tf);
     const current=rows.at(-1)?.close;
-    const levels=[];
-    if(candles.length>=9&&current>0){
-      const typicalRange=atr(candles)??0;
-      const tolerance=Math.max(current*0.0005,typicalRange*0.25);
-      const swings=detectPivots(candles,candles.length*2);
-      for(const [control,type,label,color] of [
-        ['support','low','Soporte',C.green],
-        ['resistance','high','Resistencia',C.red]
-      ]){
-        if(!prefs.indicators[control])continue;
-        const groups=[];
-        for(const swing of swings.filter(item=>item.type===type).sort((a,b)=>a.price-b.price)){
-          let group=groups.at(-1);
-          if(!group||swing.price-group.low>tolerance){
-            group={low:swing.price,high:swing.price,touches:0,total:0,recentReaction:0};
-            groups.push(group);
-          }
-          group.high=swing.price;
-          group.touches++;
-          group.total+=swing.price;
-          if(swing.index>=candles.length-60){
-            const closes=candles.slice(swing.index,swing.index+5).map(candle=>candle.close);
-            const reaction=type==='high'
-              ? swing.price-Math.min(...closes)
-              : Math.max(...closes)-swing.price;
-            group.recentReaction=Math.max(group.recentReaction,reaction);
-          }
-        }
-        const candidates=groups
-          .filter(group=>type==='low'?group.high<current:group.low>current)
-          .map(group=>({...group,price:group.total/group.touches}));
-        candidates.sort((a,b)=>b.touches-a.touches||Math.abs(a.price-current)-Math.abs(b.price-current));
-        const selected=candidates.slice(0,3);
-        const strongest=selected[0]?.touches>=2?selected[0]:null;
-        const recentRejection=candidates.reduce((best,group)=>
-          !best||group.recentReaction>best.recentReaction?group:best,null);
-        if(recentRejection&&recentRejection.recentReaction>=Math.max(typicalRange*2,current*.005)&&!selected.includes(recentRejection)){
-          selected.splice(2,1,recentRejection);
-        }
-        selected.sort((a,b)=>Math.abs(a.price-current)-Math.abs(b.price-current));
-        selected.forEach((group,index)=>levels.push({
-          ...group,title:label+' '+(index+1),color,strong:group===strongest,rejection:group===recentRejection&&group.recentReaction>=Math.max(typicalRange*2,current*.005)
-        }));
-      }
-    }
+    const levels=prefs.indicators.support||prefs.indicators.resistance
+      ?deriveKeyLevels(closed(rows,selection().tf),current,prefs.indicators):[];
     const signature=JSON.stringify(levels);
     if(signature!==levelSignature){
       levelSignature=signature;
@@ -713,7 +717,7 @@
       levelLines.length=0;
       for(const level of levels)levelLines.push(series.price.createPriceLine({
         price:level.price,color:level.color,
-        lineVisible:false,lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true
+        lineVisible:false,lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:false
       }));
       scheduleOverlay();
     }
@@ -831,14 +835,30 @@
     ctx.beginPath();
     ctx.rect(0,0,paneWidth,height);
     ctx.clip();
-    for(const level of keyLevels){
-      const top=series.price.priceToCoordinate(level.high);
-      const bottom=series.price.priceToCoordinate(level.low);
+    const weight=Number(prefs.options.bandWidth)||1;
+    const visible=keyLevels.map((level,index)=>{
+      const top=series.price.priceToCoordinate(level.high), bottom=series.price.priceToCoordinate(level.low);
       const average=series.price.priceToCoordinate(level.price);
-      if(![top,bottom,average].every(Number.isFinite))continue;
-      const width=Number(prefs.options.bandWidth)||1;
-      const thickness=Math.max(6,Math.abs(bottom-top)*width);
-      const y=(top+bottom-thickness)/2;
+      if(![top,bottom,average].every(Number.isFinite))return null;
+      const thickness=Math.max(6,Math.abs(bottom-top)*weight), y=(top+bottom-thickness)/2;
+      return {level,index,average,thickness,y};
+    }).filter(box=>box&&box.y<height&&box.y+box.thickness>0);
+    visible.sort((a,b)=>Number(b.level.strong)-Number(a.level.strong)||
+      b.level.touches-a.level.touches||Number(b.level.rejection)-Number(a.level.rejection)||a.index-b.index);
+    const drawn=[], labels=[];
+    const labelGap=priceLabelSize()+7;
+    for(const box of visible){
+      const lo=Math.max(0,box.y),hi=Math.min(height,box.y+box.thickness);
+      if(drawn.some(other=>lo<other.hi+2&&hi>other.lo-2))continue;
+      drawn.push({...box,lo,hi});
+      if(box.average>=0&&box.average<height&&labels.every(other=>Math.abs(other.average-box.average)>=labelGap))labels.push(box);
+    }
+    const showing=new Set(labels.map(box=>box.index));
+    for(const [index,line] of levelLines.entries()){
+      const show=showing.has(index);
+      if(line.options().axisLabelVisible!==show)line.applyOptions({axisLabelVisible:show});
+    }
+    for(const {level,average,thickness,y} of drawn){
       const contrast=prefs.options.bandPalette==='contrast';
       ctx.fillStyle=contrast?(level.color===C.green?C.blue:C.orange):level.color;
       ctx.globalAlpha=(level.strong?.62:.43)*Math.max(.15,Math.min(1,Number(prefs.options.bandOpacity)/100||.65));
