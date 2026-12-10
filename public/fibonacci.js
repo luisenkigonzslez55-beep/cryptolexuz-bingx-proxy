@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ — FIBONACCI.JS V13
+ CRYPTOLEXUZ — FIBONACCI.JS V14
 
  Compatible con:
  - Lightweight Charts 4.2.2
@@ -23,7 +23,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzFibonacci?.version === "13") {
+  if (window.CryptolexuzFibonacci?.version === "14") {
     return;
   }
 
@@ -102,9 +102,7 @@
       if (validPair(pair)) adjusted.set(key, pair);
     }
   } catch (_) {}
-  let editing = false;
   let anchorDrag = null;
-  let adjustControl = null;
   let resetControl = null;
   let chartArea = null;
   const anchorHandles = Object.create(null);
@@ -786,19 +784,8 @@
     return Number.isFinite(time) && Number.isFinite(price) ? { time, price, logical } : null;
   }
 
-  function setAnchorMode(value) {
-    editing = value;
-    if (!value) anchorDrag = null;
-    adjustControl?.setAttribute("aria-pressed", String(editing));
-    if (adjustControl) adjustControl.textContent = editing ? "Listo" : "Ajustar";
-    redraw();
-  }
-
   function horizontalBounds(result, maxRight) {
     const a = coordinateForTime(result.a.time), b = coordinateForTime(result.b.time);
-    if (!editing && !result.manual) return {
-      left: Math.min(maxRight * 0.30, Math.max(3, a ?? 3)), right: maxRight
-    };
     const left = Math.min(maxRight - 32, Math.max(3, a ?? 3));
     return { left, right: Math.min(maxRight, Math.max(left + 32, b ?? maxRight)) };
   }
@@ -820,7 +807,7 @@
       area.appendChild(handle);
       anchorHandles[corner] = handle;
       handle.addEventListener("pointerdown", event => {
-        if (!editing || anchorDrag || (event.button !== undefined && event.button !== 0)) return;
+        if (!automatic || anchorDrag || (event.button !== undefined && event.button !== 0)) return;
         const result = autoResult();
         if (!result) return;
         event.stopPropagation();
@@ -869,7 +856,7 @@
       handle.addEventListener("lostpointercapture", event => finish(event, false));
       handle.addEventListener("click", event => event.stopPropagation());
       handle.addEventListener("keydown", event => {
-        if (!editing || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+        if (!automatic || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
         const result = autoResult();
         if (!result) return;
         event.preventDefault();
@@ -894,14 +881,10 @@
   }
 
   function renderAnchorHandles(result, width, height, plot) {
-    if (adjustControl) {
-      adjustControl.hidden = !automatic;
-      adjustControl.disabled = !result;
-    }
     if (resetControl) resetControl.hidden = !automatic || !adjusted.has(currentKey());
     const right = width - (Number(chart.priceScale?.("right")?.width?.()) || 0);
     for (const [corner, node] of Object.entries(anchorHandles)) {
-      node.hidden = !editing || !result || !plot || right < 60 || height < 64;
+      node.hidden = !automatic || !result || !plot || right < 60 || height < 64;
       if (node.hidden) continue;
       const upper = corner.startsWith("top");
       const point = result[upper === result.rising ? "b" : "a"];
@@ -1211,9 +1194,8 @@
     const plot = result ? paintAutomatic(ctx, result, width, height) : null;
     renderAnchorHandles(result, width, height, plot);
     const message = !automatic ? "Pulsa para mostrar el retroceso automático."
-      : editing && result ? "Arrastra una esquina para ajustar precio o tiempo. Toca fuera para terminar."
       : result?.manual ? (result.rising ? "Fibonacci alcista ajustado." : "Fibonacci bajista ajustado.")
-      : result ? (result.rising ? "Zona de interés alcista." : "Zona de interés bajista.")
+      : result ? (result.rising ? "Zona de interés alcista. Arrastra una cruz si quieres ajustarla." : "Zona de interés bajista. Arrastra una cruz si quieres ajustarla.")
       : "Esperando un impulso confirmado en las velas cerradas.";
     if (automaticStatus && automaticStatus.textContent !== message) automaticStatus.textContent = message;
     ctx.restore();
@@ -1821,7 +1803,6 @@
 
     automaticButton = $("fibAuto");
     automaticStatus = $("fibAutoStatus");
-    adjustControl = $("fibAdjust");
     resetControl = $("fibReset");
 
     if (!area || !automaticButton) {
@@ -1853,21 +1834,15 @@
     }
 
     mountAnchorHandles(area);
-    document.addEventListener("pointerdown", event => {
-      if (!editing || anchorDrag) return;
-      const target = event.target;
-      if ([automaticButton, adjustControl, resetControl, ...Object.values(anchorHandles)].some(node => node === target || node?.contains?.(target))) return;
-      setAnchorMode(false);
-    });
-    adjustControl?.addEventListener("click", () => { if (autoResult()) setAnchorMode(!editing); });
     resetControl?.addEventListener("click", () => {
       saveAdjusted(currentKey(), null);
-      setAnchorMode(false);
+      anchorDrag = null;
+      redraw();
     });
     automaticButton.disabled = false;
     automaticButton.addEventListener("click", () => {
       automatic = !automatic;
-      if (!automatic) setAnchorMode(false);
+      if (!automatic) anchorDrag = null;
       automaticButton.setAttribute("aria-pressed", String(automatic));
       automaticButton.classList.toggle("active", automatic);
       if (automaticStatus) automaticStatus.hidden = !automatic;
@@ -1894,7 +1869,7 @@
         () => {
           if (latestContext !== currentKey()) {
             latestContext = null;
-            setAnchorMode(false);
+            anchorDrag = null;
           }
           redraw();
         }
@@ -2124,7 +2099,7 @@
   load();
 
   window.CryptolexuzFibonacci = {
-    version: "13",
+    version: "14",
 
     attach,
     redraw,
@@ -2256,6 +2231,6 @@
   }
 
   console.info(
-    "CRYPTOLEXUZ — Fibonacci V13 cargado"
+    "CRYPTOLEXUZ — Fibonacci V14 cargado"
   );
 })();
