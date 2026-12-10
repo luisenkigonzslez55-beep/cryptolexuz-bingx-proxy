@@ -53,7 +53,7 @@
 .cl-chart-trade-line--liquidation{--line-color:#ffe15a;border-top-style:dashed}
 .cl-chart-trade-line--tp{--line-color:#19c784}.cl-chart-trade-line--sl{--line-color:#fa5269}
 .cl-chart-current-price{--line-color:#fff;border-top-style:dotted;z-index:5}
-.cl-chart-current-price span{position:absolute;right:2px;top:-12px;padding:3px 5px;border-radius:4px;background:#fff;color:#111;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
+.cl-chart-current-price span{position:absolute;right:2px;top:-12px;padding:3px 5px;border-radius:4px;background:transparent;color:#f5f7fb;text-shadow:0 1px 2px #000,0 0 3px #000;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
 body.cl-trade-sheet-open{overflow:hidden}
 @media(min-width:769px){.cl-trade-dock{bottom:calc(82px + env(safe-area-inset-bottom));left:auto;right:18px;width:min(420px,40vw);padding:0;background:none}.cl-trade-dock button{min-height:46px}}
 
