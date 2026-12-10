@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ — FIBONACCI.JS V16
+ CRYPTOLEXUZ — FIBONACCI.JS V17
 
  Compatible con:
  - Lightweight Charts 4.2.2
@@ -23,7 +23,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzFibonacci?.version === "16") {
+  if (window.CryptolexuzFibonacci?.version === "17") {
     return;
   }
 
@@ -984,81 +984,97 @@
     return BOX_PRICE_FORMAT.get(precision).format(value);
   }
 
+  function drawInnerBoxLabels(ctx, entries, box, chartHeight, rising) {
+    const yTop = Math.max(0, box.top), yBottom = Math.min(chartHeight, box.bottom);
+    const maxWidth = box.right - box.left - 6, room = yBottom - yTop - 2;
+    if (!(maxWidth > 6 && room >= 9)) return;
+    const labels = entries.filter(entry => entry.y >= 0 && entry.y <= chartHeight).sort((a,b) => a.y-b.y);
+    if (!labels.length) return;
+
+    for (const size of [11, 10, 9, 8]) {
+      ctx.font = "bold " + size + "px system-ui";
+      const badgeHeight = size + 1;
+      const widths = labels.map(label => Math.ceil(ctx.measureText(label.text).width) + 8);
+      if (widths.some(w => w > maxWidth) || badgeHeight > room) continue;
+      const stacked = labels.length === 1 || room >= labels.length * badgeHeight + 1;
+      const sideBySide = labels.length === 2 && !stacked && widths[0] + widths[1] + 3 <= maxWidth;
+      if (!stacked && !sideBySide) continue;
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      labels.forEach(({ text, y }, i) => {
+        const atTop = Math.abs(y - box.top) < Math.abs(y - box.bottom);
+        const w = widths[i];
+        const x = box.right - 3 - w - (sideBySide && i === 0 ? widths[1] + 3 : 0);
+        const top = sideBySide ? yTop + (yBottom - yTop - badgeHeight) / 2
+          : atTop ? yTop + 1 : yBottom - badgeHeight - 1;
+        ctx.strokeStyle = rising ? "#99e9bc" : "#ffabc1";
+        const leadX = x + 3, leadY = atTop ? top : top + badgeHeight;
+        ctx.beginPath(); ctx.moveTo(leadX, y); ctx.lineTo(leadX + 3, leadY); ctx.stroke();
+        ctx.fillStyle = rising ? "#23704a" : "#9b2246";
+        ctx.fillRect(x, top, w, badgeHeight);
+        ctx.strokeRect(x + 0.5, top + 0.5, w - 1, badgeHeight - 1);
+        ctx.fillStyle = "#fff";
+        ctx.fillText(text, x + 4, top + badgeHeight / 2);
+      });
+      return;
+    }
+  }
+
   function paintAutomatic(ctx, result, width, height) {
     const scaleWidth = Number(chart.priceScale?.("right")?.width?.()) || 0;
     const edge = width - scaleWidth - 7;
-    if (edge < 100) return;
-    const zoneColor = result.rising ? "#48e381" : "#ff587c";
-    const display = result.levels.map(level => ({ ...level, showLine: true, edge: false }));
-    if (showInterestZone) BOX_RATIOS.forEach((value, i) => {
-      const existing = display.find(level => level.value === value);
-      if (existing) existing.edge = true;
-      else display.push({ value, price: result.box[i], color: zoneColor, showLine: false, edge: true });
-    });
-    const textOf = level => level.edge
-      ? compactBoxPrice(level.price, result.box[level.value === BOX_RATIOS[0] ? 1 : 0])
-      : formatLevel(level.value) + " · " + formatPrice(level.price);
+    if (edge < 100) return null;
+    const isBoxLevel = value => showInterestZone && BOX_RATIOS.includes(value);
+    const textOf = l => formatLevel(l.value) + " · " + formatPrice(l.price);
     ctx.save();
     ctx.font = "bold 11px system-ui";
     const labelWidth = Math.max(...autoRatios().map(value => {
       const price = priceAt(result.b.price, result.a.price, value);
-      const edge = showInterestZone && BOX_RATIOS.includes(value);
-      return ctx.measureText(textOf({ value, price, edge })).width + 8;
+      return ctx.measureText(textOf({ value, price })).width + 8;
     }));
     const bound = edge - labelWidth - 9;
     if (bound < 50) { ctx.restore(); return null; }
     const { left, right } = horizontalBounds(result, bound);
-    const y = display.map(l => candle.priceToCoordinate(l.price));
     const boxY = result.box.map(price => candle.priceToCoordinate(price));
+    let box = null, badges = [];
     if (showInterestZone && boxY.every(Number.isFinite)) {
-      const anchorX = coordinateForTime(result.b.time);
+      badges = result.box.map((price, i) => ({ y: boxY[i], text: compactBoxPrice(price, result.box[1 - i]) }));
       const span = right - left;
-      const zoneX = Math.min(left + span * 0.78, Math.max(left + span * 0.55, anchorX ?? left + span * 0.55));
-      const y1 = Math.min(...boxY), y2 = Math.max(...boxY);
+      const anchorX = coordinateForTime(result.b.time);
+      const ideal = Math.min(left + span * 0.78, Math.max(left + span * 0.55, anchorX ?? left + span * 0.55));
+      const widths = badges.map(b => ctx.measureText(b.text).width);
+      let needed = Math.max(...widths) + 14;
+      if (Math.abs(boxY[1] - boxY[0]) < 23 && span >= widths[0] + widths[1] + 25) {
+        needed = widths[0] + widths[1] + 25;
+      }
+      const zoneX = Math.max(left, Math.min(ideal, right - needed));
+      box = { left: zoneX, right, top: Math.min(...boxY), bottom: Math.max(...boxY) };
       ctx.fillStyle = result.rising ? "rgba(28, 196, 82, .34)" : "rgba(232, 39, 87, .38)";
-      ctx.fillRect(zoneX, y1, right - zoneX, y2 - y1);
+      ctx.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
     }
-    {
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.lineWidth = 1;
-      const visible = display.map((l, i) => ({ l, pos: y[i] }))
-        .filter(item => Number.isFinite(item.pos) && item.pos >= 0 && item.pos <= height)
-        .sort((a, b) => a.pos - b.pos);
-      const step = Math.min(13, (height - 16) / Math.max(1, visible.length - 1));
-      let previous = 8 - step;
-      visible.forEach(({ l, pos }, i) => {
-        const nextY = Math.min(height - 8 - step * (visible.length - 1 - i), Math.max(l.edge ? pos - 11 : pos, previous + step, 8));
-        ctx.strokeStyle = l.color;
-        ctx.fillStyle = l.color;
-        if (l.showLine) {
-          ctx.beginPath(); ctx.moveTo(left, pos); ctx.lineTo(right, pos); ctx.stroke();
-        }
-        if (!l.edge && Math.abs(nextY - pos) > 2 && l.showLine) {
-          ctx.strokeStyle = l.edge ? zoneColor : l.color;
-          ctx.beginPath(); ctx.moveTo(right, pos); ctx.lineTo(right + 4, nextY); ctx.stroke();
-        }
-        if (l.edge) {
-          const badge = result.rising ? "#23704a" : "#9b2246";
-          const border = result.rising ? "#99e9bc" : "#ffabc1";
-          const x = right + 5, y = nextY - 7, w = ctx.measureText(textOf(l)).width + 8;
-          ctx.strokeStyle = border;
-          ctx.beginPath(); ctx.moveTo(right, pos); ctx.lineTo(x + 5, y + 14); ctx.stroke();
-          ctx.fillStyle = badge;
-          ctx.fillRect(x, y, w, 14);
-          ctx.strokeRect(x + .5, y + .5, w - 1, 13);
-          ctx.fillStyle = "#fff";
-          ctx.fillText(textOf(l), x + 4, nextY);
-          if (l.showLine && Math.abs(nextY - pos) < 60) {
-            ctx.fillStyle = l.color;
-            ctx.fillText(formatLevel(l.value), left, Math.max(8, pos - 6));
-          }
-        } else {
-          ctx.fillText(textOf(l), right + 5, nextY);
-        }
-        previous = nextY;
-      });
-    }
+
+    ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.lineWidth = 1;
+    const visible = result.levels.map(l => ({ l, pos: candle.priceToCoordinate(l.price) }))
+      .filter(item => Number.isFinite(item.pos) && item.pos >= 0 && item.pos <= height)
+      .sort((a, b) => a.pos - b.pos);
+    const axisLabels = visible.filter(({l}) => !isBoxLevel(l.value));
+    const step = Math.min(13, (height - 16) / Math.max(1, axisLabels.length - 1));
+    let previous = 8 - step, index = 0;
+    visible.forEach(({ l, pos }) => {
+      ctx.strokeStyle = l.color; ctx.fillStyle = l.color;
+      ctx.beginPath(); ctx.moveTo(left, pos); ctx.lineTo(right, pos); ctx.stroke();
+      if (isBoxLevel(l.value)) {
+        ctx.fillText(formatLevel(l.value), left, Math.max(8, pos - 6));
+        return;
+      }
+      const nextY = Math.min(height - 8 - step * (axisLabels.length - 1 - index), Math.max(pos, previous + step, 8));
+      if (Math.abs(nextY - pos) > 2) {
+        ctx.beginPath(); ctx.moveTo(right, pos); ctx.lineTo(right + 4, nextY); ctx.stroke();
+      }
+      ctx.fillText(textOf(l), right + 5, nextY);
+      previous = nextY;
+      index++;
+    });
+    if (box) drawInnerBoxLabels(ctx, badges, box, height, result.rising);
     ctx.restore();
     return { left, right };
   }
@@ -2186,7 +2202,7 @@
   load();
 
   window.CryptolexuzFibonacci = {
-    version: "16",
+    version: "17",
 
     attach,
     redraw,
@@ -2319,6 +2335,6 @@
   }
 
   console.info(
-    "CRYPTOLEXUZ — Fibonacci V16 cargado"
+    "CRYPTOLEXUZ — Fibonacci V17 cargado"
   );
 })();
