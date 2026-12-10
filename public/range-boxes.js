@@ -1648,7 +1648,7 @@
       );
     }
 
-    if (config.midpoint) {
+    if (options.midpoint || config.midpoint) {
       const mid =
         (
           box.high +
@@ -1659,12 +1659,13 @@
         priceY(mid);
 
       if (
-        Number.isFinite(y)
+        Number.isFinite(y) &&
+        (!options.midpoint || (y >= top && y <= bottom))
       ) {
         ctx.beginPath();
 
         ctx.strokeStyle =
-          PURPLE_LIGHT;
+          options.midpointColor || PURPLE_LIGHT;
 
         ctx.lineWidth = 1;
 
@@ -1949,6 +1950,8 @@
           extend: config.extendRight,
           fill: "rgba(175,180,190,.30)",
           stroke: "rgba(220,225,235,.78)",
+          midpoint: true,
+          midpointColor: "rgba(230,233,240,.80)",
           labelColor: "#e4e7ed"
         });
       });
