@@ -334,8 +334,19 @@
   }
 
   function buildMacdSeries(chart){
+    // Each series is plotted in its original units; both scales share the same zero.
+    // The signal has no numeric axis and cannot flatten the histogram.
+    const centered=original=>{
+      const info=original(),r=info?.priceRange;
+      if(!r)return info;
+      const bound=Math.max(Math.abs(r.minValue),Math.abs(r.maxValue),.00000001);
+      return {...info,priceRange:{minValue:-bound,maxValue:bound}};
+    };
+    const scaleMargins={top:.12,bottom:.12};
+    chart.priceScale('right').applyOptions({autoScale:true,scaleMargins});
+    chart.applyOptions({handleScale:{axisPressedMouseMove:{time:true,price:false},axisDoubleClickReset:{time:true,price:false}}});
     const area=chart.addBaselineSeries({
-      baseValue:{type:'price',price:0},lineVisible:false,
+      baseValue:{type:'price',price:0},lineVisible:false,autoscaleInfoProvider:centered,
       topLineColor:'transparent',bottomLineColor:'transparent',
       topFillColor1:'rgba(40,239,102,.93)',topFillColor2:'rgba(31,193,76,.73)',
       bottomFillColor1:'rgba(202,23,52,.72)',bottomFillColor2:'rgba(245,37,65,.93)',
@@ -343,7 +354,8 @@
     });
     area.createPriceLine({price:0,color:'#ffffff',lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:false});
     const dif=chart.addLineSeries({visible:false,priceLineVisible:false,lastValueVisible:false});
-    const signal=chart.addLineSeries({color:'#b9c3d2',lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+    const signal=chart.addLineSeries({priceScaleId:'macd-dea',autoscaleInfoProvider:centered,color:'#b9c3d2',lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+    signal.priceScale().applyOptions({autoScale:true,scaleMargins});
     return [dif,signal,area];
   }
 
@@ -376,6 +388,13 @@
         const title=document.createElement('strong');
         title.textContent=name;
         title.title=name+' · '+labels.join(' / ');
+        if(name==='MACD'){
+          const legend=document.createElement('small');
+          legend.textContent=' · DEA · escala propia';
+          legend.title='La línea gris usa una escala aparte, con el mismo cero. El eje derecho corresponde al relleno.';
+          legend.style.cssText='display:inline-block;margin-left:8px;color:#aeb6c6;font-size:10px;font-weight:400';
+          title.append(legend);
+        }
         host=document.createElement('div');
         panel.append(title,host);
         previous.after(panel);
