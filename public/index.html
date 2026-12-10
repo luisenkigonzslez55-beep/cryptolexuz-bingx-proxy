@@ -173,16 +173,21 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection.cl-chart-fullscreen #clGraphContent{display:flex;flex:1 1 auto;min-width:0;min-height:0}
 #chartSection.cl-chart-fullscreen #priceChartArea{flex:1 1 auto;min-width:0;min-height:0;margin:0;border:0;border-radius:0}
 #chartSection.cl-chart-fullscreen #chart{height:100%!important;min-height:0!important}
-#clFullscreenSymbol,#clFullscreenTools{display:none}
+#clFullscreenSymbol,#clFullscreenPatterns,#clFullscreenIndicators{display:none}
 #chartSection.cl-chart-fullscreen #clChartActionsLeft{width:100%;gap:5px}
-#chartSection.cl-chart-fullscreen :is(#clFullscreenSymbol,#clFullscreenTools){display:block;flex:0 1 auto;box-sizing:border-box;min-height:32px;min-width:0;padding:0 7px;border:1px solid #54446d;border-radius:9px;background:#191625;color:#f5edff;font-size:12px}
+#chartSection.cl-chart-fullscreen :is(#clFullscreenSymbol,#clFullscreenPatterns,#clFullscreenIndicators){display:block;flex:0 1 auto;box-sizing:border-box;min-height:32px;min-width:0;padding:0 7px;border:1px solid #54446d;border-radius:9px;background:#191625;color:#f5edff;font-size:12px}
 #chartSection.cl-chart-fullscreen #clFullscreenSymbol{max-width:clamp(65px,25vw,130px);text-overflow:ellipsis}
-#chartSection.cl-chart-fullscreen #clFullscreenTools{white-space:normal;line-height:1.08;text-align:center}
-#chartSection.cl-chart-fullscreen #clFullscreenTools[aria-expanded="true"]{background:#48216c;border-color:#c477ff}
+#chartSection.cl-chart-fullscreen :is(#clFullscreenPatterns,#clFullscreenIndicators){white-space:nowrap;line-height:1.08;text-align:center;overflow:hidden;text-overflow:ellipsis}
+#chartSection.cl-chart-fullscreen :is(#clFullscreenPatterns,#clFullscreenIndicators)[aria-expanded="true"]{background:#48216c;border-color:#c477ff}
 #chartSection.cl-chart-fullscreen #clGraphContent{position:relative}
 #chartSection.cl-chart-fullscreen.cl-chart-tools-open #clGraphContent>#clTradingControlRows{display:flex!important;flex-direction:column;position:absolute;z-index:93;top:2px;left:8px;right:8px;margin:0;padding:9px;max-height:55%;overflow:auto;overscroll-behavior:contain;border:1px solid #54446d;border-radius:10px;background:#10111cf5;box-shadow:0 6px 22px #000a}
+#chartSection.cl-chart-fullscreen #clFullscreenSymbol{order:1}
+#chartSection.cl-chart-fullscreen #clFullscreenPatterns{order:2}
+#chartSection.cl-chart-fullscreen #clFullscreenIndicators{order:3}
+#chartSection.cl-chart-fullscreen[data-cl-chart-tools="patterns"] #clFullscreenIndicatorRow,
+#chartSection.cl-chart-fullscreen[data-cl-chart-tools="indicators"] #clFullscreenPatternRow{display:none}
 #chartSection.cl-chart-fullscreen .cl-timeframe-popover{max-width:min(88vw,520px)}
-@media(max-width:360px){#chartSection.cl-chart-fullscreen :is(#clFullscreenSymbol,#clFullscreenTools){padding:0 4px;font-size:11px}}
+@media(max-width:360px){#chartSection.cl-chart-fullscreen :is(#clFullscreenSymbol,#clFullscreenPatterns,#clFullscreenIndicators){padding:0 4px;font-size:11px}}
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=8"></script>
@@ -191,7 +196,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
 <script defer src="app.js?v=65"></script>
-<script defer src="demo-trading.js?v=8"></script>
+<script defer src="demo-trading.js?v=8.2"></script>
 
 <script defer src="liquidity.js?v=25"></script>
 <script defer src="trade-plans.js?v=6"></script>
@@ -285,7 +290,8 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
       </div>
     </div>
     <select id="clFullscreenSymbol" aria-label="Cambiar activo en pantalla completa"></select>
-    <button id="clFullscreenTools" type="button" aria-expanded="false" aria-controls="clTradingControlRows">Indicadores y patrones</button>
+    <button id="clFullscreenPatterns" type="button" aria-expanded="false" aria-controls="clFullscreenPatternRow">Patrones</button>
+    <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
   </div>
   <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar gráfica" title="Actualizar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
@@ -294,10 +300,10 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <div id="clGraphContent">
 <div class="cl-chart-control-stack" id="clTradingControlRows">
 
-<div class="cl-control-row"><span class="cl-control-label">Indicadores</span><div id="indicatorButtons" class="indicator-buttons cl-indicator-strip">
+<div class="cl-control-row" id="clFullscreenIndicatorRow"><span class="cl-control-label">Indicadores</span><div id="indicatorButtons" class="indicator-buttons cl-indicator-strip">
 <button type="button" data-indicator="ema21" aria-pressed="true">EMA 21</button><button type="button" data-indicator="ma55" aria-pressed="true">MA 55</button><button type="button" data-indicator="ma100" aria-pressed="false">MA 100</button><button type="button" data-indicator="ma200" aria-pressed="false">MA 200</button><button type="button" data-indicator="rsi" aria-pressed="true">RSI</button><button type="button" data-indicator="adx" aria-pressed="false">ADX</button><button type="button" data-indicator="ao" aria-pressed="false">AO</button><button type="button" data-indicator="fvg" aria-pressed="true">FVG</button><button type="button" data-indicator="ifvg" aria-pressed="false">IFVG</button><button type="button" data-indicator="liquidity" aria-pressed="false">Liquidez</button><button type="button" data-indicator="sweeps" aria-pressed="false">Barridos</button><button type="button" data-indicator="support" aria-pressed="false">Soportes</button><button type="button" data-indicator="resistance" aria-pressed="false">Resistencias</button>
 <button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button></div></div>
-<div class="cl-control-row"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
+<div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
 </div></div></div>
 <div class="chart-controls chart-help-row"><span id="chartTouchStatus" class="chart-control-note">Desliza las velas y utiliza dos dedos para el zoom.</span></div>
@@ -697,7 +703,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   let active = false, wantedNative = false, queued = false, pendingRange = null;
   const asset = document.getElementById('symbol');
   const assetPicker = document.getElementById('clFullscreenSymbol');
-  const toolToggle = document.getElementById('clFullscreenTools');
+  const toolButtons = {patterns:document.getElementById('clFullscreenPatterns'),indicators:document.getElementById('clFullscreenIndicators')};
   const toolRows = document.getElementById('clTradingControlRows');
   const tfToggle = document.getElementById('clIntervalToggle');
   const tfMenu = document.getElementById('clTfMenu');
@@ -707,9 +713,13 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     assetPicker.replaceChildren(...all);
     assetPicker.value = asset.value;
   }
-  function showTools(open) {
-    root.classList.toggle('cl-chart-tools-open', open);
-    toolToggle?.setAttribute('aria-expanded', String(open));
+  function showTools(kind = '') {
+    root.classList.toggle('cl-chart-tools-open', Boolean(kind));
+    if (kind) root.dataset.clChartTools = kind;
+    else delete root.dataset.clChartTools;
+    for (const [key, control] of Object.entries(toolButtons)) {
+      control?.setAttribute('aria-expanded', String(key === kind));
+    }
   }
   function closeTimeMenu() {
     if (tfMenu) tfMenu.hidden = true;
@@ -722,16 +732,17 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     asset.value = assetPicker.value;
     asset.dispatchEvent(new Event('change', {bubbles:true}));
   });
-  assetPicker?.addEventListener('focus', () => { showTools(false); closeTimeMenu(); });
-  toolToggle?.addEventListener('click', () => {
-    if (!active) return;
-    const open = !root.classList.contains('cl-chart-tools-open');
-    closeTimeMenu();
-    showTools(open);
-  });
-  tfToggle?.addEventListener('click', () => { if (active) showTools(false); });
+  assetPicker?.addEventListener('focus', () => { showTools(); closeTimeMenu(); });
+  for (const [key, control] of Object.entries(toolButtons)) {
+    control?.addEventListener('click', () => {
+      if (!active) return;
+      closeTimeMenu();
+      showTools(root.dataset.clChartTools === key ? '' : key);
+    });
+  }
+  tfToggle?.addEventListener('click', () => { if (active) showTools(); });
   document.addEventListener('click', event => {
-    if (active && !toolRows?.contains(event.target) && !toolToggle?.contains(event.target)) showTools(false);
+    if (active && !toolRows?.contains(event.target) && !Object.values(toolButtons).some(control => control?.contains(event.target))) showTools();
   });
   const scale = () => window.CryptolexuzChart?.timeScale?.();
   function range() {
@@ -783,7 +794,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     active = wantedNative = false;
     root.classList.remove('cl-chart-fullscreen');
     doc.classList.remove('cl-chart-expanded');
-    showTools(false);
+    showTools();
     closeTimeMenu();
     root.style.removeProperty('--cl-chart-viewport');
     button.setAttribute('aria-pressed', 'false');
@@ -804,7 +815,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   document.addEventListener('keydown', e => {
     if (!active || e.key !== 'Escape' || e.defaultPrevented) return;
     e.preventDefault();
-    if (root.classList.contains('cl-chart-tools-open')) { showTools(false); toolToggle?.focus(); return; }
+    if (root.dataset.clChartTools) { const control = toolButtons[root.dataset.clChartTools]; showTools(); control?.focus(); return; }
     if (tfMenu && !tfMenu.hidden) { closeTimeMenu(); tfToggle?.focus(); return; }
     leave();
     button.focus();
