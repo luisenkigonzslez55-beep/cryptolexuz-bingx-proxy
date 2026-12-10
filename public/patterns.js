@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ — PATTERNS.JS V9 COMPLETO
+ CRYPTOLEXUZ — PATTERNS.JS V10 COMPLETO
 
  Compatible con Lightweight Charts 4.2.2.
 
@@ -21,7 +21,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzPatterns?.version === "9") {
+  if (window.CryptolexuzPatterns?.version === "10") {
     return;
   }
 
@@ -36,6 +36,7 @@
   };
 
   const NAMES = {
+    trendlines: "Directrices",
     divergences: "Divergencias RSI",
     squeeze: "Squeeze Momentum",
     orderblocks: "Order Blocks",
@@ -63,6 +64,7 @@
   let getSelection = () => ({});
   let canvas = null;
   let findings = [];
+  let trendlines = [];
   let frame = 0;
   let initialized = false;
   let subscribedChart = null;
@@ -306,6 +308,19 @@
     }
 
     return result.sort((a, b) => a.index - b.index);
+  }
+
+  function automaticTrendlines(points, lastIndex) {
+    const recent = points.filter(point => point.index >= lastIndex - 119);
+    return ["L", "H"].flatMap(type => {
+      const pair = recent.filter(point => point.type === type).slice(-2);
+      if (pair.length < 2) return [];
+      const [a, b] = pair;
+      if (!Number.isFinite(a.price) || !Number.isFinite(b.price) || b.index <= a.index) return [];
+      const rising = type === "L";
+      if (rising ? b.price <= a.price : b.price >= a.price) return [];
+      return [{ a, b, color: rising ? COLORS.bull : COLORS.bear }];
+    });
   }
 
   function alternate(points) {
@@ -908,6 +923,13 @@
     findings = [];
 
     const data = closedRows();
+    const trendPoints = enabled.has("trendlines") && data.length >= 7
+      ? pivots(data.slice(-127)).map(point => ({
+          ...point,
+          index: point.index + Math.max(0, data.length - 127)
+        }))
+      : [];
+    trendlines = automaticTrendlines(trendPoints, data.length - 1);
 
     if (data.length < 65) {
       updateStatus(
@@ -1249,6 +1271,17 @@
     ctx.rect(0, 0, paneWidth, rect.height);
     ctx.clip();
 
+    if (enabled.has("trendlines")) {
+      for (const { a, b, color } of trendlines) {
+        const from = coordinate(a, indexByTime);
+        const anchor = coordinate(b, indexByTime);
+        if (!from || !anchor || anchor.x <= from.x) continue;
+        const endX = Math.max(anchor.x, Math.min(paneWidth, chart.timeScale().logicalToCoordinate(data.length - 1) ?? anchor.x));
+        const endY = anchor.y + (anchor.y - from.y) * (endX - anchor.x) / (anchor.x - from.x);
+        line(ctx, from, { x: endX, y: endY }, color, false, 2);
+      }
+    }
+
     displayed.reverse().forEach(finding => {
       drawFinding(ctx, finding, indexByTime);
     });
@@ -1435,6 +1468,7 @@
     ]) {
       $(id)?.addEventListener("change", () => {
         findings = [];
+        trendlines = [];
         redraw();
         renderPanel();
 
@@ -1518,7 +1552,7 @@
   load();
 
   window.CryptolexuzPatterns = {
-    version: "9",
+    version: "10",
     attach,
     analyze,
     redraw,
