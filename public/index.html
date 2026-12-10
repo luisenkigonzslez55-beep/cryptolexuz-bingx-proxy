@@ -154,6 +154,26 @@ body.cl-theme-open{overflow:hidden}
 @media(max-width:390px){#clChartActionBar{gap:4px}.cl-chart-action-left,.cl-chart-action-right{gap:4px}.cl-chart-action-right button{width:32px;height:32px}.cl-chart-action-right .cl-chart-gear{width:35px;height:35px}#clIntervalToggle{min-width:56px;height:34px;padding:0 7px}}
 #clDemoTrading{border:1px solid #61418d}#clDemoTrading form{display:grid;gap:10px;margin-top:12px}#clDemoTrading label{display:grid;gap:5px;color:#c6cbe0;font-size:13px}#clDemoTrading input,#clDemoTrading select{box-sizing:border-box;width:100%;min-height:42px;padding:9px 10px;border:1px solid #454d68;border-radius:9px;background:#171c2b;color:#f2f4ff}#clDemoTrading button{min-height:42px;padding:10px 14px;border:1px solid #8e51d2;border-radius:9px;background:#48216c;color:#fff;font-weight:700}#clDemoStatus{margin:8px 0;color:#c7b3ec}#clDemoResult{overflow-wrap:anywhere;line-height:1.5}.cl-demo-directions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cl-demo-directions .cl-demo-side{min-height:48px;border:1px solid #47516b;background:#202638}.cl-demo-directions .cl-demo-side:disabled{opacity:.48;cursor:not-allowed}.cl-demo-directions .cl-demo-side.is-selected[data-demo-direction="LONG"]{background:#087d54;border-color:#20d59a}.cl-demo-directions .cl-demo-side.is-selected[data-demo-direction="SHORT"]{background:#a12d45;border-color:#ff718c}
 </style>
+<style>
+/* Pantalla completa de la gráfica: mismo gráfico y datos, otra vista. */
+#clChartFullscreen{position:absolute;z-index:91;right:10px;bottom:28px;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;background:transparent;color:#fff;filter:drop-shadow(0 1px 2px #000);cursor:pointer;touch-action:manipulation}
+#clChartFullscreen:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+#clChartFullscreen svg{width:23px;height:23px;pointer-events:none}
+#clChartFullscreen[aria-pressed="false"] .cl-expand-off,#clChartFullscreen[aria-pressed="true"] .cl-expand-on{display:none}
+html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-behavior:none}
+#chartSection.cl-chart-fullscreen{position:fixed!important;z-index:2147483000;inset:0;width:100%;height:100vh;height:100dvh;height:var(--cl-chart-viewport,100dvh);box-sizing:border-box;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#000!important;display:flex;flex-direction:column;overflow:hidden}
+#chartSection.cl-chart-fullscreen:fullscreen{width:100%;height:100%}
+#chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clGraphContent),
+#chartSection.cl-chart-fullscreen #clGraphContent>:not(#priceChartArea),
+#chartSection.cl-chart-fullscreen .chart-heading small,
+#chartSection.cl-chart-fullscreen .cl-chart-action-right{display:none!important}
+#chartSection.cl-chart-fullscreen .chart-heading{flex:0 0 auto;min-height:0;margin:0;padding:4px 12px 0}
+#chartSection.cl-chart-fullscreen .chart-heading h2{margin:0;font-size:14px}
+#chartSection.cl-chart-fullscreen #clChartActionBar{position:relative;z-index:100;flex:0 0 auto;min-height:0;margin:0;padding:2px 10px}
+#chartSection.cl-chart-fullscreen #clGraphContent{display:flex;flex:1 1 auto;min-width:0;min-height:0}
+#chartSection.cl-chart-fullscreen #priceChartArea{flex:1 1 auto;min-width:0;min-height:0;margin:0;border:0;border-radius:0}
+#chartSection.cl-chart-fullscreen #chart{height:100%!important;min-height:0!important}
+</style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=8"></script>
 <script defer src="patterns.js?v=9"></script>
@@ -269,7 +289,7 @@ body.cl-theme-open{overflow:hidden}
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
 </div></div></div>
 <div class="chart-controls chart-help-row"><span id="chartTouchStatus" class="chart-control-note">Desliza las velas y utiliza dos dedos para el zoom.</span></div>
-<div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas></div>
+<div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
 <div class="volume-section"><div class="volume-heading"><strong>Volumen</strong><span id="volumeLabel">BTC</span></div><div id="volumeChart"></div><p id="volumeInterpretation">Esperando volumen...</p></div>
 <div id="rsiSection" class="oscillator-section"><div class="oscillator-heading"><strong>RSI 14</strong><span id="rsiChartValue">—</span></div><div id="rsiChart"></div><p id="rsiInterpretation">Esperando RSI...</p><button id="rsiSpeak" type="button" disabled>🔊 Escuchar RSI</button></div>
 <div id="adxSection" class="oscillator-section" hidden><div class="oscillator-heading"><strong>ADX 14 / +DI / −DI</strong><span id="adxChartValue">—</span></div><div id="adxChart"></div><p id="adxInterpretation">Esperando ADX...</p></div>
@@ -655,5 +675,87 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 })();
 </script>
 
+<script>
+(() => {
+  'use strict';
+  const root = document.getElementById('chartSection');
+  const button = document.getElementById('clChartFullscreen');
+  if (!root || !button) return;
+  const doc = document.documentElement;
+  let active = false, wantedNative = false, queued = false, pendingRange = null;
+  const scale = () => window.CryptolexuzChart?.timeScale?.();
+  function range() {
+    const r = scale()?.getVisibleLogicalRange?.();
+    return Number.isFinite(r?.from) && Number.isFinite(r?.to) ? {from:r.from,to:r.to} : null;
+  }
+  function viewport() {
+    if (!active) return;
+    const px = window.visualViewport?.height || window.innerHeight;
+    if (px > 0) root.style.setProperty('--cl-chart-viewport', Math.floor(px) + 'px');
+  }
+  function resize(saved = range()) {
+    if (saved && !pendingRange) pendingRange = saved;
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      const saved = pendingRange;
+      pendingRange = null;
+      viewport();
+      window.CryptolexuzChart?.resize?.();
+      if (saved) scale()?.setVisibleLogicalRange?.(saved);
+    });
+  }
+  function enter() {
+    const saved = range();
+    active = wantedNative = true;
+    root.classList.add('cl-chart-fullscreen');
+    doc.classList.add('cl-chart-expanded');
+    viewport();
+    button.setAttribute('aria-pressed', 'true');
+    button.setAttribute('aria-label', 'Salir de pantalla completa');
+    button.title = 'Salir de pantalla completa';
+    resize(saved);
+    // In embedded browsers without this API, the viewport-sized layout still works.
+    if (!document.fullscreenElement && typeof root.requestFullscreen === 'function') {
+      try {
+        Promise.resolve(root.requestFullscreen()).then(() => {
+          if (!wantedNative && document.fullscreenElement === root) {
+            return document.exitFullscreen?.();
+          }
+        }).catch(() => {});
+      } catch {}
+    }
+  }
+  function leave() {
+    const saved = range();
+    active = wantedNative = false;
+    root.classList.remove('cl-chart-fullscreen');
+    doc.classList.remove('cl-chart-expanded');
+    root.style.removeProperty('--cl-chart-viewport');
+    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-label', 'Ampliar gráfica');
+    button.title = 'Ampliar gráfica';
+    if (document.fullscreenElement === root) {
+      try { Promise.resolve(document.exitFullscreen?.()).catch(() => {}); } catch {}
+    }
+    resize(saved);
+  }
+  for (const event of ['pointerdown','pointerup','touchstart','touchend']) {
+    button.addEventListener(event, e => e.stopPropagation(), {passive:true});
+  }
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    if (active) leave(); else enter();
+  });
+  document.addEventListener('keydown', e => {
+    if (active && e.key === 'Escape') { e.preventDefault(); leave(); button.focus(); }
+  });
+  const changed = () => { if (active) resize(); };
+  window.addEventListener('resize', changed, {passive:true});
+  window.visualViewport?.addEventListener('resize', changed, {passive:true});
+  document.addEventListener('fullscreenchange', changed);
+})();
+</script>
 </body>
 </html>
