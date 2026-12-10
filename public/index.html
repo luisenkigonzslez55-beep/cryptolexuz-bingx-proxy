@@ -16,11 +16,24 @@
 <meta name="twitter:title" content="CRYPTOLEXUZ | Plataforma de Trading">
 <meta name="twitter:description" content="Análisis de criptomonedas, gráficas, indicadores y mapa de liquidez.">
 <title>CRYPTOLEXUZ | Plataforma de Trading</title>
+<script>
+  // Restore the saved panel before the first paint of the page.
+  try {
+    const screen = JSON.parse(sessionStorage.getItem("cryptolexuz-nav-v38") || "null")?.screen;
+    if (["markets","charts","scanner","results"].includes(screen) && screen !== "markets") {
+      document.documentElement.setAttribute("data-cl-start-screen", screen);
+    }
+  } catch (_) {}
+</script>
 <!-- CRYPTOLEXUZ — INDEX.HTML V74 · demo en Gráficas · activos -->
 <link rel="stylesheet" href="styles.css?v=32">
 <link rel="stylesheet" href="demo-trading.css?v=8.1">
 <style>
 [hidden]{display:none!important}.cl-screen{display:none;min-width:0}.cl-screen.cl-active{display:block}
+html[data-cl-start-screen] .cl-screen{display:none}
+html[data-cl-start-screen="charts"] #clScreenCharts,
+html[data-cl-start-screen="scanner"] #clScreenScanner,
+html[data-cl-start-screen="results"] #clScreenResults{display:block}
 #priceChartArea{position:relative;isolation:isolate;background:#000!important}
 #chart{background:#000!important}#priceChartArea canvas{max-width:none}#chart,#volumeChart,#rsiChart,#adxChart,#aoChart,#squeezeChart{width:100%;min-width:0;position:relative;overflow:hidden}
 #chart{height:360px}#volumeChart{height:115px}#rsiChart,#adxChart,#aoChart,#squeezeChart{height:145px}
@@ -388,6 +401,7 @@ let screen=VALID_TABS.includes(previousNav.screen)?previousNav.screen:"markets",
 let navigationRestoring=true;
 function saveNavigation(){
   try{
+    if(navigationRestoring) return;
     const symbol=$("symbol")?.value||"BTC-USDT";
     const interval=$("interval")?.value||"15m";
     sessionStorage.setItem(NAV_KEY,JSON.stringify({screen,symbol,interval,scrollY:window.scrollY||0}));
@@ -418,6 +432,7 @@ function activateTab(tab,target,restoring=false){
   const changed=screen!==tab;
   screen=tab;
   qa("[data-cl-screen]").forEach(e=>e.classList.toggle("cl-active",e.dataset.clScreen===tab));
+  document.documentElement.removeAttribute("data-cl-start-screen");
   qa("[data-cl-tab]").forEach(e=>{
     const active=e.dataset.clTab===tab;
     e.classList.toggle("active",active);
@@ -431,7 +446,10 @@ function activateTab(tab,target,restoring=false){
     }
     if(tab==="charts")refreshCharts();
   });
-  if(!restoring)saveNavigation();
+  if(!restoring){
+    navigationRestoring=false;
+    saveNavigation();
+  }
   window.dispatchEvent(new CustomEvent("cryptolexuz:screen-change",{detail:{screen:tab,restoring}}));
 }
 window.CryptolexuzNavigation={activateTab,getScreen:()=>screen};
