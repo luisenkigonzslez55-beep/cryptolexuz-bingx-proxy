@@ -169,7 +169,7 @@ body.cl-theme-open{overflow:hidden}
 </style>
 <style>
 /* Pantalla completa de la gráfica: mismo gráfico y datos, otra vista. */
-#clChartActionBar #clChartFullscreen{flex:0 0 auto;cursor:pointer;touch-action:manipulation}
+#priceChartArea>#clChartFullscreen{position:absolute;z-index:91;right:calc(var(--cl-plot-gutter,75px) + 4px);top:4px;width:34px;height:34px;display:grid;place-items:center;padding:0;border:1px solid #4a455a;border-radius:8px;background:#15131ddb;color:#fff;cursor:pointer;touch-action:manipulation}
 #clChartFullscreen:focus-visible{outline:2px solid #fff;outline-offset:-3px}
 #clChartFullscreen svg{width:18px;height:18px;pointer-events:none}
 #clChartFullscreen[aria-pressed="false"] .cl-expand-off,#clChartFullscreen[aria-pressed="true"] .cl-expand-on{display:none}
@@ -179,9 +179,9 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clGraphContent):not(#clSettingsOverlay),
 #chartSection.cl-chart-fullscreen #clGraphContent>:not(#clChartViewport),
 #chartSection.cl-chart-fullscreen .chart-heading small,
-#chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#refresh):not(#clChartFullscreen){display:none!important}
-#chartSection.cl-chart-fullscreen :is(#refresh,#clChartFullscreen){display:grid;width:32px;height:32px;font-size:18px}
-@media(max-width:360px){#chartSection.cl-chart-fullscreen :is(#refresh,#clChartSettings,#clChartFullscreen){width:28px;height:30px}}
+#chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#refresh){display:none!important}
+#chartSection.cl-chart-fullscreen #refresh{display:grid;width:32px;height:32px;font-size:18px}
+@media(max-width:360px){#chartSection.cl-chart-fullscreen :is(#refresh,#clChartSettings){width:28px;height:30px}}
 #chartSection.cl-chart-fullscreen .cl-chart-action-right{flex:0 0 auto}
 #chartSection.cl-chart-fullscreen #clChartSettings{width:34px;height:34px;font-size:17px}
 #chartSection.cl-chart-fullscreen>#clSettingsOverlay{z-index:20000}
@@ -279,7 +279,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clChartHeadingTitle #clChartAttribution{position:static;font-size:9px;line-height:1.1;white-space:nowrap;pointer-events:auto}
 #clIndicatorDeck>.oscillator-section{position:relative}
 #chartSection #clChartPlotStack :is(.oscillator-section,#priceChartArea)>.cl-study-voice{right:calc(var(--cl-plot-gutter,75px) + 8px);top:34px;z-index:72}
-#chartSection #clChartPlotStack #priceChartArea>.cl-study-voice{top:8px}
+#chartSection #clChartPlotStack #priceChartArea>.cl-study-voice{top:6px;right:calc(var(--cl-plot-gutter,75px) + 43px)}
 #chartSection #clChartPlotStack .cl-study-voice button{background:#14141ed9;border:1px solid #535166;color:#fff}
 #chartSection #clChartPlotStack .cl-study-voice button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 </style>
@@ -392,7 +392,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
     <button id="clFullscreenPatterns" type="button" aria-expanded="false" aria-controls="clFullscreenPatternRow">Patrones</button>
     <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
   </div>
-  <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
+  <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
 <label id="clInternalIntervalField" hidden><select aria-label="Temporalidad" id="interval"><option value="1m">1 minuto</option><option value="3m">3 minutos</option><option value="5m">5 minutos</option><option value="15m" selected>15 minutos</option><option value="30m">30 minutos</option><option value="1h">1 hora</option><option value="2h">2 horas</option><option value="4h">4 horas</option><option value="6h">6 horas</option><option value="8h">8 horas</option><option value="12h">12 horas</option><option value="1d">1 día</option><option value="3d">3 días</option><option value="1w">1 semana</option><option value="1M">1 mes</option></select></label>
 <div class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><button class="cl-chip" type="button" data-chart-view="coin">Info de la moneda</button><button class="cl-chip" type="button" data-chart-view="info">Información</button></div>
@@ -407,7 +407,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
 </div></div></div>
 <div class="chart-controls chart-help-row"><span id="chartTouchStatus" class="chart-control-note">Desliza las velas y utiliza dos dedos para el zoom.</span></div>
-<div id="clChartViewport"><div id="clChartPlotStack" aria-label="Gráfica e indicadores"><div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas></div>
+<div id="clChartViewport"><div id="clChartPlotStack" aria-label="Gráfica e indicadores"><div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
 <div class="volume-section"><div class="volume-heading"><strong>Volumen</strong><span id="volumeLabel">BTC</span></div><p id="volumeInterpretation">Esperando volumen...</p></div>
 <section id="clIndicatorDeck" aria-label="Indicadores activos"><div id="rsiSection" class="oscillator-section"><div class="oscillator-heading"><strong class="cl-study-title">RSI 14 <output id="rsiChartValue" aria-label="Valor actual del RSI">—</output></strong></div><div id="rsiChart"></div><p id="rsiInterpretation">Esperando RSI...</p><button id="rsiSpeak" type="button" aria-label="Escuchar RSI" title="Escuchar RSI" disabled>🔊</button></div>
 <div id="adxSection" class="oscillator-section" hidden><div class="oscillator-heading"><strong>ADX 14 / +DI / −DI</strong><span id="adxChartValue">—</span></div><div id="adxChart"></div><p id="adxInterpretation">Esperando ADX...</p></div>
