@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ — FIBONACCI.JS V12
+ CRYPTOLEXUZ — FIBONACCI.JS V14
 
  Compatible con:
  - Lightweight Charts 4.2.2
@@ -23,7 +23,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzFibonacci?.version === "12") {
+  if (window.CryptolexuzFibonacci?.version === "14") {
     return;
   }
 
@@ -95,6 +95,17 @@
   let initialized = false;
   let automatic = false;
   let latestContext = null;
+  const ANCHORS_KEY = "cryptolexuz_fib_adjusted_anchors_v1";
+  const adjusted = new Map();
+  try {
+    for (const [key, pair] of Object.entries(JSON.parse(localStorage.getItem(ANCHORS_KEY) || "{}")).slice(-120)) {
+      if (validPair(pair)) adjusted.set(key, pair);
+    }
+  } catch (_) {}
+  let anchorDrag = null;
+  let resetControl = null;
+  let chartArea = null;
+  const anchorHandles = Object.create(null);
   let automaticButton = null;
   let automaticStatus = null;
   const AUTO_LEVELS_KEY = "cryptolexuz_fib_auto_levels_v1";
@@ -737,10 +748,159 @@
     return best;
   }
 
+  function validPair(pair) {
+    return pair && [pair.a, pair.b].every(p => p && Number.isFinite(p.time) && Number.isFinite(p.price)) &&
+      pair.a.time < pair.b.time && pair.a.price !== pair.b.price;
+  }
+
+  function copyPair(a, b) {
+    return { a: { time: a.time, price: a.price }, b: { time: b.time, price: b.price } };
+  }
+
+  function saveAdjusted(key, pair) {
+    adjusted.delete(key);
+    if (validPair(pair)) adjusted.set(key, pair);
+    try {
+      localStorage.setItem(ANCHORS_KEY, JSON.stringify(Object.fromEntries([...adjusted].slice(-120))));
+    } catch (_) {}
+  }
+
+  function updateAdjustedPoint(pair, side, time, price) {
+    const next = { ...pair, [side]: { time, price } };
+    return validPair(next) ? next : null;
+  }
+
+  function anchorCoordinates(event) {
+    if (!chartArea || !chart || !candle) return null;
+    const rect = chartArea.getBoundingClientRect();
+    const scaleWidth = Number(chart.priceScale?.("right")?.width?.()) || 0;
+    const x = Math.max(0, Math.min(rect.width - scaleWidth - 1, event.clientX - rect.left));
+    const y = Math.max(0, Math.min(rect.height - 1, event.clientY - rect.top));
+    const logical = chart.timeScale().coordinateToLogical(x);
+    const data = rows();
+    if (!Number.isFinite(logical) || !data.length) return null;
+    const i = Math.max(0, Math.min(data.length - 1, Math.round(logical)));
+    const time = timeNumber(data[i].time), price = candle.coordinateToPrice(y);
+    return Number.isFinite(time) && Number.isFinite(price) ? { time, price, logical } : null;
+  }
+
+  function horizontalBounds(result, maxRight) {
+    const a = coordinateForTime(result.a.time), b = coordinateForTime(result.b.time);
+    const left = Math.min(maxRight - 32, Math.max(3, a ?? 3));
+    return { left, right: Math.min(maxRight, Math.max(left + 32, b ?? maxRight)) };
+  }
+
+  function mountAnchorHandles(area) {
+    chartArea = area;
+    for (const [corner, side, name] of [
+      ["bottom-left", "a", "inferior izquierda"], ["top-right", "b", "superior derecha"],
+      ["top-left", "a", "superior izquierda"], ["bottom-right", "b", "inferior derecha"]
+    ]) {
+      const upper = corner.startsWith("top");
+      const handle = document.createElement("button");
+      handle.type = "button";
+      handle.className = "cl-fib-anchor-handle";
+      handle.hidden = true;
+      handle.setAttribute("aria-label", "Ajustar esquina " + name);
+      handle.title = "Arrastra este extremo";
+      handle.textContent = "+";
+      area.appendChild(handle);
+      anchorHandles[corner] = handle;
+      handle.addEventListener("pointerdown", event => {
+        if (!automatic || anchorDrag || (event.button !== undefined && event.button !== 0)) return;
+        const result = autoResult();
+        if (!result) return;
+        event.stopPropagation();
+        event.preventDefault();
+        const timeSide = side;
+        const priceSide = upper === result.rising ? "b" : "a";
+        const initial = copyPair(result.a, result.b);
+        const start = anchorCoordinates(event);
+        anchorDrag = { corner, timeSide, priceSide, id: event.pointerId, key: currentKey(),
+          initial, pair: initial, start, x: event.clientX, y: event.clientY, changed: false };
+        handle.setPointerCapture?.(event.pointerId);
+      });
+      handle.addEventListener("pointermove", event => {
+        if (anchorDrag?.id !== event.pointerId || anchorDrag.corner !== corner || anchorDrag.key !== currentKey()) return;
+        event.stopPropagation();
+        event.preventDefault();
+        const point = anchorCoordinates(event);
+        if (!point) return;
+        const d = anchorDrag, data = rows();
+        const candidate = copyPair(d.initial.a, d.initial.b);
+        const horizontal = Math.abs(event.clientX - d.x) >= 3, vertical = Math.abs(event.clientY - d.y) >= 3;
+        if (horizontal) {
+          const baseIndex = timeIndex(d.initial[d.timeSide].time);
+          const idx = baseIndex >= 0 && d.start
+            ? Math.max(0, Math.min(data.length - 1, baseIndex + Math.round(point.logical - d.start.logical)))
+            : -1;
+          candidate[d.timeSide].time = idx < 0 ? point.time : timeNumber(data[idx].time);
+        }
+        if (vertical) candidate[d.priceSide].price = d.start
+          ? d.initial[d.priceSide].price + point.price - d.start.price : point.price;
+        if (!validPair(candidate)) return;
+        d.pair = candidate;
+        d.changed = ["a", "b"].some(k => candidate[k].time !== d.initial[k].time || candidate[k].price !== d.initial[k].price);
+        redraw();
+      });
+      const finish = (event, keep) => {
+        if (anchorDrag?.id !== event.pointerId || anchorDrag.corner !== corner) return;
+        event.stopPropagation();
+        if (keep && anchorDrag.changed && anchorDrag.key === currentKey()) saveAdjusted(anchorDrag.key, anchorDrag.pair);
+        anchorDrag = null;
+        if (handle.hasPointerCapture?.(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+        redraw();
+      };
+      handle.addEventListener("pointerup", event => finish(event, true));
+      handle.addEventListener("pointercancel", event => finish(event, false));
+      handle.addEventListener("lostpointercapture", event => finish(event, false));
+      handle.addEventListener("click", event => event.stopPropagation());
+      handle.addEventListener("keydown", event => {
+        if (!automatic || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+        const result = autoResult();
+        if (!result) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const axis = /Left|Right/.test(event.key) ? side : (upper === result.rising ? "b" : "a");
+        const { time, price } = result[axis];
+        let nextTime = time, nextPrice = price;
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          const i = timeIndex(time);
+          const next = rows()[i + (event.key === "ArrowLeft" ? -1 : 1)];
+          if (i < 0 || !next) return;
+          nextTime = timeNumber(next.time);
+        } else {
+          const y = candle.priceToCoordinate(price);
+          if (!Number.isFinite(y)) return;
+          nextPrice = candle.coordinateToPrice(y + (event.key === "ArrowUp" ? -5 : 5));
+        }
+        const pair = updateAdjustedPoint(copyPair(result.a, result.b), axis, nextTime, nextPrice);
+        if (pair) { saveAdjusted(currentKey(), pair); redraw(); }
+      });
+    }
+  }
+
+  function renderAnchorHandles(result, width, height, plot) {
+    if (resetControl) resetControl.hidden = !automatic || !adjusted.has(currentKey());
+    const right = width - (Number(chart.priceScale?.("right")?.width?.()) || 0);
+    for (const [corner, node] of Object.entries(anchorHandles)) {
+      node.hidden = !automatic || !result || !plot || right < 60 || height < 64;
+      if (node.hidden) continue;
+      const upper = corner.startsWith("top");
+      const point = result[upper === result.rising ? "b" : "a"];
+      const x = corner.endsWith("left") ? plot.left : plot.right;
+      const y = candle.priceToCoordinate(point.price);
+      node.style.left = Math.min(right - 16, Math.max(16, x)) + "px";
+      node.style.top = Math.min(height - 24, Math.max(16, Number.isFinite(y) ? y : height / 2)) + "px";
+    }
+  }
+
   function autoResult() {
     if (!automatic || latestContext !== currentKey()) return null;
-    const result = findImpulse(rows(), selection().tf);
-    return result && { ...result, levels: automaticLevels(result.a.price, result.b.price), box: BOX_RATIOS.map(ratio => priceAt(result.b.price, result.a.price, ratio)) };
+    const key = currentKey();
+    const manual = anchorDrag?.key === key ? anchorDrag.pair : adjusted.get(key);
+    const result = manual || findImpulse(rows(), selection().tf);
+    return result && { ...result, manual: Boolean(manual), rising: result.b.price > result.a.price, levels: automaticLevels(result.a.price, result.b.price), box: BOX_RATIOS.map(ratio => priceAt(result.b.price, result.a.price, ratio)) };
   }
 
   function paintAutomatic(ctx, result, width, height) {
@@ -761,14 +921,15 @@
       const price = priceAt(result.b.price, result.a.price, value);
       return ctx.measureText(formatLevel(value) + " · " + formatPrice(price)).width + 8;
     }));
-    const right = edge - labelWidth - 9;
-    if (right < 50) { ctx.restore(); return; }
-    const left = Math.min(right * 0.30, Math.max(3, coordinateForTime(result.a.time) ?? 3));
+    const bound = edge - labelWidth - 9;
+    if (bound < 50) { ctx.restore(); return null; }
+    const { left, right } = horizontalBounds(result, bound);
     const y = display.map(l => candle.priceToCoordinate(l.price));
     const boxY = result.box.map(price => candle.priceToCoordinate(price));
     if (showInterestZone && boxY.every(Number.isFinite)) {
       const anchorX = coordinateForTime(result.b.time);
-      const zoneX = Math.min(right * 0.78, Math.max(right * 0.55, anchorX ?? right * 0.55));
+      const span = right - left;
+      const zoneX = Math.min(left + span * 0.78, Math.max(left + span * 0.55, anchorX ?? left + span * 0.55));
       const y1 = Math.min(...boxY), y2 = Math.max(...boxY);
       ctx.fillStyle = result.rising ? "rgba(28, 196, 82, .34)" : "rgba(232, 39, 87, .38)";
       ctx.fillRect(zoneX, y1, right - zoneX, y2 - y1);
@@ -815,6 +976,7 @@
       });
     }
     ctx.restore();
+    return { left, right };
   }
 
   function calculate() {
@@ -1029,9 +1191,11 @@
     ctx.clip();
 
     const result = autoResult();
-    if (result) paintAutomatic(ctx, result, width, height);
+    const plot = result ? paintAutomatic(ctx, result, width, height) : null;
+    renderAnchorHandles(result, width, height, plot);
     const message = !automatic ? "Pulsa para mostrar el retroceso automático."
-      : result ? (result.rising ? "Zona de interés alcista." : "Zona de interés bajista.")
+      : result?.manual ? (result.rising ? "Fibonacci alcista ajustado." : "Fibonacci bajista ajustado.")
+      : result ? (result.rising ? "Zona de interés alcista. Arrastra una cruz si quieres ajustarla." : "Zona de interés bajista. Arrastra una cruz si quieres ajustarla.")
       : "Esperando un impulso confirmado en las velas cerradas.";
     if (automaticStatus && automaticStatus.textContent !== message) automaticStatus.textContent = message;
     ctx.restore();
@@ -1639,6 +1803,7 @@
 
     automaticButton = $("fibAuto");
     automaticStatus = $("fibAutoStatus");
+    resetControl = $("fibReset");
 
     if (!area || !automaticButton) {
       return;
@@ -1668,9 +1833,16 @@
       area.appendChild(canvas);
     }
 
+    mountAnchorHandles(area);
+    resetControl?.addEventListener("click", () => {
+      saveAdjusted(currentKey(), null);
+      anchorDrag = null;
+      redraw();
+    });
     automaticButton.disabled = false;
     automaticButton.addEventListener("click", () => {
       automatic = !automatic;
+      if (!automatic) anchorDrag = null;
       automaticButton.setAttribute("aria-pressed", String(automatic));
       automaticButton.classList.toggle("active", automatic);
       if (automaticStatus) automaticStatus.hidden = !automatic;
@@ -1695,7 +1867,10 @@
       $(id)?.addEventListener(
         "change",
         () => {
-          if (latestContext !== currentKey()) latestContext = null;
+          if (latestContext !== currentKey()) {
+            latestContext = null;
+            anchorDrag = null;
+          }
           redraw();
         }
       );
@@ -1924,7 +2099,7 @@
   load();
 
   window.CryptolexuzFibonacci = {
-    version: "12",
+    version: "14",
 
     attach,
     redraw,
@@ -2056,6 +2231,6 @@
   }
 
   console.info(
-    "CRYPTOLEXUZ — Fibonacci V12 cargado"
+    "CRYPTOLEXUZ — Fibonacci V14 cargado"
   );
 })();
