@@ -146,7 +146,7 @@ body.cl-theme-open{overflow:hidden}
 #clSettingsOverlay{align-items:flex-end;justify-content:flex-end;background:rgba(0,0,0,.18);backdrop-filter:none;padding-bottom:max(14px,env(safe-area-inset-bottom))}
 #clSettingsOverlay .cl-settings-sheet{max-height:min(55dvh,560px);background:rgba(18,21,34,.93)}
 #clChartVisualSettings label{max-width:100%}
-.cl-order-list{display:grid;gap:8px;margin:12px 0}.cl-order-row{display:grid;grid-template-columns:minmax(80px,1fr) auto 38px;align-items:center;gap:8px;padding:9px 10px;border:1px solid #343b50;border-radius:12px;background:rgba(25,31,47,.8)}.cl-order-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:none;cursor:grab}.cl-order-visible{display:flex;align-items:center;gap:3px;font-size:12px}.cl-order-handle{width:36px;height:36px;border:1px solid #48516b;border-radius:9px;background:#202638;color:#d9c5ff;font-size:20px;touch-action:none;cursor:grab}.cl-order-row.is-dragging{opacity:.55;border-color:#bb52ff}.cl-order-row{touch-action:pan-y}.cl-order-list.is-indicators .cl-order-row{grid-template-columns:minmax(58px,1fr) auto 36px 36px;gap:5px;padding:6px}.cl-order-gear{width:36px;height:36px;border:1px solid #48516b;border-radius:9px;background:#202638;color:#f4eaff;font-size:17px;touch-action:manipulation}.cl-order-list.is-indicators .cl-order-name{touch-action:pan-y;cursor:default}.cl-order-handle[disabled]{opacity:.45;cursor:default}.cl-order-visible input{accent-color:#a56cff}
+.cl-order-list{display:grid;gap:8px;margin:12px 0}.cl-order-row{display:grid;grid-template-columns:minmax(80px,1fr) auto 38px;align-items:center;gap:8px;padding:9px 10px;border:1px solid #343b50;border-radius:12px;background:rgba(25,31,47,.8)}.cl-order-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:none;cursor:grab}.cl-order-visible{display:flex;align-items:center;gap:3px;font-size:12px}.cl-order-handle{width:36px;height:36px;border:1px solid #48516b;border-radius:9px;background:#202638;color:#d9c5ff;font-size:20px;touch-action:none;cursor:grab}.cl-order-row.is-dragging{opacity:.55;border-color:#bb52ff}.cl-order-row{touch-action:pan-y}.cl-order-list.is-indicators .cl-order-row{grid-template-columns:minmax(58px,1fr) auto 36px 36px;gap:5px;padding:6px}.cl-order-gear{width:36px;height:36px;border:1px solid #48516b;border-radius:9px;background:#202638;color:#f4eaff;font-size:17px;touch-action:manipulation}.cl-order-list.is-indicators .cl-order-name{touch-action:pan-y;cursor:default}.cl-order-handle[disabled]{opacity:.45;cursor:default}.cl-order-visible input{accent-color:#a56cff}.cl-order-inline{grid-column:1/-1;min-width:0;border-top:1px solid #3f3857;padding:6px 4px 2px}.cl-order-inline h3{margin:5px 0 8px;font-size:15px}.cl-order-inline .cl-settings-check{padding:6px 4px}.cl-order-gear[aria-expanded="true"]{background:#482368;border-color:#b77af0}.cl-order-name-button{display:block;width:100%;border:0;padding:6px 0;text-align:left;background:transparent;color:inherit;font:inherit;touch-action:manipulation;cursor:pointer}.cl-order-list.is-focused-indicator .cl-order-row{grid-template-columns:minmax(58px,1fr) auto 36px}.cl-order-list.is-focused-indicator .cl-order-handle{display:none}
 
 /* Barra compacta de temporalidad y acciones, en una sola línea. */
 #clChartActionBar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;margin:8px 0 10px;position:relative;z-index:20}
@@ -485,7 +485,7 @@ function notify(){window.dispatchEvent(new CustomEvent("cryptolexuz:indicator-se
 function syncIndicatorButtons(){const map={rsi:"RSI",adx:"ADX",ao:"AO",fvg:"FVG",ifvg:"IFVG",liquidity:"liquidity",sweeps:"sweeps",support:"support",resistance:"resistance"};qa("[data-indicator]").forEach(b=>{const id=b.dataset.indicator;let active;if(/^ma\d+$/.test(id))active=prefs.maLines.some(x=>Number(x.period)===Number(id.slice(2))&&x.enabled);else if(/^ema\d+$/.test(id))active=prefs.emaLines.some(x=>Number(x.period)===Number(id.slice(3))&&x.enabled);else{const key=map[id];if(!key||typeof prefs.indicators[key]!=="boolean")return;active=prefs.indicators[key];}b.classList.toggle("active",!!active);b.setAttribute("aria-pressed",String(!!active));});}
 function syncPanels(){for(const [name,id] of [["RSI","rsiSection"],["ADX","adxSection"],["AO","aoSection"]])if($(id))$(id).hidden=!Boolean(prefs.indicators[name]);const volume=$("volumeChart")?.closest(".volume-section");if(volume)volume.hidden=prefs.indicators.VOL===false;syncIndicatorButtons();refreshCharts();}
 /* El controlador de app.js es el único encargado de los clics [data-indicator] y [data-tf]. */
-const overlay=$("clSettingsOverlay"),content=$("clSettingsContent");let settingsPage="main",editName="MA",lastFocus=null,activeOrderDrag=null;
+const overlay=$("clSettingsOverlay"),content=$("clSettingsContent");let settingsPage="main",editName="MA",lastFocus=null,activeOrderDrag=null,backToIndicatorList=null;
 function el(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);return e;}
 function button(text,callback,cls="cl-settings-row"){const b=el("button",text);b.type="button";b.className=cls;b.addEventListener("click",callback);return b;}
 function checkbox(text,checked,callback){const label=el("label");label.className="cl-settings-check";const input=el("input");input.type="checkbox";input.checked=checked;input.addEventListener("change",()=>callback(input.checked));label.append(input,document.createTextNode(text));return label;}
@@ -504,8 +504,8 @@ function mountChartControls(){
     if(control&&!settings.contains(control))settings.append(control);
   }
 }
-function openSettings(page="main"){if(!overlay||!content)return;if(overlay.hidden)lastFocus=document.activeElement;settingsPage=page;overlay.hidden=false;document.body.classList.add("cl-settings-open");parkChartControls();content.replaceChildren();$("clSettingsBack").hidden=page==="main";if(page==="main")settingsMain();else if(page==="indicators")settingsIndicators();else if(page==="fibonacci"){content.append(el("h2","Fibonacci · niveles del retroceso"));window.CryptolexuzFibonacci?.mountAutoLevelSettings?.(content);}else if(page==="patterns"){content.append(el("h2","Patrones automáticos"),el("p","Ordénalos y elige cuáles aparecen en la fila de la gráfica."));content.append(checkbox("Mostrar la fila de patrones",rowVisible("patterns"),value=>setRowVisible("patterns",value)));renderOrderControls("patterns");}else if(page==="edit")settingsEdit();else settingsOther();const heading=content.querySelector("h2");if(heading)heading.id="clSettingsTitle";const sheet=overlay.querySelector(".cl-settings-sheet");if(sheet){sheet.scrollTop=0;sheet.focus({preventScroll:true});}}
-function closeSettings(){if(overlay)overlay.hidden=true;parkChartControls();document.body.classList.remove("cl-settings-open");persist();notify();if(lastFocus&&typeof lastFocus.focus==="function")lastFocus.focus({preventScroll:true});lastFocus=null;requestAnimationFrame(()=>requestAnimationFrame(()=>window.CryptolexuzChart?.resize?.()));}
+function openSettings(page="main"){if(!overlay||!content)return;backToIndicatorList=null;if(overlay.hidden)lastFocus=document.activeElement;settingsPage=page;overlay.hidden=false;document.body.classList.add("cl-settings-open");parkChartControls();content.replaceChildren();$("clSettingsBack").hidden=page==="main";if(page==="main")settingsMain();else if(page==="indicators")settingsIndicators();else if(page==="fibonacci"){content.append(el("h2","Fibonacci · niveles del retroceso"));window.CryptolexuzFibonacci?.mountAutoLevelSettings?.(content);}else if(page==="patterns"){content.append(el("h2","Patrones automáticos"),el("p","Ordénalos y elige cuáles aparecen en la fila de la gráfica."));content.append(checkbox("Mostrar la fila de patrones",rowVisible("patterns"),value=>setRowVisible("patterns",value)));renderOrderControls("patterns");}else if(page==="edit")settingsEdit();else settingsOther();const heading=content.querySelector("h2");if(heading)heading.id="clSettingsTitle";const sheet=overlay.querySelector(".cl-settings-sheet");if(sheet){sheet.scrollTop=0;sheet.focus({preventScroll:true});}}
+function closeSettings(){backToIndicatorList=null;if(overlay)overlay.hidden=true;parkChartControls();document.body.classList.remove("cl-settings-open");persist();notify();if(lastFocus&&typeof lastFocus.focus==="function")lastFocus.focus({preventScroll:true});lastFocus=null;requestAnimationFrame(()=>requestAnimationFrame(()=>window.CryptolexuzChart?.resize?.()));}
 function settingsMain(){content.append(el("h2","Configuración del gráfico"));const grid=el("div");grid.className="cl-settings-grid";for(const [name,icon,page] of [["Indicadores","▧","indicators"],["Patrones automáticos","⌁","patterns"],["Dibujo","✎","drawing"],["Interfaz","⚙","interface"],["Guía de velas","▣","guide"]]){const tile=button(name,()=>openSettings(page),"cl-settings-tile");tile.prepend(el("span",icon));grid.append(tile);}content.append(grid,el("h3","Visualización del gráfico"));const visual=el("div");visual.id="clChartVisualSettings";content.append(visual);mountChartControls();for(const [name,key] of [["Cuenta regresiva","countdown"],["Cambios multiperíodo","multiperiod"],["Precios de compra y venta","bidask"]])content.append(checkbox(name,Boolean(prefs.options[key]),value=>{prefs.options[key]=value;persist();notify();}));content.append(el("h3","Altura de la gráfica"));const range=el("input");range.type="range";range.min="240";range.max="600";range.step="20";range.value=prefs.height;range.style.width="100%";const heightText=el("p",String(prefs.height)+" px");heightText.className="cl-settings-hint";range.addEventListener("input",()=>heightText.textContent=range.value+" px");range.addEventListener("change",()=>{prefs.height=Number(range.value);if($("chart"))$("chart").style.height=prefs.height+"px";persist();notify();refreshCharts();});content.append(range,heightText,button("Guardar",closeSettings,"cl-settings-save"));}
 function settingsIndicators(){content.append(el("h2","Indicadores"),el("p","Desmarca En barra para ocultar y apagar el indicador. Si lo vuelves a mostrar, solo regresa el botón. Usa el asa para ordenar o el engrane para configurar."));content.append(checkbox("Mostrar la fila de indicadores",rowVisible("indicators"),value=>setRowVisible("indicators",value)));renderOrderControls("indicators");}
 function orderStore(){try{return JSON.parse(localStorage.getItem("cryptolexuz-control-order-v1")||"{}")||{};}catch{return {};}}
@@ -532,15 +532,16 @@ function preserveFixedSlots(before,requested){
   const movable=requested.filter(id=>!fixedSlots.has(id));
   return before.map(id=>fixedSlots.has(id)?id:movable.shift());
 }
-function configureOrderIndicator(id){
-  if(id==="fibonacci"){openSettings("fibonacci");return;}
-  editName=/^ema\d+$/.test(id)?"EMA":/^ma\d+$/.test(id)?"MA":indicatorConfig[id];
-  if(editName)openSettings("edit");
+function renderOrderIndicatorSettings(id,target,renderAgain){
+  if(id==="fibonacci"){window.CryptolexuzFibonacci?.mountAutoLevelSettings?.(target);return;}
+  const name=/^ema\d+$/.test(id)?"EMA":/^ma\d+$/.test(id)?"MA":indicatorConfig[id];
+  if(name)settingsEdit(target,renderAgain,name);
 }
 function renderOrderControls(type){
   const list=controlsFor(type),isIndicators=type==="indicators";
   const {order,shown}=controlLayout(type,list,orderStore()[type]);
   const wrap=el("div");wrap.className="cl-order-list"+(isIndicators?" is-indicators":"");
+  let closeExpanded=null;
   function saveCurrentOrder(){
     const next=orderStore(),requested=[...wrap.children].map(row=>row.dataset.orderId);
     const nextOrder=isIndicators?preserveFixedSlots(order,requested):requested;
@@ -556,13 +557,21 @@ function renderOrderControls(type){
   order.forEach(id=>{
     const source=list.find(item=>controlId(item,type)===id);if(!source)return;
     const row=el("div");row.className="cl-order-row";row.dataset.orderId=id;
-    const name=el("span",source.textContent.trim());name.className="cl-order-name";name.title="Desliza el nombre o el asa para cambiar el orden";
+    const name=el(isIndicators?"button":"span",source.textContent.trim());name.className="cl-order-name";name.title=isIndicators?"Abrir ajustes de "+source.textContent.trim():"Desliza el nombre o el asa para cambiar el orden";
+    if(isIndicators){name.type="button";name.classList.add("cl-order-name-button");}
     const showLabel=el("label");showLabel.className="cl-order-visible";
     const check=el("input");check.type="checkbox";check.checked=shown.has(id);
-    check.addEventListener("change",()=>{
-      if(isIndicators&&!check.checked&&!source.disabled&&source.getAttribute("aria-pressed")==="true")source.click();
+    let panel=null, renderInline=null, inlineCheck=null;
+    function changeVisibility(visible,fromInline=false){
+      check.checked=visible;
+      if(isIndicators&&!visible&&!source.disabled&&source.getAttribute("aria-pressed")==="true")source.click();
       saveCurrentOrder();
-    });
+      if(panel&&!panel.hidden&&renderInline){
+        renderInline();
+        if(fromInline)inlineCheck?.focus({preventScroll:true});
+      }
+    }
+    check.addEventListener("change",()=>changeVisibility(check.checked));
     check.setAttribute("aria-label","Mostrar botón de "+source.textContent.trim()+" en la barra");
     showLabel.append(check,document.createTextNode(isIndicators?" En barra":" En fila"));
     const handle=el("button","☰");handle.type="button";handle.className="cl-order-handle";
@@ -571,7 +580,7 @@ function renderOrderControls(type){
     const pinned=isIndicators&&fixedSlots.has(id);
     if(pinned){handle.disabled=true;handle.title="Posición fija";handle.setAttribute("aria-label",source.textContent.trim()+" conserva su posición");}
     if(!isIndicators)name.addEventListener("pointerdown",event=>beginOrderDrag(event,row,wrap,saveCurrentOrder));
-    if(!pinned)handle.addEventListener("pointerdown",event=>beginOrderDrag(event,row,wrap,saveCurrentOrder));
+    if(!pinned)handle.addEventListener("pointerdown",event=>{closeExpanded?.();beginOrderDrag(event,row,wrap,saveCurrentOrder);});
     handle.addEventListener("keydown",event=>{
       if(pinned||!["ArrowUp","ArrowDown"].includes(event.key))return;
       event.preventDefault();
@@ -582,10 +591,59 @@ function renderOrderControls(type){
     });
     row.append(name,showLabel);
     if(isIndicators){
-      const gear=button("⚙",()=>configureOrderIndicator(id),"cl-order-gear");
-      gear.title="Configurar "+source.textContent.trim();gear.setAttribute("aria-label",gear.title);row.append(gear);
+      const label=source.textContent.trim();
+      panel=el("section");panel.className="cl-order-inline";panel.id="cl-indicator-config-"+id;panel.hidden=true;
+      panel.setAttribute("aria-label","Ajustes de "+label);
+      renderInline=()=>{
+        panel.replaceChildren();
+        const visibility=checkbox("Mostrar botón en la barra",check.checked,value=>changeVisibility(value,true));
+        inlineCheck=visibility.querySelector("input");
+        if(inlineCheck)inlineCheck.setAttribute("aria-label","Mostrar botón de "+label+" en la barra");
+        panel.append(visibility);
+        renderOrderIndicatorSettings(id,panel,renderInline);
+      };
+      let opener=null,sheet=null,returnScroll=0,sectionTitle=null,priorTitle="",hiddenElements=[];
+      function toggleDetails(event){
+        if(!panel.hidden){closeThis();return;}
+        closeExpanded?.();
+        opener=event?.currentTarget||gear;
+        sheet=overlay?.querySelector(".cl-settings-sheet");
+        returnScroll=sheet?.scrollTop||0;
+        sectionTitle=content.querySelector("h2");
+        priorTitle=sectionTitle?.textContent||"Indicadores";
+        hiddenElements=[...content.children].filter(node=>node!==wrap&&node!==sectionTitle&&!node.hidden);
+        for(const node of hiddenElements)node.hidden=true;
+        for(const other of wrap.children)other.hidden=other!==row;
+        wrap.classList.add("is-focused-indicator");
+        if(sectionTitle)sectionTitle.textContent="Ajustes de "+label;
+        panel.hidden=false;gear.setAttribute("aria-expanded","true");name.setAttribute("aria-expanded","true");
+        renderInline();closeExpanded=closeThis;backToIndicatorList=closeThis;
+        if(sheet){sheet.scrollTop=0;sheet.focus({preventScroll:true});}
+      }
+      const gear=button("⚙",toggleDetails,"cl-order-gear");
+      function closeThis(){
+        panel.hidden=true;panel.replaceChildren();inlineCheck=null;
+        gear.setAttribute("aria-expanded","false");name.setAttribute("aria-expanded","false");
+        for(const node of hiddenElements)node.hidden=false;
+        for(const other of wrap.children)other.hidden=false;
+        wrap.classList.remove("is-focused-indicator");
+        if(sectionTitle)sectionTitle.textContent=priorTitle;
+        if(closeExpanded===closeThis)closeExpanded=null;
+        if(backToIndicatorList===closeThis)backToIndicatorList=null;
+        if(sheet)sheet.scrollTop=returnScroll;
+        opener?.focus({preventScroll:true});
+      }
+      gear.title="Configurar "+label;gear.setAttribute("aria-label",gear.title);
+      for(const control of [name,gear]){
+        control.setAttribute("aria-controls",panel.id);
+        control.setAttribute("aria-expanded","false");
+      }
+      name.addEventListener("click",toggleDetails);
+      row.append(gear);
     }
-    row.append(handle);wrap.append(row);
+    row.append(handle);
+    if(panel)row.append(panel);
+    wrap.append(row);
   });
   content.append(wrap);
 }
@@ -613,15 +671,15 @@ function applyControlOrder(type){
 }
 function applyAllControlOrders(){applyControlOrder("indicators");applyControlOrder("patterns");}
 function settingsIndicatorsOrPatterns(type){if(type==="indicators")openSettings("indicators");else openSettings("patterns");}
-function settingsEdit(){content.append(el("h2",editName));if(editName==="MA"||editName==="EMA"){const isEMA=editName==="EMA",key=isEMA?"emaLines":"maLines",defaults=isEMA?defaultEMA:defaultMA,lines=prefs[key],grid=el("div");grid.className="cl-ma-grid";for(const title of ["Línea","Valor","Ancho","Color"])grid.append(el("small",title));lines.forEach((line,index)=>{const label=el("label",editName+(index+1));label.className="cl-ma-label";const enabled=el("input");enabled.type="checkbox";enabled.checked=Boolean(line.enabled);const source=controlsFor("indicators").find(item=>controlId(item,"indicators")===(isEMA?"ema":"ma")+line.period);enabled.disabled=Boolean(source?.hidden);if(enabled.disabled)enabled.title="Vuelve a mostrar el botón en la barra antes de activarlo";enabled.addEventListener("change",()=>{line.enabled=enabled.checked;persist();notify();});label.prepend(enabled);const period=el("input");period.type="number";period.min="1";period.max="1000";period.value=line.period;period.addEventListener("change",()=>{line.period=Math.max(1,Math.min(1000,Math.round(Number(period.value)||21)));period.value=line.period;persist();notify();});const width=el("select");for(const v of [1,2,3,4,5]){const o=el("option",v+" px");o.value=v;width.append(o);}width.value=String(line.width);width.addEventListener("change",()=>{line.width=Number(width.value);persist();notify();});const color=el("input");color.type="color";color.value=/^#[0-9a-f]{6}$/i.test(line.color)?line.color:"#bb52ff";color.addEventListener("change",()=>{line.color=color.value;persist();notify();});grid.append(label,period,width,color);});content.append(grid);const actions=el("div");actions.className="cl-settings-actions";actions.append(button("Restablecer",()=>{prefs[key]=cloneLines(defaults);persist();notify();openSettings("edit");}),button("Agregar",()=>{if(prefs[key].length>=12)return;prefs[key].push({period:isEMA?9:50,color:isEMA?"#bb52ff":"#479eff",width:2,enabled:true});persist();notify();openSettings("edit");}),button("Eliminar",()=>{if(prefs[key].length>1)prefs[key].pop();persist();notify();openSettings("edit");}));content.append(actions);const hint=el("p","Cada línea tiene período, grosor, color e interruptor independiente.");hint.className="cl-settings-hint";content.append(hint);}else if(availableIndicators.has(editName)||Object.values(indicatorConfig).includes(editName)){const chartButton=controlsFor("indicators").find(item=>indicatorConfig[controlId(item,"indicators")]===editName);const label=chartButton?.textContent.trim()||editName;const activeControl=checkbox("Activar "+label+" en la gráfica",chartButton?chartButton.getAttribute("aria-pressed")==="true":Boolean(prefs.indicators[editName]),value=>{prefs.indicators[editName]=value;persist();notify();syncPanels();});if(chartButton?.hidden){activeControl.querySelector("input").disabled=true;content.append(el("p","Vuelve a mostrar este botón en Indicadores antes de activarlo."));}content.append(activeControl);if(editName==="AO")content.append(el("p","AO: diferencia entre medias simples de cinco y treinta y cuatro períodos del precio medio."));}else{const warning=el("p","Este indicador todavía no está integrado.");warning.className="cl-settings-disabled-note";content.append(warning);}const explanation=window.CryptolexuzIndicatorStudy;
+function settingsEdit(target=content, renderAgain=()=>openSettings("edit"), editNameOverride=editName){const editName=editNameOverride;target.append(el("h2",editName));if(editName==="MA"||editName==="EMA"){const isEMA=editName==="EMA",key=isEMA?"emaLines":"maLines",defaults=isEMA?defaultEMA:defaultMA,lines=prefs[key],grid=el("div");grid.className="cl-ma-grid";for(const title of ["Línea","Valor","Ancho","Color"])grid.append(el("small",title));lines.forEach((line,index)=>{const label=el("label",editName+(index+1));label.className="cl-ma-label";const enabled=el("input");enabled.type="checkbox";enabled.checked=Boolean(line.enabled);const source=controlsFor("indicators").find(item=>controlId(item,"indicators")===(isEMA?"ema":"ma")+line.period);enabled.disabled=Boolean(source?.hidden);if(enabled.disabled)enabled.title="Vuelve a mostrar el botón en la barra antes de activarlo";enabled.addEventListener("change",()=>{line.enabled=enabled.checked;persist();notify();});label.prepend(enabled);const period=el("input");period.type="number";period.min="1";period.max="1000";period.value=line.period;period.addEventListener("change",()=>{line.period=Math.max(1,Math.min(1000,Math.round(Number(period.value)||21)));period.value=line.period;persist();notify();});const width=el("select");for(const v of [1,2,3,4,5]){const o=el("option",v+" px");o.value=v;width.append(o);}width.value=String(line.width);width.addEventListener("change",()=>{line.width=Number(width.value);persist();notify();});const color=el("input");color.type="color";color.value=/^#[0-9a-f]{6}$/i.test(line.color)?line.color:"#bb52ff";color.addEventListener("change",()=>{line.color=color.value;persist();notify();});grid.append(label,period,width,color);});target.append(grid);const actions=el("div");actions.className="cl-settings-actions";actions.append(button("Restablecer",()=>{prefs[key]=cloneLines(defaults);persist();notify();renderAgain();}),button("Agregar",()=>{if(prefs[key].length>=12)return;prefs[key].push({period:isEMA?9:50,color:isEMA?"#bb52ff":"#479eff",width:2,enabled:true});persist();notify();renderAgain();}),button("Eliminar",()=>{if(prefs[key].length>1)prefs[key].pop();persist();notify();renderAgain();}));target.append(actions);const hint=el("p","Cada línea tiene período, grosor, color e interruptor independiente.");hint.className="cl-settings-hint";target.append(hint);}else if(availableIndicators.has(editName)||Object.values(indicatorConfig).includes(editName)){const chartButton=controlsFor("indicators").find(item=>indicatorConfig[controlId(item,"indicators")]===editName);const label=chartButton?.textContent.trim()||editName;const activeControl=checkbox("Activar "+label+" en la gráfica",chartButton?chartButton.getAttribute("aria-pressed")==="true":Boolean(prefs.indicators[editName]),value=>{prefs.indicators[editName]=value;persist();notify();syncPanels();});if(chartButton?.hidden){activeControl.querySelector("input").disabled=true;target.append(el("p","Vuelve a mostrar este botón en Indicadores antes de activarlo."));}target.append(activeControl);if(editName==="AO")target.append(el("p","AO: diferencia entre medias simples de cinco y treinta y cuatro períodos del precio medio."));}else{const warning=el("p","Este indicador todavía no está integrado.");warning.className="cl-settings-disabled-note";target.append(warning);}const explanation=window.CryptolexuzIndicatorStudy;
 const voice=window.CryptolexuzVoiceButton;
 if(explanation&&voice){
   const name=editName;
-  content.append(el("p",explanation(name)),voice(()=>explanation(name),"Escuchar "+name));
+  target.append(el("p",explanation(name)),voice(()=>explanation(name),"Escuchar "+name));
 }
-content.append(button("Guardar",closeSettings,"cl-settings-save"));}
+if(target===content)target.append(button("Guardar",closeSettings,"cl-settings-save"));}
 function settingsOther(){const names={drawing:"Herramientas de dibujo",interface:"Interfaz",guide:"Guía de velas japonesas"};content.append(el("h2",names[settingsPage]||"Configuración"));if(settingsPage==="drawing"){content.append(button("Cajas moradas",()=>{closeSettings();if($("clRangeBoxesTools"))$("clRangeBoxesTools").open=true;activateTab("charts","clRangeBoxesTools");}));}else content.append(el("p",settingsPage==="interface"?"La interfaz conserva el fondo oscuro y los colores de velas verde y rojo.":"Guía de velas japonesas pendiente de completar."));content.append(button("Volver",()=>openSettings("main"),"cl-settings-save"));}
-$("clChartSettings")?.addEventListener("click",()=>openSettings("main"));$("clSettingsClose")?.addEventListener("click",closeSettings);$("clSettingsBack")?.addEventListener("click",()=>openSettings(["edit","fibonacci"].includes(settingsPage)?"indicators":"main"));overlay?.addEventListener("click",e=>{if(e.target===overlay)closeSettings();});
+$("clChartSettings")?.addEventListener("click",()=>openSettings("main"));$("clSettingsClose")?.addEventListener("click",closeSettings);$("clSettingsBack")?.addEventListener("click",()=>{if(backToIndicatorList){backToIndicatorList();return;}openSettings(["edit","fibonacci"].includes(settingsPage)?"indicators":"main");});overlay?.addEventListener("click",e=>{if(e.target===overlay)closeSettings();});
 overlay?.addEventListener("keydown",event=>{if(event.key!=="Tab")return;const focusable=qa('#clSettingsOverlay button:not([disabled]):not([hidden]),#clSettingsOverlay input:not([disabled]):not([hidden]),#clSettingsOverlay select:not([disabled]):not([hidden])').filter(x=>x.getClientRects().length);if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
 window.addEventListener("cryptolexuz:indicator-state-updated",event=>{
   const next=event.detail?.settings;if(!next||typeof next!=="object")return;
