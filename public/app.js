@@ -548,7 +548,7 @@
     const strip=$('clChartTimeStrip'), chart=charts.price, r=range();
     if(!strip||!chart||!strip.clientWidth)return;
     const scale=chart.timeScale();
-    const width=scale.width();
+    const width=$('chart').clientWidth-chart.priceScale('right').width();
     const requiredWidth=chart.priceScale('right').width();
     // A longer indicator value must never push its candles out of alignment.
     for(const name of Object.keys(panelTimelines)){
