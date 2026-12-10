@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ — FIBONACCI.JS V15
+ CRYPTOLEXUZ — FIBONACCI.JS V16
 
  Compatible con:
  - Lightweight Charts 4.2.2
@@ -23,7 +23,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzFibonacci?.version === "15") {
+  if (window.CryptolexuzFibonacci?.version === "16") {
     return;
   }
 
@@ -971,6 +971,19 @@
     return result && { ...result, manual: Boolean(manual), rising: result.b.price > result.a.price, levels: automaticLevels(result.a.price, result.b.price), box: BOX_RATIOS.map(ratio => priceAt(result.b.price, result.a.price, ratio)) };
   }
 
+  const BOX_PRICE_FORMAT = new Map();
+  function compactBoxPrice(value, other) {
+    const size = Math.abs(value);
+    const digits = size > 0 && size < 1 ? Math.min(8, Math.max(2, 2 - Math.floor(Math.log10(size)))) : 2;
+    const separation = Math.abs(value - other);
+    const distinct = separation > 0 && separation < 0.01 ? Math.min(8, Math.max(2, 1 - Math.floor(Math.log10(separation)))) : 2;
+    const precision = Math.max(digits, distinct);
+    if (!BOX_PRICE_FORMAT.has(precision)) {
+      BOX_PRICE_FORMAT.set(precision, new Intl.NumberFormat("es-MX", { maximumFractionDigits: precision }));
+    }
+    return BOX_PRICE_FORMAT.get(precision).format(value);
+  }
+
   function paintAutomatic(ctx, result, width, height) {
     const scaleWidth = Number(chart.priceScale?.("right")?.width?.()) || 0;
     const edge = width - scaleWidth - 7;
@@ -982,12 +995,15 @@
       if (existing) existing.edge = true;
       else display.push({ value, price: result.box[i], color: zoneColor, showLine: false, edge: true });
     });
-    const textOf = level => level.edge ? formatPrice(level.price) : formatLevel(level.value) + " · " + formatPrice(level.price);
+    const textOf = level => level.edge
+      ? compactBoxPrice(level.price, result.box[level.value === BOX_RATIOS[0] ? 1 : 0])
+      : formatLevel(level.value) + " · " + formatPrice(level.price);
     ctx.save();
     ctx.font = "bold 11px system-ui";
     const labelWidth = Math.max(...autoRatios().map(value => {
       const price = priceAt(result.b.price, result.a.price, value);
-      return ctx.measureText(formatLevel(value) + " · " + formatPrice(price)).width + 8;
+      const edge = showInterestZone && BOX_RATIOS.includes(value);
+      return ctx.measureText(textOf({ value, price, edge })).width + 8;
     }));
     const bound = edge - labelWidth - 9;
     if (bound < 50) { ctx.restore(); return null; }
@@ -2170,7 +2186,7 @@
   load();
 
   window.CryptolexuzFibonacci = {
-    version: "15",
+    version: "16",
 
     attach,
     redraw,
@@ -2303,6 +2319,6 @@
   }
 
   console.info(
-    "CRYPTOLEXUZ — Fibonacci V15 cargado"
+    "CRYPTOLEXUZ — Fibonacci V16 cargado"
   );
 })();
