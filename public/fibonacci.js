@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ PRO — FIBONACCI.JS V9 COMPLETO
+ CRYPTOLEXUZ — FIBONACCI.JS V10
 
  Compatible con:
  - Lightweight Charts 4.2.2
@@ -23,7 +23,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzFibonacci?.version === "9") {
+  if (window.CryptolexuzFibonacci?.version === "10") {
     return;
   }
 
@@ -93,6 +93,15 @@
 
   let raf = 0;
   let initialized = false;
+  let automatic = false;
+  let latestContext = null;
+  let automaticButton = null;
+  let automaticStatus = null;
+  const INTEREST_LEVELS = [
+    { value: 0.618, color: "#f4e665" },
+    { value: 0.786, color: "#52e385" },
+    { value: 0.88, color: "#52e385" }
+  ];
   let subscribedChart = null;
   let resizeObserver = null;
 
@@ -551,6 +560,108 @@
       (end - start) * ratio;
   }
 
+  function automaticLevels(start, end) {
+    return INTEREST_LEVELS.map(level => ({
+      ...level, price: priceAt(end, start, level.value)
+    }));
+  }
+
+  function closesAt(time, interval) {
+    const m = /^(\d+)([mhdwM])$/.exec(interval);
+    if (!m) return Infinity;
+    const n = Number(m[1]);
+    if (m[2] === "M") {
+      const d = new Date(time * 1000);
+      d.setUTCDate(1);
+      d.setUTCMonth(d.getUTCMonth() + n);
+      return d.getTime() / 1000;
+    }
+    return time + n * { m: 60, h: 3600, d: 86400, w: 604800 }[m[2]];
+  }
+
+  function findImpulse(raw, interval, now = Date.now() / 1000) {
+    const bars = [];
+    for (const row of raw.slice(-123)) {
+      const time = timeNumber(row.time);
+      const high = Number(row.high), low = Number(row.low);
+      if (time === null || !Number.isFinite(high) || !Number.isFinite(low) || high < low) return null;
+      if (bars.length && time <= bars.at(-1).time) return null;
+      if (closesAt(time, interval) <= now) bars.push({ time, high, low });
+    }
+    const n = bars.length;
+    if (n < 18) return null;
+    const pivots = [];
+    for (let i = 3; i < n - 3; i++) {
+      const b = bars[i];
+      const around = bars.slice(i - 3, i + 4).filter((_, j) => j !== 3);
+      if (around.every(p => p.high < b.high)) pivots.push({ i, time: b.time, price: b.high, high: true });
+      if (around.every(p => p.low > b.low)) pivots.push({ i, time: b.time, price: b.low, high: false });
+    }
+    const sample = bars.slice(-50);
+    const minimum = 4 * sample.reduce((sum, b) => sum + b.high - b.low, 0) / sample.length;
+    let best = null;
+    for (const b of pivots) {
+      if (n - 1 - b.i > 60) continue;
+      const later = bars.slice(b.i + 1);
+      if (later.some(p => b.high ? p.high > b.price : p.low < b.price)) continue;
+      for (const a of pivots) {
+        if (b.i - a.i < 5 || a.high === b.high) continue;
+        const move = b.high ? b.price - a.price : a.price - b.price;
+        if (!(move > minimum)) continue;
+        const within = bars.slice(a.i, b.i + 1);
+        if (within.some(p => b.high ? p.low < a.price || p.high > b.price : p.high > a.price || p.low < b.price)) continue;
+        if (later.some(p => b.high ? p.low < a.price : p.high > a.price)) continue;
+        const score = move * Math.exp(-(n - 1 - b.i) / 55);
+        if (!best || score > best.score) best = { a, b, rising: b.high, score };
+      }
+    }
+    return best;
+  }
+
+  function autoResult() {
+    if (!automatic || latestContext !== currentKey()) return null;
+    const result = findImpulse(rows(), selection().tf);
+    return result && { ...result, levels: automaticLevels(result.a.price, result.b.price) };
+  }
+
+  function paintAutomatic(ctx, result, width, height) {
+    const scaleWidth = Number(chart.priceScale?.("right")?.width?.()) || 0;
+    const edge = width - scaleWidth - 7;
+    if (edge < 100) return;
+    const textOf = level => formatLevel(level.value) + " · " + formatPrice(level.price);
+    ctx.save();
+    ctx.font = "bold 11px system-ui";
+    const labelWidth = Math.max(...result.levels.map(l => ctx.measureText(textOf(l)).width));
+    const right = edge - labelWidth - 9;
+    if (right < 50) { ctx.restore(); return; }
+    const left = Math.min(right * 0.30, Math.max(3, coordinateForTime(result.a.time) ?? 3));
+    const y = result.levels.map(l => candle.priceToCoordinate(l.price));
+    if (y.every(Number.isFinite)) {
+      const anchorX = coordinateForTime(result.b.time);
+      const zoneX = Math.min(right * 0.78, Math.max(right * 0.55, anchorX ?? right * 0.55));
+      const y1 = Math.min(y[0], y[1]), y2 = Math.max(y[0], y[1]);
+      ctx.fillStyle = result.rising ? "rgba(28, 196, 82, .34)" : "rgba(232, 39, 87, .38)";
+      ctx.fillRect(zoneX, y1, right - zoneX, y2 - y1);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 1;
+      let labelY = -100;
+      for (const item of result.levels.map((l, i) => ({ l, pos: y[i] })).sort((a, b) => a.pos - b.pos)) {
+        const { l, pos } = item;
+        if (pos < 0 || pos > height) continue;
+        ctx.strokeStyle = l.color;
+        ctx.fillStyle = l.color;
+        ctx.beginPath(); ctx.moveTo(left, pos); ctx.lineTo(right, pos); ctx.stroke();
+        const nextY = Math.max(8, Math.min(height - 8, Math.max(pos, labelY + 13)));
+        if (nextY >= labelY + 10) {
+          ctx.fillText(textOf(l), right + 5, nextY);
+          labelY = nextY;
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   function calculate() {
     const saved = active();
 
@@ -762,156 +873,12 @@
     ctx.rect(0, 0, width, height);
     ctx.clip();
 
-    const result = settings.visible
-      ? calculate()
-      : null;
-
-    if (result) {
-      const a = coordinateForAnchor(
-        result.anchors.a
-      );
-
-      const b = coordinateForAnchor(
-        result.anchors.b
-      );
-
-      if (a && b) {
-        const left = Math.max(
-          0,
-          Math.min(a.x, b.x)
-        );
-
-        const right = Math.min(
-          width,
-          Math.max(a.x, b.x)
-        );
-
-        if (right > left) {
-          ctx.lineWidth = Math.max(
-            1,
-            Math.min(
-              5,
-              Number(settings.lineWidth) || 1
-            )
-          );
-
-          for (const level of result.levels) {
-            let y = null;
-
-            try {
-              y = candle.priceToCoordinate(
-                level.price
-              );
-            } catch (_) {}
-
-            if (
-              !Number.isFinite(y) ||
-              y < -20 ||
-              y > height + 20
-            ) {
-              continue;
-            }
-
-            const color = validColor(
-              level.color,
-              settings.color
-            );
-
-            ctx.strokeStyle = color;
-
-            ctx.beginPath();
-            ctx.moveTo(left, y);
-            ctx.lineTo(right, y);
-            ctx.stroke();
-
-            if (settings.showLabels) {
-              const label =
-                formatLevel(level.value) +
-                " · " +
-                formatPrice(level.price);
-
-              ctx.font = "11px system-ui";
-
-              const textWidth =
-                ctx.measureText(label).width;
-
-              const x = Math.max(
-                4,
-                Math.min(
-                  width - textWidth - 5,
-                  right - textWidth - 5
-                )
-              );
-
-              ctx.fillStyle =
-                "rgba(8,9,12,.92)";
-
-              ctx.fillRect(
-                x - 2,
-                y - 14,
-                textWidth + 5,
-                15
-              );
-
-              ctx.fillStyle = color;
-
-              ctx.fillText(
-                label,
-                x,
-                y - 3
-              );
-            }
-          }
-        }
-
-        ctx.strokeStyle = "#e4eaff";
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([5, 4]);
-
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-
-        ctx.setLineDash([]);
-
-        drawHandle(
-          ctx,
-          a,
-          "#ffffff"
-        );
-
-        drawHandle(
-          ctx,
-          b,
-          "#ffffff"
-        );
-      }
-    }
-
-    /*
-     Corrección V9:
-     El primer punto se muestra incluso
-     cuando todavía no existe el segundo.
-    */
-
-    if (
-      first &&
-      drawing
-    ) {
-      const point = coordinateForAnchor(
-        first
-      );
-
-      if (point) {
-        drawHandle(
-          ctx,
-          point,
-          ORANGE
-        );
-      }
-    }
-
+    const result = autoResult();
+    if (result) paintAutomatic(ctx, result, width, height);
+    const message = !automatic ? "Pulsa para mostrar el retroceso automático."
+      : result ? (result.rising ? "Zona de interés alcista." : "Zona de interés bajista.")
+      : "Esperando un impulso confirmado en las velas cerradas.";
+    if (automaticStatus && automaticStatus.textContent !== message) automaticStatus.textContent = message;
     ctx.restore();
   }
 
@@ -1547,232 +1514,21 @@
       area.appendChild(canvas);
     }
 
-    canvas.addEventListener(
-      "pointerdown",
-      begin
-    );
-
-    canvas.addEventListener(
-      "pointermove",
-      move
-    );
-
-    canvas.addEventListener(
-      "pointerup",
-      end
-    );
-
-    canvas.addEventListener(
-      "pointercancel",
-      end
-    );
-
-    canvas.addEventListener(
-      "lostpointercapture",
-      end
-    );
-
-    let toolbar = $("fibToolbar");
-
-    if (!toolbar) {
-      toolbar = document.createElement(
-        "div"
-      );
-
-      toolbar.id = "fibToolbar";
-
-      toolbar.style.cssText = [
-        "display:flex",
-        "flex-wrap:wrap",
-        "gap:7px",
-        "margin:10px 0",
-        "font:12px system-ui"
-      ].join(";");
-
-      host.appendChild(toolbar);
-    }
-
-    makeButton(
-      "✏️ Dibujar / mover",
-      "fibDraw",
-      toolbar,
-      toggleDraw
-    );
-
-    makeButton(
-      "⚙️ Niveles",
-      "fibSettingsButton",
-      toolbar,
-      () => {
-        if (!panel) return;
-
-        panel.hidden = !panel.hidden;
-
-        if (!panel.hidden) {
-          renderLevels();
-        }
-      }
-    );
-
-    makeButton(
-      "👁 Mostrar / ocultar",
-      "fibVisible",
-      toolbar,
-      () => {
-        settings.visible =
-          !settings.visible;
-
-        persist();
-        redraw();
-      }
-    );
-
-    makeButton(
-      "🗑 Borrar trazado",
-      "fibErase",
-      toolbar,
-      () => {
-        clearDrawing();
-
-        status(
-          "Fibonacci eliminado de este activo y temporalidad."
-        );
-      }
-    );
-
-    let info = $("fibStatus");
-
-    if (!info) {
-      info = document.createElement(
-        "span"
-      );
-
-      info.id = "fibStatus";
-
-      info.style.cssText = [
-        "width:100%",
-        "color:#b9a5d1",
-        "line-height:1.5"
-      ].join(";");
-
-      info.textContent =
-        "Pulsa Dibujar / mover para colocar Fibonacci.";
-
-      toolbar.appendChild(info);
-    }
-
-    panel = $("fibPanel");
-
-    if (!panel) {
-      panel = document.createElement(
-        "div"
-      );
-
-      panel.id = "fibPanel";
-      panel.hidden = true;
-
-      panel.style.cssText = [
-        "background:#171323",
-        "color:#f2e5ff",
-        "border:1px solid #5c4177",
-        "border-radius:12px",
-        "padding:12px",
-        "margin:8px 0",
-        "font:13px system-ui"
-      ].join(";");
-
-      const heading =
-        document.createElement("strong");
-
-      heading.textContent =
-        "Fibonacci V9 · Configuración";
-
-      panel.appendChild(heading);
-
-      addCheckbox(
-        panel,
-        "Mostrar etiquetas",
-        "showLabels"
-      );
-
-      addCheckbox(
-        panel,
-        "Invertir dirección",
-        "reverse"
-      );
-
-      addNumber(
-        panel,
-        "Grosor de línea",
-        "lineWidth"
-      );
-
-      const levels =
-        document.createElement("div");
-
-      levels.id = "fibLevels";
-      levels.style.marginTop = "13px";
-
-      panel.appendChild(levels);
-
-      makeButton(
-        "+ Agregar nivel",
-        "fibAdd",
-        panel,
-        () => {
-          if (
-            settings.levels.length >=
-            MAX_LEVELS
-          ) {
-            status(
-              "Se alcanzó el máximo de niveles."
-            );
-            return;
-          }
-
-          let value = 1.414;
-
-          while (
-            settings.levels.some(
-              item => item.value === value
-            )
-          ) {
-            value = Number(
-              (value + 0.001).toFixed(4)
-            );
-          }
-
-          settings.levels.push({
-            value,
-            visible: true,
-            color: settings.color
-          });
-
-          settings.levels.sort(
-            (a, b) => a.value - b.value
-          );
-
-          persist();
-          renderLevels();
-          redraw();
-        }
-      );
-
-      makeButton(
-        "Restablecer niveles",
-        "fibReset",
-        panel,
-        resetSettings
-      );
-
-      host.appendChild(panel);
-    }
-
+    $("fibFallback")?.remove();
+    automaticButton = makeButton("Retroceso automático", "fibAuto", host, () => {
+      automatic = !automatic;
+      automaticButton.setAttribute("aria-pressed", String(automatic));
+      automaticButton.classList.toggle("active", automatic);
+      redraw();
+    });
+    automaticButton.setAttribute("aria-pressed", "false");
+    automaticStatus = document.createElement("p");
+    automaticStatus.style.cssText = "font:12px system-ui;color:#b9a5d1";
+    automaticStatus.setAttribute("role", "status");
+    automaticStatus.textContent = "Pulsa para mostrar el retroceso automático.";
+    host.appendChild(automaticStatus);
     if (window.ResizeObserver) {
-      resizeObserver = new ResizeObserver(
-        redraw
-      );
-
+      resizeObserver = new ResizeObserver(redraw);
       resizeObserver.observe(area);
     }
 
@@ -1790,21 +1546,12 @@
       $(id)?.addEventListener(
         "change",
         () => {
-          first = null;
-
-          setDrawingMode(false);
-
-          status(
-            "Mercado cambiado. Se cargará su Fibonacci guardado."
-          );
-
+          if (latestContext !== currentKey()) latestContext = null;
           redraw();
         }
       );
     }
 
-    renderLevels();
-    setDrawingMode(false);
     redraw();
   }
 
@@ -2028,7 +1775,7 @@
   load();
 
   window.CryptolexuzFibonacci = {
-    version: "9",
+    version: "10",
 
     attach,
     redraw,
@@ -2059,8 +1806,7 @@
 
     clearDrawing,
 
-    startDrawing: () =>
-      setDrawingMode(true),
+    startDrawing: () => false,
 
     stopDrawing: () =>
       setDrawingMode(false),
@@ -2113,7 +1859,11 @@
       if (
         Array.isArray(detail.rows)
       ) {
+        const selected = detail.selection;
+        const key = selected && [selected.exchange, selected.market, selected.symbol, selected.tf].join("|");
+        if (key && key !== currentKey()) return;
         getRows = () => detail.rows;
+        latestContext = key || currentKey();
       }
 
       redraw();
@@ -2156,6 +1906,6 @@
   }
 
   console.info(
-    "CRYPTOLEXUZ PRO — Fibonacci V9 cargado"
+    "CRYPTOLEXUZ — Fibonacci V10 cargado"
   );
 })();
