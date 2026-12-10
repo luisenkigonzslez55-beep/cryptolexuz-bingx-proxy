@@ -166,7 +166,10 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clGraphContent):not(#clSettingsOverlay),
 #chartSection.cl-chart-fullscreen #clGraphContent>:not(#priceChartArea),
 #chartSection.cl-chart-fullscreen .chart-heading small,
-#chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings){display:none!important}
+#clReloadPage{display:none}
+#chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#clReloadPage){display:none!important}
+#chartSection.cl-chart-fullscreen #clReloadPage{display:grid;width:32px;height:32px;font-size:18px}
+@media(max-width:360px){#chartSection.cl-chart-fullscreen :is(#clReloadPage,#clChartSettings){width:28px;height:30px}}
 #chartSection.cl-chart-fullscreen .cl-chart-action-right{flex:0 0 auto}
 #chartSection.cl-chart-fullscreen #clChartSettings{width:34px;height:34px;font-size:17px}
 #chartSection.cl-chart-fullscreen>#clSettingsOverlay{z-index:20000}
@@ -298,7 +301,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
     <button id="clFullscreenPatterns" type="button" aria-expanded="false" aria-controls="clFullscreenPatternRow">Patrones</button>
     <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
   </div>
-  <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar gráfica" title="Actualizar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
+  <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar gráfica" title="Actualizar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clReloadPage" type="button" aria-label="Recargar página" title="Recargar página">⟳</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
 <label id="clInternalIntervalField" hidden><select aria-label="Temporalidad" id="interval"><option value="1m">1 minuto</option><option value="3m">3 minutos</option><option value="5m">5 minutos</option><option value="15m" selected>15 minutos</option><option value="30m">30 minutos</option><option value="1h">1 hora</option><option value="2h">2 horas</option><option value="4h">4 horas</option><option value="6h">6 horas</option><option value="8h">8 horas</option><option value="12h">12 horas</option><option value="1d">1 día</option><option value="3d">3 días</option><option value="1w">1 semana</option><option value="1M">1 mes</option></select></label>
 <div class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><button class="cl-chip" type="button" data-chart-view="coin">Info de la moneda</button><button class="cl-chip" type="button" data-chart-view="info">Información</button></div>
@@ -711,6 +714,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   const toolButtons = {patterns:document.getElementById('clFullscreenPatterns'),indicators:document.getElementById('clFullscreenIndicators')};
   const toolRows = document.getElementById('clTradingControlRows');
   const gear = document.getElementById('clChartSettings');
+  const reloadPage = document.getElementById('clReloadPage');
+  const reloadKey = 'cryptolexuz_fullscreen_reload_v1';
   const settingsOverlay = document.getElementById('clSettingsOverlay');
   const settingsHome = settingsOverlay?.parentElement;
   const settingsNext = settingsOverlay?.nextSibling;
@@ -778,9 +783,10 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       if (saved) scale()?.setVisibleLogicalRange?.(saved);
     });
   }
-  function enter() {
+  function enter(preferNative = true) {
     const saved = range();
-    active = wantedNative = true;
+    active = true;
+    wantedNative = preferNative;
     root.classList.add('cl-chart-fullscreen');
     doc.classList.add('cl-chart-expanded');
     refreshAssetPicker();
@@ -791,7 +797,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     button.title = 'Salir de pantalla completa';
     resize(saved);
     // In embedded browsers without this API, the viewport-sized layout still works.
-    if (!document.fullscreenElement && typeof root.requestFullscreen === 'function') {
+    if (preferNative && !document.fullscreenElement && typeof root.requestFullscreen === 'function') {
       try {
         Promise.resolve(root.requestFullscreen()).then(() => {
           if (!wantedNative && document.fullscreenElement === root) {
@@ -837,6 +843,36 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     leave();
     button.focus();
   });
+  reloadPage?.addEventListener('click', () => {
+    if (!active) return;
+    reloadPage.disabled = true;
+    try {
+      sessionStorage.setItem(reloadKey, JSON.stringify({
+        path: location.pathname, at: Date.now(),
+        fibonacci: document.getElementById('fibAuto')?.getAttribute('aria-pressed') === 'true'
+      }));
+    } catch (_) {}
+    location.reload();
+  });
+  function restoreAfterReload() {
+    let state;
+    try {
+      state = JSON.parse(sessionStorage.getItem(reloadKey) || 'null');
+      sessionStorage.removeItem(reloadKey);
+    } catch (_) { return; }
+    if (!state || state.path !== location.pathname || Date.now() - state.at > 90000) return;
+    // Reload cannot restore native fullscreen without a gesture; restore the app's expanded view.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (active) return;
+      enter(false);
+      const fibonacci = document.getElementById('fibAuto');
+      if (state.fibonacci && fibonacci && !fibonacci.disabled && fibonacci.getAttribute('aria-pressed') !== 'true') {
+        fibonacci.click();
+      }
+    }));
+  }
+  if (document.readyState === 'complete') restoreAfterReload();
+  else window.addEventListener('load', restoreAfterReload, {once:true});
   const changed = () => { if (active) resize(); };
   window.addEventListener('resize', changed, {passive:true});
   window.visualViewport?.addEventListener('resize', changed, {passive:true});
