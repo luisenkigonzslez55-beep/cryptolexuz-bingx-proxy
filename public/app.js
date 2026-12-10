@@ -72,7 +72,7 @@
   function lineData(data,values){return data.flatMap((c,i)=>Number.isFinite(values[i])?[{time:c.time,value:values[i]}]:[]);}
   function volumeBar(c){return {time:c.time,value:c.volume,color:c.close>=c.open?'rgba(0,245,160,.7)':'rgba(255,71,108,.7)'};}
   function aoBars(data,values){return data.flatMap((c,i)=>Number.isFinite(values[i])?[{time:c.time,value:values[i],color:!Number.isFinite(values[i-1])||values[i]>=values[i-1]?C.green:C.red}]:[]);}
-  function setSeries(target,data,force=false){if(!target)return;const prev=seriesCache.get(target),first=data[0],last=data.at(-1);if(force||!prev||!data.length||prev.length>data.length||prev.first!==first?.time||prev.lastTime>last?.time||data.length>prev.length+1){target.setData(data);}else if(last&&last.time===prev.lastTime){if(last.value!==prev.lastValue||last.color!==prev.lastColor)target.update(last);}else if(last&&last.time>prev.lastTime){target.update(last);}else target.setData(data);seriesCache.set(target,{length:data.length,first:first?.time,lastTime:last?.time,lastValue:last?.value,lastColor:last?.color});}
+  function setSeries(target,data,force=false){if(!target)return;const prev=seriesCache.get(target),first=data[0],last=data.at(-1),lastColor=last?.color??last?.topFillColor1??last?.bottomFillColor2;if(force||!prev||!data.length||prev.length>data.length||prev.first!==first?.time||prev.lastTime>last?.time||data.length>prev.length+1){target.setData(data);}else if(last&&last.time===prev.lastTime){if(last.value!==prev.lastValue||lastColor!==prev.lastColor)target.update(last);}else if(last&&last.time>prev.lastTime){target.update(last);}else target.setData(data);seriesCache.set(target,{length:data.length,first:first?.time,lastTime:last?.time,lastValue:last?.value,lastColor});}
   function priceLabelSize(){
     return [11,13,16].includes(Number(prefs.options.priceLabelSize))
       ? Number(prefs.options.priceLabelSize) : 11;
@@ -315,6 +315,29 @@
   };
   const extraSeries={};
 
+  function macdFillPoints(points){
+    return points.map((point,i)=>{
+      const prior=points[i-1]?.value, positive=point.value>=0;
+      const strengthening=!Number.isFinite(prior)||(positive?point.value>=prior:point.value<=prior);
+      if(positive)return {...point,topFillColor1:strengthening?'rgba(40,239,102,.93)':'rgba(22,157,67,.76)',topFillColor2:strengthening?'rgba(31,193,76,.73)':'rgba(16,114,53,.58)'};
+      return {...point,bottomFillColor1:strengthening?'rgba(202,23,52,.72)':'rgba(128,23,46,.60)',bottomFillColor2:strengthening?'rgba(245,37,65,.93)':'rgba(160,28,53,.76)'};
+    });
+  }
+
+  function buildMacdSeries(chart){
+    const area=chart.addBaselineSeries({
+      baseValue:{type:'price',price:0},lineVisible:false,
+      topLineColor:'transparent',bottomLineColor:'transparent',
+      topFillColor1:'rgba(40,239,102,.93)',topFillColor2:'rgba(31,193,76,.73)',
+      bottomFillColor1:'rgba(202,23,52,.72)',bottomFillColor2:'rgba(245,37,65,.93)',
+      priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false
+    });
+    area.createPriceLine({price:0,color:'#5b5a64',lineWidth:1,axisLabelVisible:false});
+    const dif=chart.addLineSeries({visible:false,priceLineVisible:false,lastValueVisible:false});
+    const signal=chart.addLineSeries({color:'#f6f6f6',lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+    return [dif,signal,area];
+  }
+
   function buildExtraIndicators(){
     const palette=[C.blue,C.orange,C.purple];
     for(const [name,count] of [['BOLL',3],['SAR',1],['VWAP',1]]){
@@ -353,9 +376,8 @@
       host.style.cssText='width:100%;height:145px;min-width:0';
       const chart=LightweightCharts.createChart(host,chartOptions(145));
       charts[name]=chart;
-      extraSeries[name]=labels.map((_,i)=>
-        name==='Squeeze'||(name==='MACD'&&i===2)
-          ?chart.addHistogramSeries({priceLineVisible:false})
+      extraSeries[name]=name==='MACD'?buildMacdSeries(chart):labels.map((_,i)=>
+        name==='Squeeze'?chart.addHistogramSeries({priceLineVisible:false})
           :chart.addLineSeries({color:palette[i],lineWidth:1,priceLineVisible:false})
       );
       if(window.ResizeObserver)new ResizeObserver(()=>{
@@ -466,9 +488,10 @@
       }).join(' · '):name==='VWAP'?'Disponible con velas intradía y sesión UTC completa.':'Esperando historial suficiente.';
       put('clStudy'+name,name==='Squeeze'?$('squeezeValue')?.textContent||readout:readout);
       results[name].forEach((values,i)=>{
-        const bars=name==='Squeeze'||(name==='MACD'&&i===2);
         const points=lineData(data,values);
-        setSeries(extraSeries[name][i],bars?points.map(point=>({...point,color:point.value>=0?C.green:C.red})):points,force);
+        const styled=name==='MACD'&&i===2?macdFillPoints(points)
+          :name==='Squeeze'?points.map(point=>({...point,color:point.value>=0?C.green:C.red})):points;
+        setSeries(extraSeries[name][i],styled,force);
       });
     }
   }
