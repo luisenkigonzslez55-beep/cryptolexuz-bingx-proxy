@@ -261,12 +261,35 @@
     }
     const tag = document.createElement('span'); tag.className = 'cl-chart-line-right'; tag.textContent = `${label} · ${formatPrice(price)}`; line.append(tag); chart.append(line);
   }
+  const nativePriceLabels = new WeakMap();
+  function syncNativePriceLabel(series, customVisible) {
+    if (!series?.applyOptions) return;
+    try {
+      let pref = nativePriceLabels.get(series);
+      if (!pref) {
+        const original = series.options?.().lastValueVisible !== false;
+        pref = {original, applied:original};
+        nativePriceLabels.set(series, pref);
+      }
+      const show = customVisible ? false : pref.original;
+      if (show !== pref.applied) {
+        series.applyOptions({lastValueVisible:show});
+        pref.applied = show;
+      }
+    } catch {}
+  }
   function addCurrentPriceLine(price) {
-    if (!(Number.isFinite(price) && price > 0)) return;
+    if (!(Number.isFinite(price) && price > 0)) return false;
     let y; try { y = state.candle?.priceToCoordinate?.(price); } catch {}
-    if (!Number.isFinite(y)) return;
+    if (!Number.isFinite(y)) return false;
     const line = document.createElement('div'); line.className = 'cl-chart-current-price'; line.style.top = `${y}px`;
-    const tag = document.createElement('span'); tag.textContent = formatPrice(price); line.append(tag); chart.append(line);
+    const paneHeight = chart.clientHeight - (state.chartApi?.timeScale?.().height?.() || 0);
+    const showTag = y >= 13 && y <= paneHeight - 6;
+    if (showTag) {
+      const tag = document.createElement('span'); tag.textContent = formatPrice(price); line.append(tag);
+    }
+    chart.append(line);
+    return showTag;
   }
   // Las líneas de liquidación pertenecen a la serie y siguen su escala al mover el gráfico.
   const liquidationLines = new Map();
@@ -328,7 +351,7 @@
       if (p.tp) addTradeLine('tp', 'TP', p.tp);
       if (p.sl) addTradeLine('sl', 'SL', p.sl);
     });
-    addCurrentPriceLine(currentPrice());
+    syncNativePriceLabel(state.candle, addCurrentPriceLine(currentPrice()));
   }
   function updateEstimate() {
     const entry = Number($('clDemoType')?.value === 'LIMIT' ? $('clDemoPrice')?.value : currentPrice());
@@ -495,7 +518,9 @@
   window.addEventListener('cryptolexuz:candles-updated', event => { if (event.detail?.chart) attachChart(event.detail); updateFromCandles(event); });
   function attachChart(api) {
     state.chartApi = api?.chart || api?.chartApi || window.CryptolexuzChart?.chart;
-    state.candle = api?.candle || api?.candleSeries || window.CryptolexuzChart?.candle;
+    const nextCandle = api?.candle || api?.candleSeries || window.CryptolexuzChart?.candle;
+    if (state.candle !== nextCandle) syncNativePriceLabel(state.candle, false);
+    state.candle = nextCandle;
     updateEstimate(); drawTradeLines();
   }
   if (window.CryptolexuzChart) attachChart(window.CryptolexuzChart);
