@@ -209,8 +209,13 @@
       if(!el||el.dataset.voiceAdded||(id==='rsiInterpretation'&&$('rsiSpeak')))continue;
       el.dataset.voiceAdded='true';
       const voice=voiceButton(()=>label+'. '+el.textContent,'Escuchar '+label);
-      if(el.parentElement?.matches('.oscillator-section,.volume-section'))voice.classList.add('cl-study-voice');
-      el.after(voice);
+      if(id==='volumeInterpretation'&&$('priceChartArea')){
+        voice.id='clVolumeStudyVoice';voice.classList.add('cl-study-voice');voice.hidden=!prefs.indicators.VOL;
+        $('priceChartArea').append(voice);
+      }else{
+        if(el.parentElement?.matches('.oscillator-section'))voice.classList.add('cl-study-voice');
+        el.after(voice);
+      }
     }
   }
 
@@ -545,16 +550,24 @@
     timelineQueued=true;
     requestAnimationFrame(()=>{timelineQueued=false;renderSharedTimeline();});
   }
+  function placePlotControls(host,axisWidth){
+    if(!host||!Number.isFinite(axisWidth)||axisWidth<1)return;
+    const width=axisWidth+'px';
+    if(host.style.getPropertyValue('--cl-plot-gutter')!==width)host.style.setProperty('--cl-plot-gutter',width);
+  }
   function renderSharedTimeline(){
     const strip=$('clChartTimeLabels'), chart=charts.price, r=range();
     if(!strip||!chart||!strip.clientWidth)return;
     const scale=chart.timeScale();
     const width=$('chart').clientWidth-Math.max(65,chart.priceScale('right').width());
     const requiredWidth=chart.priceScale('right').width();
+    placePlotControls($('priceChartArea'),requiredWidth);
     // A longer indicator value must never push its candles out of alignment.
     for(const name of Object.keys(panelTimelines)){
       const panel=charts[name];
       if(panel.options().rightPriceScale.minimumWidth!==requiredWidth)panel.applyOptions({rightPriceScale:{minimumWidth:requiredWidth}});
+      const host=$(name==='rsi'?'rsiSection':name==='adx'?'adxSection':name==='ao'?'aoSection':name==='Squeeze'?'squeezeSection':'clIndicator'+name);
+      if(host&&!host.hidden)placePlotControls(host,Math.max(requiredWidth,panel.priceScale('right').width()));
     }
     const from=Math.max(0,Math.ceil(r?.from??0)), to=Math.min(rows.length-1,Math.floor(r?.to??-1));
     const begin=scale.logicalToCoordinate(from), next=scale.logicalToCoordinate(from+1);
@@ -583,6 +596,7 @@
   function syncVolumeDisplay(){
     const enabled=Boolean(prefs.indicators.VOL);
     series.volume?.applyOptions({visible:enabled});
+    if($('clVolumeStudyVoice'))$('clVolumeStudyVoice').hidden=!enabled;
     charts.price?.priceScale('right').applyOptions({scaleMargins:{top:.09,bottom:enabled?.23:.10}});
   }
   function resize(){
