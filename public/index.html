@@ -173,6 +173,16 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection.cl-chart-fullscreen #clGraphContent{display:flex;flex:1 1 auto;min-width:0;min-height:0}
 #chartSection.cl-chart-fullscreen #priceChartArea{flex:1 1 auto;min-width:0;min-height:0;margin:0;border:0;border-radius:0}
 #chartSection.cl-chart-fullscreen #chart{height:100%!important;min-height:0!important}
+#clFullscreenSymbol,#clFullscreenTools{display:none}
+#chartSection.cl-chart-fullscreen #clChartActionsLeft{width:100%;gap:5px}
+#chartSection.cl-chart-fullscreen :is(#clFullscreenSymbol,#clFullscreenTools){display:block;flex:0 1 auto;box-sizing:border-box;min-height:32px;min-width:0;padding:0 7px;border:1px solid #54446d;border-radius:9px;background:#191625;color:#f5edff;font-size:12px}
+#chartSection.cl-chart-fullscreen #clFullscreenSymbol{max-width:clamp(65px,25vw,130px);text-overflow:ellipsis}
+#chartSection.cl-chart-fullscreen #clFullscreenTools{white-space:normal;line-height:1.08;text-align:center}
+#chartSection.cl-chart-fullscreen #clFullscreenTools[aria-expanded="true"]{background:#48216c;border-color:#c477ff}
+#chartSection.cl-chart-fullscreen #clGraphContent{position:relative}
+#chartSection.cl-chart-fullscreen.cl-chart-tools-open #clGraphContent>#clTradingControlRows{display:flex!important;flex-direction:column;position:absolute;z-index:93;top:2px;left:8px;right:8px;margin:0;padding:9px;max-height:55%;overflow:auto;overscroll-behavior:contain;border:1px solid #54446d;border-radius:10px;background:#10111cf5;box-shadow:0 6px 22px #000a}
+#chartSection.cl-chart-fullscreen .cl-timeframe-popover{max-width:min(88vw,520px)}
+@media(max-width:360px){#chartSection.cl-chart-fullscreen :is(#clFullscreenSymbol,#clFullscreenTools){padding:0 4px;font-size:11px}}
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=8"></script>
@@ -274,6 +284,8 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
         <button type="button" data-tf="1m">1m</button><button type="button" data-tf="3m">3m</button><button type="button" data-tf="5m">5m</button><button type="button" data-tf="15m">15m</button><button type="button" data-tf="30m">30m</button><button type="button" data-tf="1h">1h</button><button type="button" data-tf="2h">2h</button><button type="button" data-tf="4h">4h</button><button type="button" data-tf="6h">6h</button><button type="button" data-tf="8h">8h</button><button type="button" data-tf="12h">12h</button><button type="button" data-tf="1d">1d</button><button type="button" data-tf="3d">3d</button><button type="button" data-tf="1w">1w</button><button type="button" data-tf="1M">1M</button>
       </div>
     </div>
+    <select id="clFullscreenSymbol" aria-label="Cambiar activo en pantalla completa"></select>
+    <button id="clFullscreenTools" type="button" aria-expanded="false" aria-controls="clTradingControlRows">Indicadores y patrones</button>
   </div>
   <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar gráfica" title="Actualizar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
@@ -683,6 +695,44 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   if (!root || !button) return;
   const doc = document.documentElement;
   let active = false, wantedNative = false, queued = false, pendingRange = null;
+  const asset = document.getElementById('symbol');
+  const assetPicker = document.getElementById('clFullscreenSymbol');
+  const toolToggle = document.getElementById('clFullscreenTools');
+  const toolRows = document.getElementById('clTradingControlRows');
+  const tfToggle = document.getElementById('clIntervalToggle');
+  const tfMenu = document.getElementById('clTfMenu');
+  function refreshAssetPicker() {
+    if (!asset || !assetPicker) return;
+    const all = Array.from(asset.options, opt => opt.cloneNode(true));
+    assetPicker.replaceChildren(...all);
+    assetPicker.value = asset.value;
+  }
+  function showTools(open) {
+    root.classList.toggle('cl-chart-tools-open', open);
+    toolToggle?.setAttribute('aria-expanded', String(open));
+  }
+  function closeTimeMenu() {
+    if (tfMenu) tfMenu.hidden = true;
+    tfToggle?.setAttribute('aria-expanded', 'false');
+  }
+  asset?.addEventListener('change', () => { if (active) refreshAssetPicker(); });
+  assetPicker?.addEventListener('change', () => {
+    if (!active || !asset || asset.value === assetPicker.value ||
+        !Array.from(asset.options).some(option => option.value === assetPicker.value && !option.disabled)) return;
+    asset.value = assetPicker.value;
+    asset.dispatchEvent(new Event('change', {bubbles:true}));
+  });
+  assetPicker?.addEventListener('focus', () => { showTools(false); closeTimeMenu(); });
+  toolToggle?.addEventListener('click', () => {
+    if (!active) return;
+    const open = !root.classList.contains('cl-chart-tools-open');
+    closeTimeMenu();
+    showTools(open);
+  });
+  tfToggle?.addEventListener('click', () => { if (active) showTools(false); });
+  document.addEventListener('click', event => {
+    if (active && !toolRows?.contains(event.target) && !toolToggle?.contains(event.target)) showTools(false);
+  });
   const scale = () => window.CryptolexuzChart?.timeScale?.();
   function range() {
     const r = scale()?.getVisibleLogicalRange?.();
@@ -711,6 +761,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     active = wantedNative = true;
     root.classList.add('cl-chart-fullscreen');
     doc.classList.add('cl-chart-expanded');
+    refreshAssetPicker();
     viewport();
     button.setAttribute('aria-pressed', 'true');
     button.setAttribute('aria-label', 'Salir de pantalla completa');
@@ -732,6 +783,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     active = wantedNative = false;
     root.classList.remove('cl-chart-fullscreen');
     doc.classList.remove('cl-chart-expanded');
+    showTools(false);
+    closeTimeMenu();
     root.style.removeProperty('--cl-chart-viewport');
     button.setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-label', 'Ampliar gráfica');
@@ -749,7 +802,12 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if (active) leave(); else enter();
   });
   document.addEventListener('keydown', e => {
-    if (active && e.key === 'Escape') { e.preventDefault(); leave(); button.focus(); }
+    if (!active || e.key !== 'Escape' || e.defaultPrevented) return;
+    e.preventDefault();
+    if (root.classList.contains('cl-chart-tools-open')) { showTools(false); toolToggle?.focus(); return; }
+    if (tfMenu && !tfMenu.hidden) { closeTimeMenu(); tfToggle?.focus(); return; }
+    leave();
+    button.focus();
   });
   const changed = () => { if (active) resize(); };
   window.addEventListener('resize', changed, {passive:true});
