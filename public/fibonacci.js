@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ — FIBONACCI.JS V14
+ CRYPTOLEXUZ — FIBONACCI.JS V15
 
  Compatible con:
  - Lightweight Charts 4.2.2
@@ -23,7 +23,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzFibonacci?.version === "14") {
+  if (window.CryptolexuzFibonacci?.version === "15") {
     return;
   }
 
@@ -770,6 +770,71 @@
     return validPair(next) ? next : null;
   }
 
+  const MAX_AHEAD = 120;
+  let projectionView = null;
+  let projectionKey = null;
+
+  function virtualTime(index, data, interval) {
+    if (!data.length || index < 0) return null;
+    if (index < data.length) return timeNumber(data[index]?.time);
+    const last = timeNumber(data.at(-1)?.time);
+    const count = index - data.length + 1;
+    const match = /^(\d+)([mhdwM])$/.exec(interval);
+    if (last === null || !match || count > MAX_AHEAD) return null;
+    const n = Number(match[1]);
+    if (match[2] === "M") {
+      const d = new Date(last * 1000);
+      d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n * count);
+      return d.getTime() / 1000;
+    }
+    return last + n * count * { m:60, h:3600, d:86400, w:604800 }[match[2]];
+  }
+
+  function logicalForTime(time, data = rows(), interval = selection().tf) {
+    const at = timeIndex(time);
+    if (at >= 0) return at;
+    const last = timeNumber(data.at(-1)?.time);
+    const firstFuture = virtualTime(data.length, data, interval);
+    if (last === null || firstFuture === null || time <= last) return -1;
+    let ahead;
+    if (/M$/.test(interval)) {
+      const parts = [time, last].map(t => new Date(t * 1000));
+      const months = (parts[0].getUTCFullYear() - parts[1].getUTCFullYear()) * 12 + parts[0].getUTCMonth() - parts[1].getUTCMonth();
+      ahead = months / Number(interval.slice(0, -1));
+    } else ahead = (time - last) / (firstFuture - last);
+    return ahead > 0 && Number.isFinite(ahead) ? data.length - 1 + ahead : -1;
+  }
+
+  function reserveProjectionSpace() {
+    if (!automatic || !chartArea || !chart || !rows().length || projectionKey === currentKey()) return;
+    const scale = chart.timeScale(), range = scale.getVisibleLogicalRange?.();
+    if (!range || !Number.isFinite(range.from) || !Number.isFinite(range.to) || !scale.setVisibleLogicalRange) return;
+    const last = rows().length - 1;
+    if (range.to < last - 1) { projectionKey = currentKey(); return; }
+    const spacing = Math.abs(scale.logicalToCoordinate(last) - scale.logicalToCoordinate(last - 1));
+    if (!Number.isFinite(spacing) || spacing < 1) return;
+    const width = chartArea.getBoundingClientRect().width - (Number(chart.priceScale?.("right")?.width?.()) || 0);
+    if (width < 180) return;
+    const margin = Math.max(95, Math.min(167, width * 0.48));
+    const delta = Math.max(0, Math.ceil(margin / spacing) - (range.to - last));
+    projectionKey = currentKey();
+    if (delta > 0) {
+      projectionView = { key: projectionKey, delta, from: range.from + delta, to: range.to + delta };
+      scale.setVisibleLogicalRange({ from: range.from + delta, to: range.to + delta });
+    }
+  }
+
+  function releaseProjectionSpace() {
+    const view = projectionView;
+    projectionView = null;
+    projectionKey = null;
+    if (!view || view.key !== currentKey() || !chart) return;
+    const scale = chart.timeScale(), range = scale.getVisibleLogicalRange?.();
+    if (range && Math.abs(range.from - view.from) < 0.6 && Math.abs(range.to - view.to) < 0.6) {
+      scale.setVisibleLogicalRange?.({ from: range.from - view.delta, to: range.to - view.delta });
+    }
+  }
+
   function anchorCoordinates(event) {
     if (!chartArea || !chart || !candle) return null;
     const rect = chartArea.getBoundingClientRect();
@@ -779,8 +844,8 @@
     const logical = chart.timeScale().coordinateToLogical(x);
     const data = rows();
     if (!Number.isFinite(logical) || !data.length) return null;
-    const i = Math.max(0, Math.min(data.length - 1, Math.round(logical)));
-    const time = timeNumber(data[i].time), price = candle.coordinateToPrice(y);
+    const i = Math.max(0, Math.min(data.length - 1 + MAX_AHEAD, Math.round(logical)));
+    const time = virtualTime(i, data, selection().tf), price = candle.coordinateToPrice(y);
     return Number.isFinite(time) && Number.isFinite(price) ? { time, price, logical } : null;
   }
 
@@ -830,11 +895,12 @@
         const candidate = copyPair(d.initial.a, d.initial.b);
         const horizontal = Math.abs(event.clientX - d.x) >= 3, vertical = Math.abs(event.clientY - d.y) >= 3;
         if (horizontal) {
-          const baseIndex = timeIndex(d.initial[d.timeSide].time);
-          const idx = baseIndex >= 0 && d.start
-            ? Math.max(0, Math.min(data.length - 1, baseIndex + Math.round(point.logical - d.start.logical)))
-            : -1;
-          candidate[d.timeSide].time = idx < 0 ? point.time : timeNumber(data[idx].time);
+          const interval = selection().tf;
+          const baseIndex = logicalForTime(d.initial[d.timeSide].time, data, interval);
+          const max = data.length - 1 + (d.timeSide === "b" ? MAX_AHEAD : 0);
+          const target = baseIndex >= 0 && d.start ? baseIndex + point.logical - d.start.logical : point.logical;
+          const idx = Math.max(0, Math.min(max, Math.round(target)));
+          candidate[d.timeSide].time = virtualTime(idx, data, interval);
         }
         if (vertical) candidate[d.priceSide].price = d.start
           ? d.initial[d.priceSide].price + point.price - d.start.price : point.price;
@@ -865,10 +931,12 @@
         const { time, price } = result[axis];
         let nextTime = time, nextPrice = price;
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-          const i = timeIndex(time);
-          const next = rows()[i + (event.key === "ArrowLeft" ? -1 : 1)];
-          if (i < 0 || !next) return;
-          nextTime = timeNumber(next.time);
+          const data = rows(), interval = selection().tf;
+          const i = logicalForTime(time, data, interval);
+          const next = Math.round(i) + (event.key === "ArrowLeft" ? -1 : 1);
+          if (i < 0 || next < 0 || (axis === "a" && next >= data.length)) return;
+          nextTime = virtualTime(next, data, interval);
+          if (nextTime === null) return;
         } else {
           const y = candle.priceToCoordinate(price);
           if (!Number.isFinite(y)) return;
@@ -1025,7 +1093,7 @@
       }
     } catch (_) {}
 
-    const index = timeIndex(time);
+    const index = logicalForTime(time);
 
     if (index < 0) return null;
 
@@ -1842,7 +1910,8 @@
     automaticButton.disabled = false;
     automaticButton.addEventListener("click", () => {
       automatic = !automatic;
-      if (!automatic) anchorDrag = null;
+      if (!automatic) { anchorDrag = null; releaseProjectionSpace(); }
+      else requestAnimationFrame(reserveProjectionSpace);
       automaticButton.setAttribute("aria-pressed", String(automatic));
       automaticButton.classList.toggle("active", automatic);
       if (automaticStatus) automaticStatus.hidden = !automatic;
@@ -1870,6 +1939,8 @@
           if (latestContext !== currentKey()) {
             latestContext = null;
             anchorDrag = null;
+            projectionView = null;
+            projectionKey = null;
           }
           redraw();
         }
@@ -2099,7 +2170,7 @@
   load();
 
   window.CryptolexuzFibonacci = {
-    version: "14",
+    version: "15",
 
     attach,
     redraw,
@@ -2189,6 +2260,7 @@
         if (key && key !== currentKey()) return;
         getRows = () => detail.rows;
         latestContext = key || currentKey();
+        if (automatic && projectionKey !== latestContext) requestAnimationFrame(reserveProjectionSpace);
       }
 
       redraw();
@@ -2231,6 +2303,6 @@
   }
 
   console.info(
-    "CRYPTOLEXUZ — Fibonacci V14 cargado"
+    "CRYPTOLEXUZ — Fibonacci V15 cargado"
   );
 })();
