@@ -185,7 +185,9 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection.cl-chart-fullscreen .cl-chart-action-right{flex:0 0 auto}
 #chartSection.cl-chart-fullscreen #clChartSettings{width:34px;height:34px;font-size:17px}
 #chartSection.cl-chart-fullscreen>#clSettingsOverlay{z-index:20000}
-#chartSection.cl-chart-fullscreen .chart-heading{flex:0 0 auto;min-height:0;margin:0;padding:4px 12px 0}
+#chartSection.cl-chart-fullscreen .chart-heading{flex:0 0 auto;min-height:0;margin:0;padding:4px 128px 0 12px;position:relative}
+#clFullscreenPanelJump{display:none}
+#chartSection.cl-chart-fullscreen #clFullscreenPanelJump:not([hidden]){display:block;position:absolute;right:8px;top:2px;max-width:116px;height:20px;padding:0 4px;border:1px solid #54446d;border-radius:6px;background:#171323;color:#f2eaff;font:11px system-ui;touch-action:manipulation}
 #chartSection.cl-chart-fullscreen .chart-heading h2{margin:0;font-size:14px}
 #chartSection.cl-chart-fullscreen #clChartActionBar{position:relative;z-index:100;flex:0 0 auto;min-height:0;margin:0;padding:2px 10px}
 #chartSection.cl-chart-fullscreen #clGraphContent{display:flex;flex-direction:column;flex:1 1 0;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}
@@ -308,7 +310,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
   <p id="clDemoResult" role="status" aria-live="polite"></p>
 </section>
 <section id="chartSection" class="chart-card">
-<div class="chart-heading"><div><h2 id="chartTitle">BTC-USDT · 15m</h2><small>VELAS · MEDIAS · VOLUMEN · INDICADORES</small></div></div>
+<div class="chart-heading"><div><h2 id="chartTitle">BTC-USDT · 15m</h2><small>VELAS · MEDIAS · VOLUMEN · INDICADORES</small></div><select id="clFullscreenPanelJump" aria-label="Ir a un panel de indicador" hidden></select></div>
 <div id="clChartActionBar" class="cl-chart-actionbar" aria-label="Controles de gráfica">
   <div id="clChartActionsLeft" class="cl-chart-action-left">
     <div class="cl-timeframe-picker"><button id="clIntervalToggle" type="button" aria-label="Elegir temporalidad" aria-expanded="false"><span id="clIntervalLabel">15m</span><span aria-hidden="true">⌄</span></button>
@@ -842,10 +844,47 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   'use strict';
   const root = document.getElementById('chartSection');
   const graph = document.getElementById('clGraphContent');
+  const jump = document.getElementById('clFullscreenPanelJump');
   const button = document.getElementById('clChartFullscreen');
   if (!root || !button) return;
   const doc = document.documentElement;
   let active = false, wantedNative = false, queued = false, pendingRange = null;
+  let panelOptions = "", panelQueued = false;
+  function activePanels() {
+    if (!graph) return [];
+    return [...graph.children].filter(el => !el.hidden &&
+      (el.classList.contains("oscillator-section") ||
+       (el.classList.contains("volume-section") && el.querySelector("#volumeChart:not([hidden])"))));
+  }
+  function panelName(el) {
+    return el.querySelector(".oscillator-heading strong, .volume-heading strong, :scope>strong")?.textContent.trim().split(" · ")[0] || "Indicador";
+  }
+  function refreshPanelJump() {
+    if (!active || !jump) return;
+    const panels=activePanels(),signature=panels.map(el=>(el.id||"volume")+":"+panelName(el)).join("|");
+    jump.hidden=!panels.length;
+    if (panelOptions===signature && jump.options.length) return;
+    panelOptions=signature;
+    const options=[["","Ir a panel ↓"],["price","Velas ↑"],...panels.map(el=>[el.id||"volume",panelName(el)])];
+    jump.replaceChildren(...options.map(([key,label])=>{
+      const opt=document.createElement("option");
+      opt.value=key;opt.textContent=label;return opt;
+    }));
+  }
+  function schedulePanelJump() {
+    if (!active || panelQueued) return;
+    panelQueued=true;
+    requestAnimationFrame(()=>{panelQueued=false;refreshPanelJump();});
+  }
+  const panelObserver=typeof MutationObserver==="function"?new MutationObserver(schedulePanelJump):null;
+  jump?.addEventListener("change",()=>{
+    if (!active || !graph) return;
+    const key=jump.value;
+    jump.value="";
+    if (key==="price") {graph.scrollTop=0;return;}
+    const target=activePanels().find(el=>(el.id||"volume")===key);
+    if(target)graph.scrollTop=graph.scrollTop+target.getBoundingClientRect().top-graph.getBoundingClientRect().top;
+  });
   const asset = document.getElementById('symbol');
   const assetPicker = document.getElementById('clFullscreenSymbol');
   const toolButtons = {patterns:document.getElementById('clFullscreenPatterns'),indicators:document.getElementById('clFullscreenIndicators')};
@@ -926,7 +965,11 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     const saved = range();
     active = wantedNative = true;
     root.classList.add('cl-chart-fullscreen');
-    if (graph) graph.scrollTop=0;
+    if (graph) {
+      graph.scrollTop=0;
+      panelObserver?.observe(graph,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
+    }
+    schedulePanelJump();
     doc.classList.add('cl-chart-expanded');
     refreshAssetPicker();
     if (settingsOverlay && settingsHome) root.appendChild(settingsOverlay);
@@ -949,6 +992,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   function leave() {
     const saved = range();
     active = wantedNative = false;
+    panelObserver?.disconnect();
+    if(jump)jump.hidden=true;
     if (settingsOverlay && settingsHome && settingsOverlay.parentElement === root) {
       if (!settingsOverlay.hidden) settingsClose?.click();
       settingsHome.insertBefore(settingsOverlay, settingsNext?.parentNode === settingsHome ? settingsNext : null);
