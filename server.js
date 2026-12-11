@@ -4,6 +4,7 @@
    No mezcla libros de diferentes exchanges ni inventa liquidez.
 */
 import express from 'express';
+import { registerLiquidationHeatmap } from './liquidation-heatmap-route.js';
 import cors from 'cors';
 import http from 'node:http';
 import path from 'node:path';
@@ -17,6 +18,7 @@ app.disable('x-powered-by');
 app.use(cors({origin:origin==='*'?'*':origin.split(',').map(x=>x.trim())}));
 app.use(express.json({limit:'32kb'}));
 app.use(express.static(path.join(process.cwd(),'public')));
+registerLiquidationHeatmap(app);
 const EXCHANGES=['bingx','binance','bybit','okx'];
 const INTERVALS=new Set(['1m','3m','5m','15m','30m','1h','2h','4h','6h','8h','12h','1d','3d','1w','1M']);
 const HOSTS={bingx:'https://open-api.bingx.com',binanceSpot:'https://api.binance.com',binanceFutures:'https://fapi.binance.com',bybit:'https://api.bybit.com',okx:'https://www.okx.com'};
