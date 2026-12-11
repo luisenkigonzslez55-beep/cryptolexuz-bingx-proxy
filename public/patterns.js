@@ -1,5 +1,5 @@
 /*
- CRYPTOLEXUZ — PATTERNS.JS V9 COMPLETO
+ CRYPTOLEXUZ — PATTERNS.JS V10 COMPLETO
 
  Compatible con Lightweight Charts 4.2.2.
 
@@ -21,7 +21,7 @@
 "use strict";
 
 (() => {
-  if (window.CryptolexuzPatterns?.version === "9") {
+  if (window.CryptolexuzPatterns?.version === "10") {
     return;
   }
 
@@ -36,6 +36,9 @@
   };
 
   const NAMES = {
+    trendlines: "Directrices",
+    risingchannel: "Canal ascendente",
+    fallingchannel: "Canal descendente",
     divergences: "Divergencias RSI",
     squeeze: "Squeeze Momentum",
     orderblocks: "Order Blocks",
@@ -63,6 +66,8 @@
   let getSelection = () => ({});
   let canvas = null;
   let findings = [];
+  let trendlines = [];
+  let channels = [];
   let frame = 0;
   let initialized = false;
   let subscribedChart = null;
@@ -306,6 +311,63 @@
     }
 
     return result.sort((a, b) => a.index - b.index);
+  }
+
+  function automaticTrendlines(points, lastIndex) {
+    const recent = points.filter(point => point.index >= lastIndex - 119);
+    return ["L", "H"].flatMap(type => {
+      const pair = recent.filter(point => point.type === type).slice(-2);
+      if (pair.length < 2) return [];
+      const [a, b] = pair;
+      if (!Number.isFinite(a.price) || !Number.isFinite(b.price) || b.index <= a.index) return [];
+      const rising = type === "L";
+      if (rising ? b.price <= a.price : b.price >= a.price) return [];
+      return [{ a, b, color: rising ? COLORS.bull : COLORS.bear }];
+    });
+  }
+
+  function automaticChannels(points, data) {
+    const last = data.length - 1;
+    const recent = points.filter(p => p.index >= last - 119);
+    const averageRange = data.slice(-24).reduce((sum, bar) => sum + bar.high - bar.low, 0) / Math.min(data.length, 24);
+    if (!(averageRange > 0)) return [];
+    const result = [];
+    for (const [key, rising] of [["risingchannel", true], ["fallingchannel", false]]) {
+      if (!enabled.has(key)) continue;
+      const anchors = recent.filter(p => p.type === (rising ? "L" : "H")).slice(-8);
+      const opposite = recent.filter(p => p.type === (rising ? "H" : "L"));
+      let best = null;
+      for (let j=1; j<anchors.length; j++) for (let i=0; i<j; i++) {
+        const [a,b] = [anchors[i],anchors[j]];
+        const span = b.index-a.index;
+        if (span < 8 || last-b.index > 40) continue;
+        const slope = (b.price-a.price)/span;
+        if ((rising ? slope : -slope)*span < averageRange * .45) continue;
+        const level = index => a.price + slope*(index-a.index);
+        const direction = rising ? 1 : -1;
+        const residuals = opposite.filter(p=>p.index>=a.index).map(p=>({
+          index:p.index, distance:direction*(p.price-level(p.index))
+        })).filter(p=>p.distance>0);
+        if (residuals.length < 2) continue;
+        const maxOffset = Math.max(...residuals.map(p=>p.distance));
+        const tolerance=Math.max(averageRange*.65,maxOffset*.10);
+        const hits = residuals.filter(p=>p.distance>=maxOffset-tolerance);
+        if (maxOffset < averageRange || hits.length<2 || hits.at(-1).index-hits[0].index<5) continue;
+        const width = direction*maxOffset;
+        const inChannel=data.slice(a.index).filter((bar,k)=>{
+          const baseline=level(a.index+k), other=baseline+width;
+          return bar.close>=Math.min(baseline,other)-tolerance && bar.close<=Math.max(baseline,other)+tolerance;
+        }).length;
+        if (inChannel/(last-a.index+1)<.88) continue;
+        const score = hits.length*10+(last-a.index)*.2-(last-b.index)*.2;
+        if (!best || score>best.score) {
+          const end={time:data[last].time,index:last,price:level(last)};
+          best={key,a,end,otherA:{...a,price:a.price+width},otherEnd:{...end,price:end.price+width},color:rising?COLORS.bull:COLORS.bear,score};
+        }
+      }
+      if (best) result.push(best);
+    }
+    return result;
   }
 
   function alternate(points) {
@@ -908,6 +970,14 @@
     findings = [];
 
     const data = closedRows();
+    const trendPoints = (enabled.has("trendlines") || enabled.has("risingchannel") || enabled.has("fallingchannel")) && data.length >= 7
+      ? pivots(data.slice(-127)).map(point => ({
+          ...point,
+          index: point.index + Math.max(0, data.length - 127)
+        }))
+      : [];
+    trendlines = enabled.has("trendlines") ? automaticTrendlines(trendPoints, data.length - 1) : [];
+    channels = automaticChannels(trendPoints, data);
 
     if (data.length < 65) {
       updateStatus(
@@ -947,9 +1017,10 @@
       finding => finding.confirmed
     ).length;
 
+    const trendCount = (enabled.has("trendlines") ? trendlines.length : 0) + channels.length;
     updateStatus(
-      findings.length
-        ? `${findings.length} estructuras detectadas · ${confirmed} con confirmación básica.`
+      findings.length || trendCount
+        ? `${findings.length + trendCount} estructuras detectadas · ${confirmed} con confirmación básica.`
         : "Sin estructuras detectadas con los filtros actuales."
     );
 
@@ -1249,6 +1320,30 @@
     ctx.rect(0, 0, paneWidth, rect.height);
     ctx.clip();
 
+    if (enabled.has("trendlines")) {
+      for (const { a, b, color } of trendlines) {
+        const from = coordinate(a, indexByTime);
+        const anchor = coordinate(b, indexByTime);
+        if (!from || !anchor || anchor.x <= from.x) continue;
+        const endX = Math.max(anchor.x, Math.min(paneWidth, chart.timeScale().logicalToCoordinate(data.length - 1) ?? anchor.x));
+        const endY = anchor.y + (anchor.y - from.y) * (endX - anchor.x) / (anchor.x - from.x);
+        line(ctx, from, { x: endX, y: endY }, color, false, 2);
+      }
+    }
+
+    for (const channel of channels) {
+      if (!enabled.has(channel.key)) continue;
+      const [a,b,c,d]=[channel.a,channel.end,channel.otherEnd,channel.otherA].map(p=>coordinate(p,indexByTime));
+      if (!a||!b||!c||!d||b.x<=a.x) continue;
+      ctx.save();
+      ctx.globalAlpha=.10;
+      ctx.fillStyle=channel.color;
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();ctx.fill();
+      ctx.restore();
+      line(ctx,a,b,channel.color,false,2);
+      line(ctx,d,c,channel.color,false,2);
+    }
+
     displayed.reverse().forEach(finding => {
       drawFinding(ctx, finding, indexByTime);
     });
@@ -1435,6 +1530,8 @@
     ]) {
       $(id)?.addEventListener("change", () => {
         findings = [];
+        trendlines = [];
+        channels = [];
         redraw();
         renderPanel();
 
@@ -1518,11 +1615,12 @@
   load();
 
   window.CryptolexuzPatterns = {
-    version: "9",
+    version: "10",
     attach,
     analyze,
     redraw,
     getFindings,
+    getTrendStructures: () => ({directrices:trendlines.map(x=>({...x,a:{...x.a},b:{...x.b}})),canales:channels.map(x=>({...x,a:{...x.a},end:{...x.end},otherA:{...x.otherA},otherEnd:{...x.otherEnd}}))}),
     getEnabled: () => [...enabled],
 
     setEnabled(key, value) {
