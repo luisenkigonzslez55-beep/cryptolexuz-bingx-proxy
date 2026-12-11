@@ -1859,10 +1859,11 @@
       const high = Math.max(low + magnitude*.001, Math.min(bodyTop, low + maxHeight));
       const reaction = Math.max(...group.points.map(x=>x.reaction));
       if (group.points.length < 2 && reaction < .014) return null;
-      return {start:group.points[0].time,end:data.at(-1).time,high,low,
-        distance:Math.max(0,current-high),touches:group.points.length};
+      const latest = group.points.reduce((a,b)=>a.index>b.index?a:b);
+      return {start:latest.time,end:data.at(-1).time,high,low,wick:latest.low,recent:latest.index,
+        distance:Math.max(0,current-high),touches:group.points.length,reaction};
     }).filter(zone => zone && (resistance ? zone.high < current : zone.low < current))
-      .sort((a,b)=>a.distance-b.distance);
+      .sort((a,b)=>b.recent-a.recent || b.touches-a.touches || b.reaction-a.reaction || a.distance-b.distance);
 
     const selected=[];
     for (const zone of zones) {
@@ -1870,7 +1871,32 @@
       selected.push(zone);
       if (selected.length===2) break;
     }
-    return resistance ? selected.map(zone => ({...zone, high:-zone.low, low:-zone.high})) : selected;
+    return resistance ? selected.map(zone => ({...zone, high:-zone.low, low:-zone.high, wick:-zone.wick})) : selected;
+  }
+
+  function drawGrayLevel(ctx, zone, label) {
+    const a = timeCoordinate(zone.start);
+    const b = timeCoordinate(zone.end);
+    const y = priceY(zone.wick);
+    if (![a,b,y].every(Number.isFinite) || y < 0 || y > canvas.clientHeight) return;
+    const paneWidth = canvas.clientWidth - (chart.priceScale?.("right")?.width?.() || 0);
+    const left = Math.max(0, Math.min(a,b));
+    const right = Math.min(paneWidth, config.extendRight ? paneWidth : Math.max(a,b));
+    if (right <= left) return;
+    ctx.save();
+    ctx.strokeStyle = "#a7a9b1";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(left,y);
+    ctx.lineTo(right,y);
+    ctx.stroke();
+    if (right-left > 45) {
+      ctx.font = "10px system-ui";
+      ctx.fillStyle = "#c3c5cc";
+      ctx.fillText(label,left+4,Math.max(10,y-4),right-left-6);
+    }
+    ctx.restore();
   }
 
   function draw() {
@@ -1965,23 +1991,13 @@
 
     if (config.supportZones) {
       pivotZones().forEach((zone, index) => {
-        drawVisibleBox(zone, "Soporte " + (index + 1), {
-          extend: config.extendRight,
-          fill: "rgba(175,180,190,.30)",
-          stroke: "rgba(220,225,235,.78)",
-          labelColor: "#e4e7ed"
-        });
+        drawGrayLevel(ctx, zone, "Soporte " + (index + 1));
       });
     }
 
     if (config.resistanceZones) {
       pivotZones(true).forEach((zone, index) => {
-        drawVisibleBox(zone, "Resistencia gris " + (index + 1), {
-          extend: config.extendRight,
-          fill: "rgba(175,180,190,.26)",
-          stroke: "rgba(220,225,235,.78)",
-          labelColor: "#e4e7ed"
-        });
+        drawGrayLevel(ctx, zone, "Resistencia gris " + (index + 1));
       });
     }
 
