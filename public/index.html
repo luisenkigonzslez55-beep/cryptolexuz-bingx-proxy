@@ -539,11 +539,11 @@ function saveNavigation(){
 }
 function restoreNavigation(){
   const state=readNav();
-  if(state.symbol&&$("symbol")&&Array.from($("symbol").options).some(o=>o.value===state.symbol)){
+  if(state.symbol&&$("symbol")&&$("symbol").value!==state.symbol&&Array.from($("symbol").options).some(o=>o.value===state.symbol)){
     $("symbol").value=state.symbol;
     $("symbol").dispatchEvent(new Event("change",{bubbles:true}));
   }
-  if(state.interval&&$("interval")&&Array.from($("interval").options).some(o=>o.value===state.interval)){
+  if(state.interval&&$("interval")&&$("interval").value!==state.interval&&Array.from($("interval").options).some(o=>o.value===state.interval)){
     $("interval").value=state.interval;
     $("interval").dispatchEvent(new Event("change",{bubbles:true}));
   }
@@ -968,6 +968,22 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   const jump = document.getElementById('clFullscreenPanelJump');
   const stack = document.getElementById('clChartPlotStack');
   const button = document.getElementById('clChartFullscreen');
+  const refreshButton = document.getElementById('refresh');
+  const fullscreenReloadKey = 'cl-fullscreen-reload-v1';
+  const resumeToken = new URL(location.href).searchParams.get('_cl_refresh');
+  let reloadSnapshot = null;
+  if (resumeToken) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(fullscreenReloadKey) || 'null');
+      if (saved?.token === resumeToken && Date.now() - Number(saved.token) < 120000 && Date.now() >= Number(saved.token)) {
+        reloadSnapshot = saved;
+        sessionStorage.removeItem(fullscreenReloadKey);
+      }
+    } catch {}
+    const clean = new URL(location.href);
+    clean.searchParams.delete('_cl_refresh');
+    try { history.replaceState(history.state,'',clean.href); } catch {}
+  }
   if (!root || !button) return;
   const doc = document.documentElement;
   let active = false, wantedNative = false, queued = false, pendingRange = null;
@@ -1120,11 +1136,11 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       if (saved) scale()?.setVisibleLogicalRange?.(saved);
     });
   }
-  function enter() {
+  function enter(allowNative = true) {
     if(document.getElementById('clGraphContent')?.hidden)root.querySelector('[data-chart-view=graph]')?.click();
     const saved = range();
     showTools();
-    active = wantedNative = true;
+    active = true; wantedNative = allowNative;
     root.classList.add('cl-chart-fullscreen');
     if (stack) {
       stack.scrollTop=0;
@@ -1138,9 +1154,10 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     button.setAttribute('aria-pressed', 'true');
     button.setAttribute('aria-label', 'Salir de pantalla completa');
     button.title = 'Salir de pantalla completa';
+    if (refreshButton) {refreshButton.title = 'Recargar la aplicación y restaurar la gráfica';refreshButton.setAttribute('aria-label',refreshButton.title);}
     resize(saved);
     // In embedded browsers without this API, the viewport-sized layout still works.
-    if (!document.fullscreenElement && typeof root.requestFullscreen === 'function') {
+    if (allowNative && !document.fullscreenElement && typeof root.requestFullscreen === 'function') {
       try {
         Promise.resolve(root.requestFullscreen()).then(() => {
           if (!wantedNative && document.fullscreenElement === root) {
@@ -1170,11 +1187,71 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     button.setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-label', 'Ampliar gráfica');
     button.title = 'Ampliar gráfica';
+    if (refreshButton) {refreshButton.title = 'Actualizar velas y precio sin recargar';refreshButton.setAttribute('aria-label','Actualizar velas y precio');}
     if (document.fullscreenElement === root) {
       try { Promise.resolve(document.exitFullscreen?.()).catch(() => {}); } catch {}
     }
     resize(saved);
   }
+  const selectionIds = ['symbol','interval','exchange','market'];
+  function restoreFullscreenReload() {
+    if (!reloadSnapshot) return;
+    const saved = reloadSnapshot;
+    for (const id of selectionIds) {
+      const select = document.getElementById(id), value = saved.selection?.[id];
+      if (!select || typeof value !== 'string') continue;
+      if(id==='exchange'&&value==='combined'&&![...select.options].some(o=>o.value===value)){
+        select.add(new Option('Combinado','combined'));
+      }
+      if ([...select.options].some(o=>o.value===value&&!o.disabled)) select.value=value;
+    }
+    const slot = document.getElementById('clIntervalLabel');
+    if (slot) slot.textContent=document.getElementById('interval')?.value||'15m';
+    enter(false);
+    function restoreRange(event) {
+      const rows=event.detail?.rows;
+      if (!rows?.length || !active || !selectionIds.every(id =>
+        !saved.selection?.[id] || document.getElementById(id)?.value===saved.selection[id])) return;
+      window.removeEventListener('cryptolexuz:candles-updated',restoreRange);
+      reloadSnapshot=null;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(!active||!selectionIds.every(id =>
+          !saved.selection?.[id] || document.getElementById(id)?.value===saved.selection[id])) return;
+        if (saved.range && Number.isFinite(saved.range.from) && Number.isFinite(saved.range.to) && saved.range.from<saved.range.to) {
+          const previousIndex=rows.findIndex(row=>row.time===saved.lastTime);
+          if (previousIndex>=0) {
+            const drift=previousIndex-(saved.rowCount-1);
+            const candidate={from:saved.range.from+drift,to:saved.range.to+drift};
+            if (candidate.to>0&&candidate.from>=0) resize(candidate);
+            else {
+              const current=range();
+              if(current) resize({from:current.to-(saved.range.to-saved.range.from),to:current.to});
+            }
+          } else {
+            const current=range();
+            if(current) resize({from:current.to-(saved.range.to-saved.range.from),to:current.to});
+          }
+        }
+        if(stack)stack.scrollTop=Math.max(0,Number(saved.scroll)||0);
+      }));
+    }
+    window.addEventListener('cryptolexuz:candles-updated',restoreRange);
+  }
+  restoreFullscreenReload();
+  refreshButton?.addEventListener('click',event=>{
+    if(!active)return;
+    event.preventDefault();event.stopImmediatePropagation();
+    const token=String(Date.now());
+    const selection=Object.fromEntries(selectionIds.map(id=>[id,document.getElementById(id)?.value||'']));
+    const rows=window.CryptolexuzChart?.getRows?.()||[];
+    try {
+      sessionStorage.setItem('cryptolexuz-nav-v38',JSON.stringify({screen:'charts',symbol:selection.symbol,interval:selection.interval,scrollY:0}));
+      sessionStorage.setItem(fullscreenReloadKey,JSON.stringify({token,selection,range:range(),lastTime:rows.at(-1)?.time,rowCount:rows.length,scroll:stack?.scrollTop||0}));
+    } catch {}
+    const reloadURL=new URL(location.href);
+    reloadURL.searchParams.set('_cl_refresh',token);
+    location.replace(reloadURL.href);
+  },true);
   for (const event of ['pointerdown','pointerup','touchstart','touchend']) {
     button.addEventListener(event, e => e.stopPropagation(), {passive:true});
   }
