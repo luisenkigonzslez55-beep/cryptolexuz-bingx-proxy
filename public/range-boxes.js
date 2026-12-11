@@ -85,7 +85,6 @@
     supportZones: true,
     resistanceZones: false,
     wideRange: false,
-    lastWicks: false,
     previous: false,
     midpoint: false,
     boundaries: true,
@@ -478,7 +477,6 @@
   );
 
   addToggle("Rango amplio", "wideRange");
-  addToggle("Mechas de la última vela cerrada", "lastWicks");
   addToggle("Zonas grises de resistencia", "resistanceZones");
 
   addToggle(
@@ -1999,29 +1997,6 @@
       }
     }
 
-    if (config.lastWicks) {
-      const bar = closedRows().at(-1);
-      if (bar) {
-        const left = Math.max(0, timeCoordinate(bar.time) ?? NaN);
-        const right = width - (chart.priceScale?.("right")?.width?.() || 0);
-        const top = priceY(bar.high);
-        const bottom = priceY(bar.low);
-        if ([left,right,top,bottom].every(Number.isFinite) && left < right) {
-          ctx.save();
-          ctx.strokeStyle = "#d6d1f0";
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          for (const y of [top, bottom]) {
-            if (y < 0 || y > height) continue;
-            ctx.moveTo(left, y);
-            ctx.lineTo(right, y);
-          }
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-    }
-
     if (config.previous) {
       const data =
         closedRows();
@@ -3000,7 +2975,7 @@
     },
 
     setLayer: (key, active) => {
-      if (!["sideways", "wideRange", "supportZones", "resistanceZones", "lastWicks"].includes(key)) return;
+      if (!["sideways", "wideRange", "supportZones", "resistanceZones"].includes(key)) return;
       const input = toggleInputs[key];
       if (!input || input.checked === Boolean(active)) return;
       input.checked = Boolean(active);
