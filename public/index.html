@@ -291,7 +291,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=65.macd-fill1"></script>
+<script defer src="app.js?v=65.info-close1"></script>
 <script defer src="demo-trading.js?v=8"></script>
 
 <script defer src="liquidity.js?v=25"></script>
@@ -360,10 +360,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <div id="clMarketList"></div><p id="clMarketListStatus" class="cl-notice" role="status">Consultando precios de mercado...</p>
 </div>
 <div id="clScreenCharts" class="cl-screen" data-cl-screen="charts">
-<section class="market-card"><div class="market-top"><div class="selectors-row">
 <label id="clChartInternalAssetField" class="compact-field">Activo<select id="symbol"><option value="BTC-USDT">BTC/USDT</option><option value="ETH-USDT">ETH/USDT</option><option value="BNB-USDT">BNB/USDT</option><option value="SOL-USDT">SOL/USDT</option><option value="XRP-USDT">XRP/USDT</option><option value="DOGE-USDT">DOGE/USDT</option><option value="NCCOGOLD2USD-USDT">GOLD (XAU)</option><option value="NCCO1OILWTI2USD-USDT">OIL WTI</option><option value="NCSKTSLA2USD-USDT">TSLA · Tesla</option><option value="NCSKNVDA2USD-USDT">NVDA · NVIDIA</option><option value="NCSKSPCX2USD-USDT">SPCX · SpaceX</option><option value="NCSKANTHROPIC2USD-USDT">ANTUS · Anthropic</option><option value="NCSKDELL2USD-USDT">DELL · Dell</option><option value="NCSISP5002USD-USDT">SP500 · S&amp;P 500</option></select></label>
-
-</div><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div></div></div></section>
 <section id="clDemoTrading" class="cl-demo-source" hidden>
   <p id="clDemoStatus" role="status">Simulador local · Panel 8</p>
   <form id="clDemoOrderForm">
@@ -451,7 +448,7 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 <details id="clRangeBoxesTools" class="cl-tool-panel"><summary>🟪 Cajas moradas</summary><div id="clRangeBoxesHost" class="cl-tool-content"><p class="cl-notice">Cajas moradas ajustables. Activa el modo edición para moverlas o cambiar sus bordes.</p><div id="clRangeBoxesControls"></div></div></details>
 </div>
 <div id="clCoinContent" hidden><section class="cl-module"><h3>Información del activo</h3><p id="clCoinName">Esperando activo…</p><div class="cl-coin-grid"><div><span>Símbolo</span><strong id="clCoinSymbol">—</strong></div><div><span>Último precio</span><strong id="clCoinPrice">—</strong></div><div><span>Variación 24 h</span><strong id="clCoinChange">—</strong></div><div><span>Máximo 24 h</span><strong id="clCoinHigh">—</strong></div><div><span>Mínimo 24 h</span><strong id="clCoinLow">—</strong></div><div><span>Apertura 24 h</span><strong id="clCoinOpen">—</strong></div><div><span>Volumen 24 h</span><strong id="clCoinVolume">—</strong></div><div><span>Exchange / mercado</span><strong id="clCoinSource">—</strong></div></div><p class="cl-notice">Datos de mercado del activo seleccionado. La variación y el volumen corresponden al periodo informado por el exchange.</p></section></div>
-<div id="clInfoContent" hidden><section class="cl-module"><h3>Lectura técnica por temporalidad</h3><p>Resumen informativo basado en velas cerradas, EMA 21, MA 55, RSI, ADX, volumen y acción del precio. Describe el sesgo observado; no predice ni garantiza el movimiento futuro.</p><div id="clMultiTfStatus" role="status">Toca Información para cargar el análisis.</div><div id="clMultiTfCards" class="cl-mtf-grid"></div><div id="clAnalysisVoice"></div></section>
+<div id="clInfoContent" hidden><section class="cl-module" aria-label="Datos de mercado"><h3>Datos de mercado</h3><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura 24 h</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div><div><span>Cierre diario</span><strong id="clDailyClose">—</strong><small id="clDailyCloseDate" role="status"></small></div></div></section><section class="cl-module"><h3>Lectura técnica por temporalidad</h3><p>Resumen informativo basado en velas cerradas, EMA 21, MA 55, RSI, ADX, volumen y acción del precio. Describe el sesgo observado; no predice ni garantiza el movimiento futuro.</p><div id="clMultiTfStatus" role="status">Toca Información para cargar el análisis.</div><div id="clMultiTfCards" class="cl-mtf-grid"></div><div id="clAnalysisVoice"></div></section>
 <details id="clPatternsPanel" class="cl-module cl-tool-panel"><summary>🧩 Patrones detectados</summary><div id="clPatternsReadout"><p id="clPatternPlaceholder">Esperando patrones…</p></div></details>
 <details id="clMercadoProHost" class="cl-module cl-tool-panel"><summary>📊 Análisis de mercado</summary><div id="clMercadoProStatus">Cargando mercado…</div></details>
 <details id="liquiditySection" class="liquidity-card cl-tool-panel"><summary>🌡️ Mapa de liquidez</summary><div id="liquidityMap">Conectando...</div><p class="cl-notice">Profundidad de órdenes. No representa liquidaciones reales.</p></details>
