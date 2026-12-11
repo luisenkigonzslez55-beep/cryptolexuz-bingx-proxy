@@ -296,7 +296,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="liquidity.js?v=25"></script>
 <script defer src="trade-plans.js?v=6"></script>
 <script defer src="scalping-rapido.js?v=6"></script>
-<script defer src="range-boxes.js?v=8.choices1"></script>
+<script defer src="range-boxes.js?v=8.wick-lines1"></script>
 <script defer src="volume-profile.js?v=7.indicator1"></script>
 <script defer src="drawing-tools.js?v=6"></script>
 <script defer src="mercado-pro.js?v=3"></script>
@@ -476,6 +476,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
   <label><input type="checkbox" data-range-choice="wideRange"> Rango amplio</label>
   <label><input type="checkbox" data-range-choice="supportZones"> Soporte gris</label>
   <label><input type="checkbox" data-range-choice="resistanceZones"> Resistencia gris</label>
+  <label><input type="checkbox" data-range-choice="lastWicks"> Mechas de la última vela cerrada</label>
 </div>
 <div class="cl-chart-control-stack" id="clTradingControlRows">
 
@@ -889,7 +890,7 @@ function init(){
     if(open){
       const range=rangeAPI(),config=range.getConfig();
       if(!config.enabled){
-        if(!["sideways","wideRange","supportZones","resistanceZones","fixed","previous"].some(id=>config[id]))range.setLayer("sideways",true);
+        if(!["sideways","wideRange","supportZones","resistanceZones","lastWicks","fixed","previous"].some(id=>config[id]))range.setLayer("sideways",true);
         range.setEnabled(true);
       }
     }
