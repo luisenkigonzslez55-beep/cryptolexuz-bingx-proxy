@@ -1859,10 +1859,11 @@
       const high = Math.max(low + magnitude*.001, Math.min(bodyTop, low + maxHeight));
       const reaction = Math.max(...group.points.map(x=>x.reaction));
       if (group.points.length < 2 && reaction < .014) return null;
-      return {start:group.points[0].time,end:data.at(-1).time,high,low,
-        distance:Math.max(0,current-high),touches:group.points.length};
+      const latest = group.points.reduce((a,b)=>a.index>b.index?a:b);
+      return {start:latest.time,end:data.at(-1).time,high,low,wick:latest.low,recent:latest.index,
+        distance:Math.max(0,current-high),touches:group.points.length,reaction};
     }).filter(zone => zone && (resistance ? zone.high < current : zone.low < current))
-      .sort((a,b)=>a.distance-b.distance);
+      .sort((a,b)=>b.recent-a.recent || b.touches-a.touches || b.reaction-a.reaction || a.distance-b.distance);
 
     const selected=[];
     for (const zone of zones) {
@@ -1870,13 +1871,13 @@
       selected.push(zone);
       if (selected.length===2) break;
     }
-    return resistance ? selected.map(zone => ({...zone, high:-zone.low, low:-zone.high})) : selected;
+    return resistance ? selected.map(zone => ({...zone, high:-zone.low, low:-zone.high, wick:-zone.wick})) : selected;
   }
 
-  function drawGrayLevel(ctx, zone, label, resistance = false) {
+  function drawGrayLevel(ctx, zone, label) {
     const a = timeCoordinate(zone.start);
     const b = timeCoordinate(zone.end);
-    const y = priceY(resistance ? zone.high : zone.low);
+    const y = priceY(zone.wick);
     if (![a,b,y].every(Number.isFinite) || y < 0 || y > canvas.clientHeight) return;
     const paneWidth = canvas.clientWidth - (chart.priceScale?.("right")?.width?.() || 0);
     const left = Math.max(0, Math.min(a,b));
@@ -1996,7 +1997,7 @@
 
     if (config.resistanceZones) {
       pivotZones(true).forEach((zone, index) => {
-        drawGrayLevel(ctx, zone, "Resistencia gris " + (index + 1), true);
+        drawGrayLevel(ctx, zone, "Resistencia gris " + (index + 1));
       });
     }
 
