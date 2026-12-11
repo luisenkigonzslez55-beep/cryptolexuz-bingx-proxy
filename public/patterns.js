@@ -28,6 +28,11 @@
   const $ = id => document.getElementById(id);
 
   const STORE = "cryptolexuz_patterns_v1";
+  const TREND_LIMIT_STORE = "cryptolexuz_trendline_limit_v1";
+  const normalizeTrendLimit = value => Number.isFinite(Number(value)) && String(value ?? "").trim()
+    ? Math.min(10, Math.max(1, Math.round(Number(value)))) : 2;
+  let trendLimit = 2;
+  try { trendLimit = normalizeTrendLimit(localStorage.getItem(TREND_LIMIT_STORE)); } catch {}
 
   const COLORS = {
     bull: "#00f5a0",
@@ -313,17 +318,40 @@
     return result.sort((a, b) => a.index - b.index);
   }
 
-  function automaticTrendlines(points, lastIndex) {
-    const recent = points.filter(point => point.index >= lastIndex - 119);
-    return ["L", "H"].flatMap(type => {
-      const pair = recent.filter(point => point.type === type).slice(-2);
-      if (pair.length < 2) return [];
-      const [a, b] = pair;
-      if (!Number.isFinite(a.price) || !Number.isFinite(b.price) || b.index <= a.index) return [];
-      const rising = type === "L";
-      if (rising ? b.price <= a.price : b.price >= a.price) return [];
-      return [{ a, b, color: rising ? COLORS.bull : COLORS.bear }];
-    });
+  function automaticTrendlines(points, data, limit) {
+    const last = data.length - 1;
+    const recent = points.filter(point => point.index >= last - 119);
+    if (!recent.length) return [];
+    const meanRange=data.slice(-24).reduce((sum,c)=>sum+c.high-c.low,0)/Math.min(data.length,24);
+    const tolerance=Math.max(meanRange*.55,Math.abs(data[last].close)*1e-6);
+    const pool=[];
+    for(const type of ["L","H"]){
+      const rising=type==="L";
+      const anchors=recent.filter(p=>p.type===type).slice(-10);
+      for(let j=1;j<anchors.length;j++)for(let i=0;i<j;i++){
+        const [a,b]=[anchors[i],anchors[j]];
+        const span=b.index-a.index;
+        if(span<5 || last-b.index>45)continue;
+        const slope=(b.price-a.price)/span;
+        if((rising?slope:-slope)*span<tolerance*.45)continue;
+        const value=index=>a.price+slope*(index-a.index);
+        const violations=data.slice(a.index,last+1).filter((bar,k)=>rising?bar.close<value(a.index+k)-tolerance:bar.close>value(a.index+k)+tolerance).length;
+        if(violations>Math.min(2,Math.floor((last-a.index)*.08)))continue;
+        const hits=anchors.filter(p=>p.index>=a.index&&Math.abs(p.price-value(p.index))<=tolerance).length;
+        pool.push({a,b,type,slope,value,score:hits*10+span*.15-(last-b.index)*.3,color:rising?COLORS.bull:COLORS.bear});
+      }
+    }
+    pool.sort((a,b)=>b.score-a.score||b.b.index-a.b.index);
+    const unique=[];
+    for(const line of pool){
+      if(unique.some(other=>other.type===line.type&&Math.abs(other.value(last)-line.value(last))<=tolerance&&Math.abs(other.value(Math.max(other.a.index,line.a.index))-line.value(Math.max(other.a.index,line.a.index)))<=tolerance))continue;
+      unique.push(line);
+    }
+    if(limit>1 && unique.length>1){
+      const opposite=unique.findIndex(line=>line.type!==unique[0].type);
+      if(opposite>1)unique.splice(1,0,unique.splice(opposite,1)[0]);
+    }
+    return unique.slice(0,limit).map(({a,b,color})=>({a,b,color}));
   }
 
   function automaticChannels(points, data) {
@@ -976,7 +1004,7 @@
           index: point.index + Math.max(0, data.length - 127)
         }))
       : [];
-    trendlines = enabled.has("trendlines") ? automaticTrendlines(trendPoints, data.length - 1) : [];
+    trendlines = enabled.has("trendlines") ? automaticTrendlines(trendPoints, data, trendLimit) : [];
     channels = automaticChannels(trendPoints, data);
 
     if (data.length < 65) {
@@ -1622,6 +1650,15 @@
     getFindings,
     getTrendStructures: () => ({directrices:trendlines.map(x=>({...x,a:{...x.a},b:{...x.b}})),canales:channels.map(x=>({...x,a:{...x.a},end:{...x.end},otherA:{...x.otherA},otherEnd:{...x.otherEnd}}))}),
     getEnabled: () => [...enabled],
+    getTrendLimit: () => trendLimit,
+    setTrendLimit(value) {
+      const next=normalizeTrendLimit(value);
+      if(next===trendLimit)return trendLimit;
+      trendLimit=next;
+      try { localStorage.setItem(TREND_LIMIT_STORE,String(trendLimit)); } catch {}
+      analyze();
+      return trendLimit;
+    },
 
     setEnabled(key, value) {
       if (!NAMES[key] || key === "diagonal") {

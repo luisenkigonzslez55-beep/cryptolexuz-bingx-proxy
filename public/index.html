@@ -176,7 +176,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection.cl-chart-fullscreen{position:fixed!important;z-index:2147483000;inset:0;width:100%;height:100vh;height:100dvh;height:var(--cl-chart-viewport,100dvh);box-sizing:border-box;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#000!important;display:flex;flex-direction:column;overflow:hidden}
 #chartSection.cl-chart-fullscreen:fullscreen{width:100%;height:100%}
 #chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clChartTabs):not(#clGraphContent):not(#clSettingsOverlay),
-#chartSection.cl-chart-fullscreen #clGraphContent>:not(#clChartViewport):where(:not(#clRangeQuickChoices)),
+#chartSection.cl-chart-fullscreen #clGraphContent>:not(#clChartViewport):where(:not(#clRangeQuickChoices):not(#clTrendChoices)),
 #chartSection.cl-chart-fullscreen .chart-heading small,
 #chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#refresh){display:none!important}
 #chartSection.cl-chart-fullscreen #refresh{display:grid;width:32px;height:32px;font-size:18px}
@@ -286,7 +286,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=18"></script>
-<script defer src="patterns.js?v=10.trend-channels1"></script>
+<script defer src="patterns.js?v=10.trend-lines-limit1"></script>
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
@@ -363,11 +363,11 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 </style>
 <style>
 #clGraphContent{position:relative}
-#clRangeQuickChoices:not([hidden]){position:absolute;inset:0 4px auto;z-index:94;display:block;max-height:min(56dvh,480px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:6px 8px 9px;border:1px solid #54446d;border-radius:8px;background:#000;color:#f5edff;box-shadow:0 8px 22px #000a}
-#clRangeQuickChoices .cl-range-menu-head{position:sticky;top:-6px;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 2px;background:#000}
+:is(#clRangeQuickChoices,#clTrendChoices):not([hidden]){position:absolute;inset:0 4px auto;z-index:94;display:block;max-height:min(56dvh,480px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:6px 8px 9px;border:1px solid #54446d;border-radius:8px;background:#000;color:#f5edff;box-shadow:0 8px 22px #000a}
+:is(#clRangeQuickChoices,#clTrendChoices) .cl-range-menu-head{position:sticky;top:-6px;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 2px;background:#000}
 #clRangeQuickChoices .cl-range-menu-head label{display:flex;align-items:center;gap:6px;margin:0;color:#f5edff;font-size:12px;cursor:pointer}
 #clRangeQuickChoices input[type="checkbox"]{accent-color:#bb52ff}
-#clRangeChoicesClose{min-height:30px;width:32px;padding:0;border:1px solid #54446d;border-radius:6px;background:#17141f;color:#f5edff;font-size:16px;cursor:pointer}
+:is(#clRangeChoicesClose,#clTrendChoicesClose){min-height:30px;width:32px;padding:0;border:1px solid #54446d;border-radius:6px;background:#17141f;color:#f5edff;font-size:16px;cursor:pointer}
 #clRangeQuickChoices #clRangeControls{margin:0;padding:6px 0 0;gap:8px;background:#000;border:0}
 #clRangeQuickChoices #clRangeControls .clrb-heading{display:none}
 </style>
@@ -375,6 +375,27 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection,#settingsSection{color-scheme:only dark}
 #chartSection :is(#clTfMenu,#clTradingControlRows,.cl-settings-sheet){background-color:#080808;color:#f5edff}
 :is(#chartSection,#settingsSection) :is(select,select option,select optgroup){background-color:#090909!important;color:#f5edff!important;color-scheme:only dark}
+</style>
+<style>
+#clTrendChoices .cl-trend-options{display:flex;flex-wrap:wrap;gap:5px;padding-top:4px}
+#clTrendChoices [data-pattern]{padding:6px 8px;min-height:32px;border:1px solid #54446d;border-radius:8px;background:#191625;color:#f5edff;font-size:12px}
+#clTrendChoices [data-pattern][aria-pressed="true"],#clTrendButton[data-active="true"]{background:#48216c;border-color:#c477ff}
+</style>
+<style>
+#clRangeQuickChoices{max-width:540px}
+#clTrendChoices{max-width:425px}
+#clRangeQuickChoices #clRangeControls .clrb-grid{gap:4px;grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr))}
+#clRangeQuickChoices #clRangeControls .clrb-toggle{min-height:32px;padding:3px 5px;gap:5px;line-height:1.2}
+#clRangeQuickChoices #clRangeControls .clrb-controls{gap:5px}
+#clRangeQuickChoices #clRangeControls .clrb-note{font-size:11px;line-height:1.35}
+</style>
+<style>
+#clTrendLimitGroup{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 0 1px}
+#clTrendLimitGroup label{font-size:12px;color:#f5edff;margin-right:3px}
+#clTrendLimitGroup button,#clTrendLimit{box-sizing:border-box;height:32px;border:1px solid #54446d;border-radius:7px;background:#17141f;color:#f5edff;text-align:center}
+#clTrendLimitGroup button{width:34px;font-size:16px}
+#clTrendLimitGroup button:disabled{opacity:.45}
+#clTrendLimit{width:48px;font-size:13px}
 </style>
 </head>
 <body>
@@ -462,6 +483,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
       </div>
     </div>
     <button id="clFullscreenPatterns" type="button" aria-expanded="false" aria-controls="clFullscreenPatternRow">Patrones</button>
+    <button id="clTrendButton" class="cl-chart-layer-toggle" type="button" aria-expanded="false" aria-controls="clTrendChoices">Directrices</button>
     <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
     <button id="clRangeBoxesIndicator" class="cl-chart-layer-toggle" type="button" aria-expanded="false" aria-controls="clRangeQuickChoices" aria-pressed="false" disabled>Cajas de rangos</button>
 <button id="clVolumeProfileIndicator" class="cl-chart-layer-toggle" type="button" aria-pressed="false" disabled>Perfil de volumen</button>
@@ -472,6 +494,16 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <label id="clInternalIntervalField" hidden><select aria-label="Temporalidad" id="interval"><option value="1m">1 minuto</option><option value="3m">3 minutos</option><option value="5m">5 minutos</option><option value="15m" selected>15 minutos</option><option value="30m">30 minutos</option><option value="1h">1 hora</option><option value="2h">2 horas</option><option value="4h">4 horas</option><option value="6h">6 horas</option><option value="8h">8 horas</option><option value="12h">12 horas</option><option value="1d">1 día</option><option value="3d">3 días</option><option value="1w">1 semana</option><option value="1M">1 mes</option></select></label>
 <div id="clChartTabs" class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><div id="clInlineChartQuote" aria-label="Precio actual y variación"><strong id="price">—</strong><span id="change">—</span></div><button class="cl-chip" type="button" data-chart-view="info">Información</button><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
 <div id="clGraphContent">
+<div id="clTrendChoices" role="group" aria-label="Directrices y canales" hidden>
+  <div class="cl-range-menu-head"><strong>Directrices y canales</strong><button id="clTrendChoicesClose" type="button" aria-label="Cerrar Directrices">×</button></div>
+  <div class="cl-trend-options"><button type="button" data-pattern="trendlines" aria-pressed="false" disabled>Líneas de tendencia</button><button type="button" data-pattern="risingchannel" aria-pressed="false" disabled>Canal ascendente</button><button type="button" data-pattern="fallingchannel" aria-pressed="false" disabled>Canal descendente</button></div>
+  <div id="clTrendLimitGroup">
+    <label for="clTrendLimit">Máximo de líneas</label>
+    <button id="clTrendLimitLess" type="button" aria-label="Menos líneas de tendencia">−</button>
+    <input id="clTrendLimit" type="number" min="1" max="10" step="1" inputmode="numeric" value="2">
+    <button id="clTrendLimitMore" type="button" aria-label="Más líneas de tendencia">+</button>
+  </div>
+</div>
 <div id="clRangeQuickChoices" role="group" aria-label="Tipos de cajas de rangos" hidden>
   <div class="cl-range-menu-head">
     <label><input type="checkbox" data-range-choice="enabled"> Mostrar cajas</label>
@@ -487,7 +519,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button><button type="button" data-indicator="vol">Volumen</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
 </div>
 <div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
-<select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="trendlines" aria-pressed="false" disabled>Directrices</button><button type="button" data-pattern="risingchannel" aria-pressed="false" disabled>Canal ascendente</button><button type="button" data-pattern="fallingchannel" aria-pressed="false" disabled>Canal descendente</button><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
+<select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
 </div></div></div>
 <div id="clChartViewport"><div id="clChartPlotStack" aria-label="Gráfica e indicadores"><div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas></div>
 <div class="volume-section"><div class="volume-heading"><strong>Volumen</strong><span id="volumeLabel">BTC</span></div><p id="volumeInterpretation">Esperando volumen...</p></div>
@@ -911,6 +943,41 @@ function init(){
   window.addEventListener("cryptolexuz:range-boxes-visibility",syncRangeMenu);
   window.addEventListener("load",syncRangeMenu,{once:true});
   syncRangeMenu();
+  const trendButton=$("clTrendButton"), trendMenu=$("clTrendChoices");
+  const trendOptions=[...trendMenu.querySelectorAll("[data-pattern]")];
+  function syncTrendButton(){
+    trendButton.dataset.active=String(trendOptions.some(b=>b.getAttribute("aria-pressed")==="true"));
+  }
+  function setTrendMenu(open){
+    trendMenu.hidden=!open;
+    trendButton.setAttribute("aria-expanded",String(open));
+  }
+  const trendLimit=$("clTrendLimit"), lessTrend=$("clTrendLimitLess"), moreTrend=$("clTrendLimitMore");
+  function syncTrendLimit(value=window.CryptolexuzPatterns?.getTrendLimit?.()??2){
+    trendLimit.value=String(value);
+    lessTrend.disabled=value<=1;
+    moreTrend.disabled=value>=10;
+  }
+  function setTrendLimit(value){
+    const api=window.CryptolexuzPatterns;
+    const next=String(value??"").trim()?value:api?.getTrendLimit?.();
+    syncTrendLimit(api?.setTrendLimit?.(next)??2);
+  }
+  trendButton.addEventListener("click",()=>{syncTrendLimit();setTrendMenu(trendMenu.hidden);});
+  trendLimit.addEventListener("change",()=>setTrendLimit(trendLimit.value));
+  trendLimit.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();setTrendLimit(trendLimit.value);}});
+  lessTrend.addEventListener("click",()=>setTrendLimit(Number(trendLimit.value)-1));
+  moreTrend.addEventListener("click",()=>setTrendLimit(Number(trendLimit.value)+1));
+  $("clTrendChoicesClose").addEventListener("click",()=>{setTrendMenu(false);trendButton.focus();});
+  document.addEventListener("click",e=>{
+    if(!trendMenu.hidden&&!trendMenu.contains(e.target)&&!trendButton.contains(e.target))setTrendMenu(false);
+  },true);
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&!trendMenu.hidden){e.preventDefault();setTrendMenu(false);trendButton.focus();}
+  },true);
+  const trendStateObserver=new MutationObserver(syncTrendButton);
+  for(const option of trendOptions)trendStateObserver.observe(option,{attributes:true,attributeFilter:["aria-pressed"]});
+  syncTrendButton();
   applyAllControlOrders();
   if($("chart"))$("chart").style.height=Math.max(240,Math.min(600,Number(prefs.height)||360))+"px";
   renderMarkets();organizeModules();syncTimeframes();syncPanels();
