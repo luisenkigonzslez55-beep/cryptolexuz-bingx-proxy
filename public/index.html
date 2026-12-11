@@ -302,6 +302,23 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="drawing-tools.js?v=6"></script>
 <script defer src="mercado-pro.js?v=3"></script>
 <script defer src="mercados-live.js?v=4"></script>
+<style>
+/* In normal mode, the same selectors open a single compact row in flow. */
+#chartSection:not(.cl-chart-fullscreen):has([data-chart-view="graph"].active) :is(#clFullscreenIndicators,#clFullscreenPatterns){display:block;flex:0 1 auto;min-width:0;min-height:32px;padding:0 6px;border:1px solid #54446d;border-radius:8px;background:#191625;color:#f5edff;font-size:11px;white-space:nowrap}
+#chartSection:not(.cl-chart-fullscreen) :is(#clFullscreenIndicators,#clFullscreenPatterns)[aria-expanded="true"]{background:#48216c;border-color:#c477ff}
+#chartSection:not(.cl-chart-fullscreen) #clChartActionsLeft{flex:1 1 auto}
+#chartSection:not(.cl-chart-fullscreen) #clChartActionBar{row-gap:4px;flex-wrap:wrap}
+#chartSection:not(.cl-chart-fullscreen) .cl-chart-action-right{margin-left:auto}
+#chartSection:not(.cl-chart-fullscreen) #clTradingControlRows{display:none}
+#chartSection:not(.cl-chart-fullscreen).cl-chart-tools-open #clTradingControlRows{display:block;margin:4px 0}
+#chartSection:not(.cl-chart-fullscreen) #clTradingControlRows .cl-control-row{display:block;margin:0;padding:0;min-height:0}
+#chartSection:not(.cl-chart-fullscreen)[data-cl-chart-tools="indicators"] #clFullscreenPatternRow,
+#chartSection:not(.cl-chart-fullscreen)[data-cl-chart-tools="patterns"] #clFullscreenIndicatorRow{display:none}
+#chartSection:not(.cl-chart-fullscreen) #clTradingControlRows .cl-control-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#chartSection:not(.cl-chart-fullscreen) #clTradingControlRows :is(.cl-indicator-strip,.cl-pattern-strip){display:flex;flex-wrap:nowrap;gap:5px;margin:0;overflow-x:auto;scrollbar-width:none}
+#chartSection:not(.cl-chart-fullscreen) #clTradingControlRows :is(.cl-indicator-strip,.cl-pattern-strip)>:is(button,select){flex:0 0 auto;min-height:32px;height:32px;padding:0 7px!important;font-size:12px}
+@media(max-width:390px){#chartSection:not(.cl-chart-fullscreen) #clChartActionsLeft{flex-basis:min(100%,185px)}}
+</style>
 </head>
 <body>
 <header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><span id="connection" class="connection" role="status">● Conectando...</span></header>
@@ -1040,16 +1057,15 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   });
   for (const [key, control] of Object.entries(toolButtons)) {
     control?.addEventListener('click', () => {
-      if (!active) return;
       closeAssetPicker();closeTimeMenu();
       showTools(root.dataset.clChartTools === key ? '' : key);
     });
   }
-  tfToggle?.addEventListener('click', () => { if (active) {closeAssetPicker();showTools();} });
-  gear?.addEventListener('click', () => { if (active) { showTools(); closeTimeMenu(); } });
+  tfToggle?.addEventListener('click', () => { {closeAssetPicker();showTools();} });
+  gear?.addEventListener('click', () => { { showTools(); closeTimeMenu(); } });
   document.addEventListener('click', event => {
     if(active && !assetWrap?.contains(event.target))closeAssetPicker();
-    if (active && !toolRows?.contains(event.target) && !Object.values(toolButtons).some(control => control?.contains(event.target))) showTools();
+    if (root.classList.contains('cl-chart-tools-open') && !toolRows?.contains(event.target) && !Object.values(toolButtons).some(control => control?.contains(event.target))) showTools();
   });
   const scale = () => window.CryptolexuzChart?.timeScale?.();
   function range() {
@@ -1077,6 +1093,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   }
   function enter() {
     const saved = range();
+    showTools();
     active = wantedNative = true;
     root.classList.add('cl-chart-fullscreen');
     if (stack) {
