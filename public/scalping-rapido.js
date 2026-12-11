@@ -268,6 +268,17 @@
     }
   }
 
+  function requireLatestClose(candles,tf,current){
+    if(tf!=="5m"&&tf!=="15m")return;
+    const seconds=INTERVALS[tf];
+    const expected=Math.floor((current-2)/seconds)*seconds-seconds;
+    if(candles.at(-1)?.time!==expected){
+      const error=new Error("Esperando el último cierre de "+tf+".");
+      error.code="WAITING_FOR_CLOSE";
+      throw error;
+    }
+  }
+
   async function getCandles(asset, tf) {
     const seconds = INTERVALS[tf];
 
@@ -290,7 +301,8 @@
 
     if (
       cached &&
-      Date.now() - cached.at < ttl
+      Date.now() - cached.at < ttl &&
+      (tf==="1m"||cached.data.at(-1)?.time===Math.floor((now()-2)/seconds)*seconds-seconds)
     ) {
       return cached.data;
     }
@@ -321,6 +333,7 @@
       );
     }
 
+    requireLatestClose(closed,tf,current);
     const last = closed.at(-1);
 
     const age =
@@ -1285,6 +1298,9 @@
                   )
                 ]);
 
+                const current=now();
+                requireLatestClose(five,"5m",current);
+                requireLatestClose(fifteen,"15m",current);
                 return {
                   asset,
                   long: analyze(
@@ -1306,7 +1322,7 @@
               } catch (error) {
                 const unavailable = {
                   status:
-                    "DATOS NO DISPONIBLES",
+                    error?.code==="WAITING_FOR_CLOSE" ? "ESPERANDO VELA" : "DATOS NO DISPONIBLES",
                   reason: String(
                     error?.message ||
                     error
@@ -1430,12 +1446,12 @@
 
     console.info(
       "CRYPTOLEXUZ PRO — " +
-      "Scalping Rápido V5 cargado"
+      "Scalping Rápido V6 cargado"
     );
   }
 
   window.CryptolexuzScalpingRapido = {
-    version: "5",
+    version: "6",
     refresh: () => run(true),
     getState: () =>
       Object.fromEntries(state),
