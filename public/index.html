@@ -286,7 +286,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=18"></script>
-<script defer src="patterns.js?v=10.trend-channels1"></script>
+<script defer src="patterns.js?v=10.trend-lines-limit1"></script>
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
@@ -389,6 +389,14 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clRangeQuickChoices #clRangeControls .clrb-controls{gap:5px}
 #clRangeQuickChoices #clRangeControls .clrb-note{font-size:11px;line-height:1.35}
 </style>
+<style>
+#clTrendLimitGroup{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 0 1px}
+#clTrendLimitGroup label{font-size:12px;color:#f5edff;margin-right:3px}
+#clTrendLimitGroup button,#clTrendLimit{box-sizing:border-box;height:32px;border:1px solid #54446d;border-radius:7px;background:#17141f;color:#f5edff;text-align:center}
+#clTrendLimitGroup button{width:34px;font-size:16px}
+#clTrendLimitGroup button:disabled{opacity:.45}
+#clTrendLimit{width:48px;font-size:13px}
+</style>
 </head>
 <body>
 <header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><span id="connection" class="connection" role="status">● Conectando...</span></header>
@@ -489,6 +497,12 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <div id="clTrendChoices" role="group" aria-label="Directrices y canales" hidden>
   <div class="cl-range-menu-head"><strong>Directrices y canales</strong><button id="clTrendChoicesClose" type="button" aria-label="Cerrar Directrices">×</button></div>
   <div class="cl-trend-options"><button type="button" data-pattern="trendlines" aria-pressed="false" disabled>Líneas de tendencia</button><button type="button" data-pattern="risingchannel" aria-pressed="false" disabled>Canal ascendente</button><button type="button" data-pattern="fallingchannel" aria-pressed="false" disabled>Canal descendente</button></div>
+  <div id="clTrendLimitGroup">
+    <label for="clTrendLimit">Máximo de líneas</label>
+    <button id="clTrendLimitLess" type="button" aria-label="Menos líneas de tendencia">−</button>
+    <input id="clTrendLimit" type="number" min="1" max="10" step="1" inputmode="numeric" value="2">
+    <button id="clTrendLimitMore" type="button" aria-label="Más líneas de tendencia">+</button>
+  </div>
 </div>
 <div id="clRangeQuickChoices" role="group" aria-label="Tipos de cajas de rangos" hidden>
   <div class="cl-range-menu-head">
@@ -938,7 +952,22 @@ function init(){
     trendMenu.hidden=!open;
     trendButton.setAttribute("aria-expanded",String(open));
   }
-  trendButton.addEventListener("click",()=>setTrendMenu(trendMenu.hidden));
+  const trendLimit=$("clTrendLimit"), lessTrend=$("clTrendLimitLess"), moreTrend=$("clTrendLimitMore");
+  function syncTrendLimit(value=window.CryptolexuzPatterns?.getTrendLimit?.()??2){
+    trendLimit.value=String(value);
+    lessTrend.disabled=value<=1;
+    moreTrend.disabled=value>=10;
+  }
+  function setTrendLimit(value){
+    const api=window.CryptolexuzPatterns;
+    const next=String(value??"").trim()?value:api?.getTrendLimit?.();
+    syncTrendLimit(api?.setTrendLimit?.(next)??2);
+  }
+  trendButton.addEventListener("click",()=>{syncTrendLimit();setTrendMenu(trendMenu.hidden);});
+  trendLimit.addEventListener("change",()=>setTrendLimit(trendLimit.value));
+  trendLimit.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();setTrendLimit(trendLimit.value);}});
+  lessTrend.addEventListener("click",()=>setTrendLimit(Number(trendLimit.value)-1));
+  moreTrend.addEventListener("click",()=>setTrendLimit(Number(trendLimit.value)+1));
   $("clTrendChoicesClose").addEventListener("click",()=>{setTrendMenu(false);trendButton.focus();});
   document.addEventListener("click",e=>{
     if(!trendMenu.hidden&&!trendMenu.contains(e.target)&&!trendButton.contains(e.target))setTrendMenu(false);
