@@ -362,10 +362,14 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 }
 </style>
 <style>
-#clRangeQuickChoices:not([hidden]){display:grid;flex:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;margin:3px 4px;padding:5px 8px;border:1px solid #54446d;border-radius:8px;background:#000;color:#f5edff}
-#clRangeQuickChoices label{display:flex;align-items:center;gap:5px;margin:0;min-height:25px;font-size:11px;line-height:1.1;cursor:pointer}
-#clRangeQuickChoices input{margin:0;accent-color:#bb52ff}
-#clRangeChoicesClose{justify-self:end;min-height:26px;width:30px;padding:0;border:1px solid #54446d;border-radius:6px;background:#242032;color:#f5edff;font-size:16px;cursor:pointer}
+#clGraphContent{position:relative}
+#clRangeQuickChoices:not([hidden]){position:absolute;inset:0 4px auto;z-index:94;display:block;max-height:min(56dvh,480px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:6px 8px 9px;border:1px solid #54446d;border-radius:8px;background:#000;color:#f5edff;box-shadow:0 8px 22px #000a}
+#clRangeQuickChoices .cl-range-menu-head{position:sticky;top:-6px;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 2px;background:#000}
+#clRangeQuickChoices .cl-range-menu-head label{display:flex;align-items:center;gap:6px;margin:0;color:#f5edff;font-size:12px;cursor:pointer}
+#clRangeQuickChoices input[type="checkbox"]{accent-color:#bb52ff}
+#clRangeChoicesClose{min-height:30px;width:32px;padding:0;border:1px solid #54446d;border-radius:6px;background:#17141f;color:#f5edff;font-size:16px;cursor:pointer}
+#clRangeQuickChoices #clRangeControls{margin:0;padding:6px 0 0;gap:8px;background:#000;border:0}
+#clRangeQuickChoices #clRangeControls .clrb-heading{display:none}
 </style>
 <style>
 #chartSection,#settingsSection{color-scheme:only dark}
@@ -380,7 +384,6 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <nav class="side-nav">
 <a href="#clScreenMarkets" data-screen="markets">📋 Mercados</a>
 <a href="#chartSection" data-screen="charts">📈 Gráficas</a>
-<a href="#clRangeBoxesTools" data-screen="charts">🟪 Cajas moradas</a>
 <a href="#clPatternsPanel" data-screen="charts">🧩 Patrones</a>
 <a href="#liquiditySection" data-screen="charts">🌡️ Liquidez</a>
 <a href="#orderbookSection" data-screen="charts">📚 Libro de órdenes</a>
@@ -470,12 +473,11 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <div id="clChartTabs" class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><div id="clInlineChartQuote" aria-label="Precio actual y variación"><strong id="price">—</strong><span id="change">—</span></div><button class="cl-chip" type="button" data-chart-view="info">Información</button><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
 <div id="clGraphContent">
 <div id="clRangeQuickChoices" role="group" aria-label="Tipos de cajas de rangos" hidden>
-  <label class="cl-range-switch"><input type="checkbox" data-range-choice="enabled"> Mostrar cajas</label>
-  <button id="clRangeChoicesClose" type="button" aria-label="Cerrar opciones de cajas">×</button>
-  <label><input type="checkbox" data-range-choice="sideways"> Rango lateral</label>
-  <label><input type="checkbox" data-range-choice="wideRange"> Rango amplio</label>
-  <label><input type="checkbox" data-range-choice="supportZones"> Soporte gris</label>
-  <label><input type="checkbox" data-range-choice="resistanceZones"> Resistencia gris</label>
+  <div class="cl-range-menu-head">
+    <label><input type="checkbox" data-range-choice="enabled"> Mostrar cajas</label>
+    <button id="clRangeChoicesClose" type="button" aria-label="Cerrar opciones de cajas">×</button>
+  </div>
+  <div id="clRangeBoxesHost" class="cl-tool-content"></div>
 </div>
 <div class="cl-chart-control-stack" id="clTradingControlRows">
 
@@ -498,7 +500,6 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 <div id="clChartTimeStrip"><div id="clChartTimeLabels" aria-hidden="true"></div></div></div>
 <p id="message" role="status">Cargando datos...</p>
-<details id="clRangeBoxesTools" class="cl-tool-panel"><summary>🟪 Cajas moradas</summary><div id="clRangeBoxesHost" class="cl-tool-content"><p class="cl-notice">Cajas moradas ajustables. Activa el modo edición para moverlas o cambiar sus bordes.</p><div id="clRangeBoxesControls"></div></div></details>
 </div>
 <div id="clCoinContent" hidden><section class="cl-module"><h3>Información del activo</h3><p id="clCoinName">Esperando activo…</p><div class="cl-coin-grid"><div><span>Símbolo</span><strong id="clCoinSymbol">—</strong></div><div><span>Último precio</span><strong id="clCoinPrice">—</strong></div><div><span>Variación 24 h</span><strong id="clCoinChange">—</strong></div><div><span>Máximo 24 h</span><strong id="clCoinHigh">—</strong></div><div><span>Mínimo 24 h</span><strong id="clCoinLow">—</strong></div><div><span>Apertura 24 h</span><strong id="clCoinOpen">—</strong></div><div><span>Volumen 24 h</span><strong id="clCoinVolume">—</strong></div><div><span>Exchange / mercado</span><strong id="clCoinSource">—</strong></div></div><p class="cl-notice">Datos de mercado del activo seleccionado. La variación y el volumen corresponden al periodo informado por el exchange.</p></section></div>
 <div id="clInfoContent" hidden><section class="cl-module" aria-label="Datos de mercado"><h3>Datos de mercado</h3><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura 24 h</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div><div><span>Cierre diario</span><strong id="clDailyClose">—</strong><small id="clDailyCloseDate" role="status"></small></div></div></section><section class="cl-module"><h3>Lectura técnica por temporalidad</h3><p>Resumen informativo basado en velas cerradas, EMA 21, MA 55, RSI, ADX, volumen y acción del precio. Describe el sesgo observado; no predice ni garantiza el movimiento futuro.</p><div id="clMultiTfStatus" role="status">Toca Información para cargar el análisis.</div><div id="clMultiTfCards" class="cl-mtf-grid"></div><div id="clAnalysisVoice"></div></section>
@@ -622,7 +623,7 @@ $("menuBackdrop")?.addEventListener("click",()=>setOpen(false));
 qa("[data-cl-tab]").forEach(b=>b.addEventListener("click",()=>activateTab(b.dataset.clTab)));
 qa(".side-nav a").forEach(link=>link.addEventListener("click",e=>{e.preventDefault();const target=link.getAttribute("href")?.slice(1);if($(target)?.tagName==="DETAILS")$(target).open=true;activateTab(link.dataset.screen,target);}));
 function move(id,hostId){const e=$(id),h=$(hostId);if(e&&h&&e!==h&&!h.contains(e)&&!e.contains(h))h.appendChild(e);}
-function organizeModules(){if(organizing)return;organizing=true;try{move("clScanner","clScannerHost");move("fibToolbar","clFibonacciHost");move("fibPanel","clFibonacciHost");for(const id of ["clQuickScalpPanel","clQuickScalpSection","clScalpingRapido","clQuickScalpDashboard"]){if($(id)){move(id,"clQuickScalpHost");break;}}for(const id of ["rangeBoxesToolbar","rangeBoxesPanel","clRangeToolbar","clRangePanel","clRangeControls"])move(id,"clRangeBoxesControls");move("clPatternResults","clPatternsReadout");for(const id of ["clMarketTrend","clMarketVolumeProfile","clMarketDepth"])move(id,"clMercadoProHost");move("clAuditV4","clScreenResults");}finally{organizing=false;}}
+function organizeModules(){if(organizing)return;organizing=true;try{move("clScanner","clScannerHost");move("fibToolbar","clFibonacciHost");move("fibPanel","clFibonacciHost");for(const id of ["clQuickScalpPanel","clQuickScalpSection","clScalpingRapido","clQuickScalpDashboard"]){if($(id)){move(id,"clQuickScalpHost");break;}}for(const id of ["rangeBoxesToolbar","rangeBoxesPanel","clRangeToolbar","clRangePanel","clRangeControls"])move(id,"clRangeBoxesHost");move("clPatternResults","clPatternsReadout");for(const id of ["clMarketTrend","clMarketVolumeProfile","clMarketDepth"])move(id,"clMercadoProHost");move("clAuditV4","clScreenResults");}finally{organizing=false;}}
 function scheduleOrganize(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;organizeModules();});}
 function selectAsset(asset){const symbol=$("symbol"),market=$("market"),exchange=$("exchange"),bingxPerpetual=asset.commodity||asset.tradfi;if(!symbol)return;if(!Array.from(symbol.options).some(option=>option.value===asset.id)){const option=document.createElement("option");option.value=asset.id;option.textContent=asset.name;symbol.append(option);}if(bingxPerpetual){if(exchange)exchange.value="bingx";if(market)market.value="perpetual";}else if(market&&["spot","perpetual"].includes(marketFilter))market.value=marketFilter;symbol.value=asset.id;symbol.dispatchEvent(new Event("change",{bubbles:true}));activateTab("charts");}
 function renderMarkets(){const host=$("clMarketList");if(!host)return;const term=($("clMarketSearch")?.value||"").trim().toLowerCase();const fragment=document.createDocumentFragment();let count=0;for(const asset of assets){if(!asset.name.toLowerCase().includes(term)&&!asset.id.toLowerCase().includes(term))continue;if(marketFilter==="favorites"&&!favorites.includes(asset.id))continue;if(marketFilter==="commodities"&&!asset.commodity)continue;if(marketFilter==="spot"&&(asset.commodity||asset.tradfi))continue;if(marketFilter==="perpetual"&&asset.commodity)continue;const row=document.createElement("div");row.className="cl-market-row";row.dataset.symbol=asset.id;const star=document.createElement("button");star.type="button";star.className="cl-favorite";const favorite=favorites.includes(asset.id);star.classList.toggle("is-favorite",favorite);star.textContent=favorite?"★":"☆";star.setAttribute("aria-label",(favorite?"Quitar de":"Agregar a")+" favoritos: "+asset.name);star.addEventListener("click",()=>{favorites=favorites.includes(asset.id)?favorites.filter(x=>x!==asset.id):[...favorites,asset.id];saveFavorites();renderMarkets();});const open=document.createElement("button");open.type="button";open.className="cl-market-open";open.setAttribute("aria-label","Abrir gráfica de "+asset.name);const name=document.createElement("span");name.className="cl-asset-name";const icon=document.createElement("span");icon.className="cl-asset-icon";icon.textContent=asset.icon;const label=document.createElement("span");label.className="cl-asset-label";const strong=document.createElement("strong");strong.textContent=asset.name;const small=document.createElement("small");small.textContent=asset.commodity?"Commodities · Futuros":asset.tradfi?"BingX · Futuros TradFi":marketFilter==="spot"?"Spot":marketFilter==="perpetual"?"Perpetuos":"Perpetuos / Spot";label.append(strong,small);name.append(icon,label);const price=document.createElement("span");price.className="cl-market-price";price.textContent="—";const change=document.createElement("span");change.className="cl-market-change";change.textContent="—%";open.append(name,price,change);open.addEventListener("click",()=>selectAsset(asset));row.append(star,open);fragment.appendChild(row);count++;}host.replaceChildren(fragment);if($("clMarketListStatus"))$("clMarketListStatus").textContent=count?"Consultando precios reales de mercado...":"No se encontraron activos.";window.dispatchEvent(new CustomEvent("cryptolexuz:markets-rendered",{detail:{filter:marketFilter,count}}));}
@@ -841,7 +842,7 @@ if(explanation&&voice){
   target.append(el("p",explanation(name)),voice(()=>explanation(name),"Escuchar "+name));
 }
 if(target===content)target.append(button("Guardar",closeSettings,"cl-settings-save"));}
-function settingsOther(){const names={drawing:"Herramientas de dibujo",interface:"Interfaz",guide:"Guía de velas japonesas"};content.append(el("h2",names[settingsPage]||"Configuración"));if(settingsPage==="drawing"){content.append(button("Cajas moradas",()=>{closeSettings();if($("clRangeBoxesTools"))$("clRangeBoxesTools").open=true;activateTab("charts","clRangeBoxesTools");}));}else content.append(el("p",settingsPage==="interface"?"La interfaz conserva el fondo oscuro y los colores de velas verde y rojo.":"Guía de velas japonesas pendiente de completar."));content.append(button("Volver",()=>openSettings("main"),"cl-settings-save"));}
+function settingsOther(){const names={drawing:"Herramientas de dibujo",interface:"Interfaz",guide:"Guía de velas japonesas"};content.append(el("h2",names[settingsPage]||"Configuración"));if(settingsPage==="drawing"){content.append(button("Cajas de rangos",()=>{closeSettings();document.querySelector("[data-chart-view=graph]")?.click();const trigger=$("clRangeBoxesIndicator");if(trigger?.getAttribute("aria-expanded")!=="true")trigger?.click();trigger?.focus();}));}else content.append(el("p",settingsPage==="interface"?"La interfaz conserva el fondo oscuro y los colores de velas verde y rojo.":"Guía de velas japonesas pendiente de completar."));content.append(button("Volver",()=>openSettings("main"),"cl-settings-save"));}
 $("clChartSettings")?.addEventListener("click",()=>openSettings("main"));$("clSettingsClose")?.addEventListener("click",closeSettings);$("clSettingsBack")?.addEventListener("click",()=>{if(backToIndicatorList){backToIndicatorList();return;}openSettings(["edit","fibonacci"].includes(settingsPage)?"indicators":"main");});overlay?.addEventListener("click",e=>{if(e.target===overlay)closeSettings();});
 overlay?.addEventListener("keydown",event=>{if(event.key!=="Tab")return;const focusable=qa('#clSettingsOverlay button:not([disabled]):not([hidden]),#clSettingsOverlay input:not([disabled]):not([hidden]),#clSettingsOverlay select:not([disabled]):not([hidden])').filter(x=>x.getClientRects().length);if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
 window.addEventListener("cryptolexuz:indicator-state-updated",event=>{
@@ -898,11 +899,6 @@ function init(){
   for(const input of rangeChoices)input.addEventListener("change",()=>{
     const id=input.dataset.rangeChoice, range=rangeAPI();
     if(id==="enabled")range.setEnabled(input.checked);
-    else{
-      const active=input.checked;
-      range.setLayer(id,active);
-      if(active)range.setEnabled(true);
-    }
     syncRangeMenu();
   });
   $("clRangeChoicesClose")?.addEventListener("click",()=>{setRangeMenu(false);rangeButton.focus();});
