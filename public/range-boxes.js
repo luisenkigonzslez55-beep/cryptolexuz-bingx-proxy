@@ -83,6 +83,9 @@
     fixed: true,
     sideways: true,
     supportZones: true,
+    resistanceZones: false,
+    wideRange: false,
+    lastWicks: false,
     previous: false,
     midpoint: false,
     boundaries: true,
@@ -443,6 +446,7 @@
 
         savePrefs();
         redraw();
+        window.dispatchEvent(new Event("cryptolexuz:range-boxes-visibility"));
       }
     );
 
@@ -472,6 +476,10 @@
     "Zonas grises de soporte",
     "supportZones"
   );
+
+  addToggle("Rango amplio", "wideRange");
+  addToggle("Mechas de la última vela cerrada", "lastWicks");
+  addToggle("Zonas grises de resistencia", "resistanceZones");
 
   addToggle(
     "Penúltima vela",
@@ -604,7 +612,7 @@
       "Editar. Arrastra su interior " +
       "para moverla o sus cuatro " +
       "bordes para ajustar el rango. " +
-      "La caja de lateralización cubre el rango completo; las zonas grises muestran soportes detectados. " +
+      "Si no se detecta lateralización, Rango reciente marca el máximo y mínimo de las velas cerradas. Las zonas grises de soporte son independientes. " +
       "Desactiva Editar para navegar libremente."
     );
 
@@ -1767,6 +1775,7 @@
     }
 
     ctx.restore();
+    return true;
   }
 
   function sidewaysSource() {
@@ -1816,18 +1825,22 @@
     return best;
   }
 
-  function supportSources() {
+  function pivotZones(resistance = false) {
     const data = closedRows().slice(-Math.max(120, config.autoLookback * 2));
     if (data.length < 20) return [];
-    const current = data.at(-1).close;
-    const tolerance = current * .004;
+    const magnitude = data.at(-1).close;
+    const current = resistance ? -magnitude : magnitude;
+    const bars = resistance ? data.map(c => ({
+      ...c, open:-c.open, close:-c.close, low:-c.high, high:-c.low
+    })) : data;
+    const tolerance = magnitude * .004;
     const pivots = [];
 
     for (let i = 2; i < data.length - 2; i++) {
-      const bar = data[i];
-      if ([data[i-2], data[i-1], data[i+1], data[i+2]].some(other => other.low <= bar.low)) continue;
-      const reactionHigh = Math.max(...data.slice(i + 1, Math.min(data.length, i + 9)).map(x => x.high));
-      pivots.push({index:i,time:bar.time,low:bar.low,bodyTop:Math.max(bar.open,bar.close),reaction:(reactionHigh-bar.low)/bar.low});
+      const bar = bars[i];
+      if ([bars[i-2], bars[i-1], bars[i+1], bars[i+2]].some(other => other.low <= bar.low)) continue;
+      const reactionHigh = Math.max(...bars.slice(i + 1, Math.min(data.length, i + 9)).map(x => x.high));
+      pivots.push({index:i,time:bar.time,low:bar.low,bodyTop:Math.max(bar.open,bar.close),reaction:(reactionHigh-bar.low)/Math.abs(bar.low)});
     }
 
     const groups = [];
@@ -1843,14 +1856,14 @@
 
     const zones = groups.map(group => {
       const low = Math.min(...group.points.map(x=>x.low));
-      const maxHeight = Math.max(current*.008, Math.abs(data.at(-1).high-data.at(-1).low));
+      const maxHeight = Math.max(magnitude*.008, Math.abs(data.at(-1).high-data.at(-1).low));
       const bodyTop = Math.max(...group.points.map(x=>x.bodyTop));
-      const high = Math.max(low + current*.001, Math.min(bodyTop, low + maxHeight));
+      const high = Math.max(low + magnitude*.001, Math.min(bodyTop, low + maxHeight));
       const reaction = Math.max(...group.points.map(x=>x.reaction));
       if (group.points.length < 2 && reaction < .014) return null;
       return {start:group.points[0].time,end:data.at(-1).time,high,low,
         distance:Math.max(0,current-high),touches:group.points.length};
-    }).filter(zone => zone && zone.low < current)
+    }).filter(zone => zone && (resistance ? zone.high < current : zone.low < current))
       .sort((a,b)=>a.distance-b.distance);
 
     const selected=[];
@@ -1859,7 +1872,7 @@
       selected.push(zone);
       if (selected.length===2) break;
     }
-    return selected;
+    return resistance ? selected.map(zone => ({...zone, high:-zone.low, low:-zone.high})) : selected;
   }
 
   function draw() {
@@ -1946,11 +1959,28 @@
 
     if (!config.enabled) return;
 
+    let drewSideways = false;
+    const drawVisibleBox = (...args) => {
+      const drawn = drawBox(ctx, ...args) === true;
+      return drawn;
+    };
+
     if (config.supportZones) {
-      supportSources().forEach((zone, index) => {
-        drawBox(ctx, zone, "Soporte " + (index + 1), {
+      pivotZones().forEach((zone, index) => {
+        drawVisibleBox(zone, "Soporte " + (index + 1), {
           extend: config.extendRight,
           fill: "rgba(175,180,190,.30)",
+          stroke: "rgba(220,225,235,.78)",
+          labelColor: "#e4e7ed"
+        });
+      });
+    }
+
+    if (config.resistanceZones) {
+      pivotZones(true).forEach((zone, index) => {
+        drawVisibleBox(zone, "Resistencia gris " + (index + 1), {
+          extend: config.extendRight,
+          fill: "rgba(175,180,190,.26)",
           stroke: "rgba(220,225,235,.78)",
           labelColor: "#e4e7ed"
         });
@@ -1960,12 +1990,35 @@
     if (config.sideways) {
       const source = sidewaysSource();
       if (source) {
-        drawBox(ctx, source, "Rango completo", {
+        drewSideways = drawVisibleBox(source, "Rango completo", {
           extend: config.extendRight,
           fill: "rgba(145,62,83,.20)",
           stroke: "rgba(245,245,250,.92)",
           labelColor: "#ffffff"
         });
+      }
+    }
+
+    if (config.lastWicks) {
+      const bar = closedRows().at(-1);
+      if (bar) {
+        const left = Math.max(0, timeCoordinate(bar.time) ?? NaN);
+        const right = width - (chart.priceScale?.("right")?.width?.() || 0);
+        const top = priceY(bar.high);
+        const bottom = priceY(bar.low);
+        if ([left,right,top,bottom].every(Number.isFinite) && left < right) {
+          ctx.save();
+          ctx.strokeStyle = "#d6d1f0";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (const y of [top, bottom]) {
+            if (y < 0 || y > height) continue;
+            ctx.moveTo(left, y);
+            ctx.lineTo(right, y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
       }
     }
 
@@ -1980,8 +2033,7 @@
         const seconds =
           TF[selection().tf] || 60;
 
-        drawBox(
-          ctx,
+        drawVisibleBox(
           {
             start:
               previous.time,
@@ -2004,8 +2056,7 @@
     if (config.fixed) {
       visibleBoxes().forEach(
         (box, index) => {
-          drawBox(
-            ctx,
+          drawVisibleBox(
             box,
             "Caja morada " +
             (index + 1),
@@ -2017,6 +2068,17 @@
           );
         }
       );
+    }
+    if (config.wideRange || (config.sideways && !drewSideways)) {
+      const recent = rangeSource();
+      if (recent && recent.high > recent.low) {
+        drawVisibleBox(recent, config.wideRange ? "Rango amplio" : "Rango reciente", {
+          extend: false,
+          fill: "rgba(175,180,190,.20)",
+          stroke: "rgba(220,225,235,.78)",
+          labelColor: "#e4e7ed"
+        });
+      }
     }
   }
 
@@ -2935,6 +2997,14 @@
       if (!enabled && editing) setEditing(false);
       redraw();
       window.dispatchEvent(new Event("cryptolexuz:range-boxes-visibility"));
+    },
+
+    setLayer: (key, active) => {
+      if (!["sideways", "wideRange", "supportZones", "resistanceZones", "lastWicks"].includes(key)) return;
+      const input = toggleInputs[key];
+      if (!input || input.checked === Boolean(active)) return;
+      input.checked = Boolean(active);
+      input.dispatchEvent(new Event("change"));
     },
 
     getConfig: () =>

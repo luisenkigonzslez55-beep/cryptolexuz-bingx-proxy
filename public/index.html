@@ -176,7 +176,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection.cl-chart-fullscreen{position:fixed!important;z-index:2147483000;inset:0;width:100%;height:100vh;height:100dvh;height:var(--cl-chart-viewport,100dvh);box-sizing:border-box;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#000!important;display:flex;flex-direction:column;overflow:hidden}
 #chartSection.cl-chart-fullscreen:fullscreen{width:100%;height:100%}
 #chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clChartTabs):not(#clGraphContent):not(#clSettingsOverlay),
-#chartSection.cl-chart-fullscreen #clGraphContent>:not(#clChartViewport),
+#chartSection.cl-chart-fullscreen #clGraphContent>:not(#clChartViewport):not(#clRangeQuickChoices),
 #chartSection.cl-chart-fullscreen .chart-heading small,
 #chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#refresh){display:none!important}
 #chartSection.cl-chart-fullscreen #refresh{display:grid;width:32px;height:32px;font-size:18px}
@@ -296,7 +296,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="liquidity.js?v=25"></script>
 <script defer src="trade-plans.js?v=6"></script>
 <script defer src="scalping-rapido.js?v=6"></script>
-<script defer src="range-boxes.js?v=8.indicator1"></script>
+<script defer src="range-boxes.js?v=8.wick-lines1"></script>
 <script defer src="volume-profile.js?v=7.indicator1"></script>
 <script defer src="drawing-tools.js?v=6"></script>
 <script defer src="mercado-pro.js?v=3"></script>
@@ -360,6 +360,17 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 @media(max-width:540px){
   #chartSection:not(.cl-chart-fullscreen) #clChartActionsLeft{flex-basis:100%;max-width:100%}
 }
+</style>
+<style>
+#clRangeQuickChoices:not([hidden]){display:grid;flex:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;margin:3px 4px;padding:5px 8px;border:1px solid #54446d;border-radius:8px;background:#000;color:#f5edff}
+#clRangeQuickChoices label{display:flex;align-items:center;gap:5px;margin:0;min-height:25px;font-size:11px;line-height:1.1;cursor:pointer}
+#clRangeQuickChoices input{margin:0;accent-color:#bb52ff}
+#clRangeChoicesClose{justify-self:end;min-height:26px;width:30px;padding:0;border:1px solid #54446d;border-radius:6px;background:#242032;color:#f5edff;font-size:16px;cursor:pointer}
+</style>
+<style>
+#chartSection,#settingsSection{color-scheme:only dark}
+#chartSection :is(#clTfMenu,#clTradingControlRows,.cl-settings-sheet){background-color:#080808;color:#f5edff}
+:is(#chartSection,#settingsSection) :is(select,select option,select optgroup){background-color:#090909!important;color:#f5edff!important;color-scheme:only dark}
 </style>
 </head>
 <body>
@@ -449,7 +460,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
     </div>
     <button id="clFullscreenPatterns" type="button" aria-expanded="false" aria-controls="clFullscreenPatternRow">Patrones</button>
     <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
-    <button id="clRangeBoxesIndicator" class="cl-chart-layer-toggle" type="button" aria-pressed="false" disabled>Cajas de rangos</button>
+    <button id="clRangeBoxesIndicator" class="cl-chart-layer-toggle" type="button" aria-expanded="false" aria-controls="clRangeQuickChoices" aria-pressed="false" disabled>Cajas de rangos</button>
 <button id="clVolumeProfileIndicator" class="cl-chart-layer-toggle" type="button" aria-pressed="false" disabled>Perfil de volumen</button>
     <a id="clBingxHeatmapLink" href="https://bingx.com/es/perpetual/BTC-USDT" target="_blank" rel="noopener noreferrer" hidden aria-label="Mapa de calor de BTC en BingX, abre otra pestaña" title="BingX → Mapa de liquidaciones → Mapa de calor">Mapa de calor<span aria-hidden="true"> ↗</span></a>
   </div>
@@ -458,6 +469,15 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <label id="clInternalIntervalField" hidden><select aria-label="Temporalidad" id="interval"><option value="1m">1 minuto</option><option value="3m">3 minutos</option><option value="5m">5 minutos</option><option value="15m" selected>15 minutos</option><option value="30m">30 minutos</option><option value="1h">1 hora</option><option value="2h">2 horas</option><option value="4h">4 horas</option><option value="6h">6 horas</option><option value="8h">8 horas</option><option value="12h">12 horas</option><option value="1d">1 día</option><option value="3d">3 días</option><option value="1w">1 semana</option><option value="1M">1 mes</option></select></label>
 <div id="clChartTabs" class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><div id="clInlineChartQuote" aria-label="Precio actual y variación"><strong id="price">—</strong><span id="change">—</span></div><button class="cl-chip" type="button" data-chart-view="info">Información</button><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
 <div id="clGraphContent">
+<div id="clRangeQuickChoices" role="group" aria-label="Tipos de cajas de rangos" hidden>
+  <label class="cl-range-switch"><input type="checkbox" data-range-choice="enabled"> Mostrar cajas</label>
+  <button id="clRangeChoicesClose" type="button" aria-label="Cerrar opciones de cajas">×</button>
+  <label><input type="checkbox" data-range-choice="sideways"> Rango lateral</label>
+  <label><input type="checkbox" data-range-choice="wideRange"> Rango amplio</label>
+  <label><input type="checkbox" data-range-choice="supportZones"> Soporte gris</label>
+  <label><input type="checkbox" data-range-choice="resistanceZones"> Resistencia gris</label>
+  <label><input type="checkbox" data-range-choice="lastWicks"> Mechas de la última vela cerrada</label>
+</div>
 <div class="cl-chart-control-stack" id="clTradingControlRows">
 
 <div class="cl-control-row" id="clFullscreenIndicatorRow"><span class="cl-control-label">Indicadores</span><div id="indicatorButtons" class="indicator-buttons cl-indicator-strip">
@@ -835,7 +855,6 @@ window.addEventListener("load",enforceHiddenIndicators,{once:true});
 window.addEventListener("cryptolexuz:indicator-settings-change",event=>{const next=event.detail?.settings;if(next&&next!==prefs&&typeof next==="object"){prefs={...prefs,...next,maLines:normalizeLines(next.maLines,defaultMA),emaLines:normalizeLines(next.emaLines,defaultEMA),options:{...prefs.options,...(next.options||{})},indicators:{...prefs.indicators,...(next.indicators||{})}};}syncPanels();});
 function init(){
   const layerControls=[
-    {button:$("clRangeBoxesIndicator"),api:"CryptolexuzRangeBoxes",getter:"getConfig",event:"cryptolexuz:range-boxes-visibility"},
     {button:$("clVolumeProfileIndicator"),api:"CryptolexuzVolumeProfile",getter:"getSettings",event:"cryptolexuz:volume-profile-update"}
   ];
   for(const {button,api,getter,event} of layerControls){
@@ -852,6 +871,51 @@ function init(){
     window.addEventListener("load",sync,{once:true});
     sync();
   }
+  const rangeButton=$("clRangeBoxesIndicator"), rangeMenu=$("clRangeQuickChoices");
+  const rangeChoices=[...rangeMenu.querySelectorAll("[data-range-choice]")];
+  const rangeAPI=()=>window.CryptolexuzRangeBoxes;
+  function setRangeMenu(open){
+    rangeMenu.hidden=!open;
+    rangeButton.setAttribute("aria-expanded",String(open));
+  }
+  function syncRangeMenu(){
+    const config=rangeAPI()?.getConfig?.();
+    rangeButton.disabled=typeof rangeAPI()?.setLayer!=="function";
+    rangeButton.setAttribute("aria-pressed",String(config?.enabled===true));
+    for(const input of rangeChoices)input.checked=config?.[input.dataset.rangeChoice]===true;
+  }
+  rangeButton.addEventListener("click",()=>{
+    const open=rangeMenu.hidden;
+    setRangeMenu(open);
+    if(open){
+      const range=rangeAPI(),config=range.getConfig();
+      if(!config.enabled){
+        if(!["sideways","wideRange","supportZones","resistanceZones","lastWicks","fixed","previous"].some(id=>config[id]))range.setLayer("sideways",true);
+        range.setEnabled(true);
+      }
+    }
+    syncRangeMenu();
+  });
+  for(const input of rangeChoices)input.addEventListener("change",()=>{
+    const id=input.dataset.rangeChoice, range=rangeAPI();
+    if(id==="enabled")range.setEnabled(input.checked);
+    else{
+      const active=input.checked;
+      range.setLayer(id,active);
+      if(active)range.setEnabled(true);
+    }
+    syncRangeMenu();
+  });
+  $("clRangeChoicesClose")?.addEventListener("click",()=>{setRangeMenu(false);rangeButton.focus();});
+  document.addEventListener("click",e=>{
+    if(!rangeMenu.hidden&&!rangeMenu.contains(e.target)&&!rangeButton.contains(e.target))setRangeMenu(false);
+  },true);
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&!rangeMenu.hidden){e.preventDefault();setRangeMenu(false);rangeButton.focus();}
+  },true);
+  window.addEventListener("cryptolexuz:range-boxes-visibility",syncRangeMenu);
+  window.addEventListener("load",syncRangeMenu,{once:true});
+  syncRangeMenu();
   applyAllControlOrders();
   if($("chart"))$("chart").style.height=Math.max(240,Math.min(600,Number(prefs.height)||360))+"px";
   renderMarkets();organizeModules();syncTimeframes();syncPanels();
