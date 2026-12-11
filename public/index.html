@@ -169,9 +169,9 @@ body.cl-theme-open{overflow:hidden}
 </style>
 <style>
 /* Pantalla completa de la gráfica: mismo gráfico y datos, otra vista. */
-#clChartFullscreen{position:absolute;z-index:91;right:10px;bottom:28px;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;background:transparent;color:#fff;filter:drop-shadow(0 1px 2px #000);cursor:pointer;touch-action:manipulation}
+#priceChartArea>#clChartFullscreen{position:absolute;z-index:91;right:calc(var(--cl-plot-gutter,75px) + 4px);top:4px;width:34px;height:34px;display:grid;place-items:center;padding:0;border:1px solid #4a455a;border-radius:8px;background:#15131ddb;color:#fff;cursor:pointer;touch-action:manipulation}
 #clChartFullscreen:focus-visible{outline:2px solid #fff;outline-offset:-3px}
-#clChartFullscreen svg{width:23px;height:23px;pointer-events:none}
+#clChartFullscreen svg{width:18px;height:18px;pointer-events:none}
 #clChartFullscreen[aria-pressed="false"] .cl-expand-off,#clChartFullscreen[aria-pressed="true"] .cl-expand-on{display:none}
 html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-behavior:none}
 #chartSection.cl-chart-fullscreen{position:fixed!important;z-index:2147483000;inset:0;width:100%;height:100vh;height:100dvh;height:var(--cl-chart-viewport,100dvh);box-sizing:border-box;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#000!important;display:flex;flex-direction:column;overflow:hidden}
@@ -275,15 +275,15 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clChartAttribution:hover,#clChartAttribution:focus-visible{text-decoration:underline}
 
 /* Buttons stay on the plotting surface, not on the numeric scales. */
-#chartSection #clChartTimeStrip>#clChartFullscreen{right:0;bottom:0;width:44px;height:100%;border-left:1px solid #343434;border-radius:0;background:#15141e;pointer-events:auto;filter:none}
-#chartSection #clChartTimeStrip>#clChartFullscreen svg{width:16px;height:16px}
 #clChartHeadingTitle{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;min-width:0}
 #clChartHeadingTitle #clChartAttribution{position:static;font-size:9px;line-height:1.1;white-space:nowrap;pointer-events:auto}
 #clIndicatorDeck>.oscillator-section{position:relative}
-#chartSection #clChartPlotStack :is(.oscillator-section,#priceChartArea)>.cl-study-voice{right:calc(var(--cl-plot-gutter,75px) + 8px);top:34px;z-index:72}
-#chartSection #clChartPlotStack #priceChartArea>.cl-study-voice{top:8px}
-#chartSection #clChartPlotStack .cl-study-voice button{background:#14141ed9;border:1px solid #535166;color:#fff}
-#chartSection #clChartPlotStack .cl-study-voice button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#chartSection #clChartPlotStack :is(.oscillator-section,#priceChartArea)>.cl-study-voice{right:calc(var(--cl-plot-gutter,75px) + 3px);top:auto;bottom:2px;z-index:72;pointer-events:none}
+#chartSection #clChartPlotStack .cl-study-voice[hidden]{display:none!important}
+#chartSection #clChartPlotStack .cl-study-voice button{position:relative;isolation:isolate;width:32px;height:30px;background:transparent;border:0;color:#fff;font-size:11px;pointer-events:auto}
+#chartSection #clChartPlotStack .cl-study-voice button::before{content:"";position:absolute;inset:6px 7px;z-index:-1;border-radius:4px;border:1px solid #535166;background:#14141ed9}
+#chartSection #clChartPlotStack .cl-study-voice button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+#chartSection #clChartPlotStack .cl-study-voice small{background:#14141ed9;color:#eee}
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script defer src="fibonacci.js?v=18"></script>
@@ -291,8 +291,8 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=65.level-spacing1"></script>
-<script defer src="liquidation-heatmap.js?v=1"></script>
+<script defer src="app.js?v=65.macd-fill1"></script>
+<script defer src="liquidation-heatmap.js?v=2"></script>
 <script defer src="demo-trading.js?v=8"></script>
 
 <script defer src="liquidity.js?v=25"></script>
@@ -312,6 +312,9 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 .cl-liq-heat-controls select{pointer-events:auto;background:#1b1a24;border:1px solid #4a4562;border-radius:6px;color:#fff;padding:5px;font:inherit;min-height:27px}
 #clLiqHeatStatus{background:#11111de8;padding:3px 5px;border-radius:4px;min-width:0}
 #clLiqHeatStatus:empty{display:none}
+#clLiquidationHeatmap{order:4;white-space:nowrap;flex:0 0 auto;min-height:30px;padding:0 6px;border:1px solid #54446d;border-radius:8px;background:#191625;color:#f5edff;font-size:11px}
+#clLiquidationHeatmap[aria-pressed="true"]{border-color:#c477ff;background:#48216c}
+#chartSection.cl-chart-fullscreen #clLiquidationHeatmap{font-size:10px;padding:0 4px;min-height:32px}
 </style>
 </head>
 <body>
@@ -412,9 +415,9 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <div id="clGraphContent">
 <div class="cl-chart-control-stack" id="clTradingControlRows">
 
-<div class="cl-control-row" id="clFullscreenIndicatorRow"><span class="cl-control-label">Indicadores</span><div id="indicatorButtons" class="indicator-buttons cl-indicator-strip">
+<div class="cl-control-row" id="clFullscreenIndicatorRow"><span class="cl-control-label">Indicadores</span><button type="button" id="clLiquidationHeatmap" aria-pressed="false" hidden>Mapa de calor</button><div id="indicatorButtons" class="indicator-buttons cl-indicator-strip">
 <button id="fibAuto" data-order-indicator="fibonacci" type="button" aria-pressed="false" aria-describedby="fibAutoStatus" disabled>Fibonacci</button><button id="fibReset" type="button" hidden>Volver a automático</button><button type="button" data-indicator="ema21" aria-pressed="true">EMA 21</button><button type="button" data-indicator="ma55" aria-pressed="true">MA 55</button><button type="button" data-indicator="ma100" aria-pressed="false">MA 100</button><button type="button" data-indicator="ma200" aria-pressed="false">MA 200</button><button type="button" data-indicator="rsi" aria-pressed="true">RSI</button><button type="button" data-indicator="adx" aria-pressed="false">ADX</button><button type="button" data-indicator="ao" aria-pressed="false">AO</button><button type="button" data-indicator="fvg" aria-pressed="true">FVG</button><button type="button" data-indicator="ifvg" aria-pressed="false">IFVG</button><button type="button" data-indicator="liquidity" aria-pressed="false">Liquidez</button><button type="button" data-indicator="sweeps" aria-pressed="false">Barridos</button><button type="button" data-indicator="support" aria-pressed="false">Soportes</button><button type="button" data-indicator="resistance" aria-pressed="false">Resistencias</button>
-<button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button><button type="button" data-indicator="vol">Volumen</button><button type="button" id="clLiquidationHeatmap" aria-pressed="false" hidden>Mapa de liquidaciones</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
+<button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button><button type="button" data-indicator="vol">Volumen</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
 </div>
 <div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
@@ -424,7 +427,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <div id="clLiqHeatOptions" hidden>
   <div id="clLiqHeatLegend" hidden aria-label="Intensidad del mapa"><span></span><i></i><span>0</span></div>
   <div class="cl-liq-heat-controls"><span id="clLiqHeatStatus" role="status"></span><select id="clLiqHeatRange" aria-label="Rango del mapa de liquidaciones"></select></div>
-</div></div>
+</div><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
 <div class="volume-section"><div class="volume-heading"><strong>Volumen</strong><span id="volumeLabel">BTC</span></div><p id="volumeInterpretation">Esperando volumen...</p></div>
 <section id="clIndicatorDeck" aria-label="Indicadores activos"><div id="rsiSection" class="oscillator-section"><div class="oscillator-heading"><strong class="cl-study-title">RSI 14 <output id="rsiChartValue" aria-label="Valor actual del RSI">—</output></strong></div><div id="rsiChart"></div><p id="rsiInterpretation">Esperando RSI...</p><button id="rsiSpeak" type="button" aria-label="Escuchar RSI" title="Escuchar RSI" disabled>🔊</button></div>
 <div id="adxSection" class="oscillator-section" hidden><div class="oscillator-heading"><strong>ADX 14 / +DI / −DI</strong><span id="adxChartValue">—</span></div><div id="adxChart"></div><p id="adxInterpretation">Esperando ADX...</p></div>
@@ -433,7 +436,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 </section></div>
 <!-- TradingView Lightweight Charts™
 Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
-<div id="clChartTimeStrip"><div id="clChartTimeLabels" aria-hidden="true"></div><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div></div>
+<div id="clChartTimeStrip"><div id="clChartTimeLabels" aria-hidden="true"></div></div></div>
 <p id="message" role="status">Cargando datos...</p>
 <details id="clRangeBoxesTools" class="cl-tool-panel"><summary>🟪 Cajas moradas</summary><div id="clRangeBoxesHost" class="cl-tool-content"><p class="cl-notice">Cajas moradas ajustables. Activa el modo edición para moverlas o cambiar sus bordes.</p><div id="clRangeBoxesControls"></div></div></details>
 </div>
