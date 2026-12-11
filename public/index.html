@@ -292,6 +292,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
 <script defer src="app.js?v=65.info-close1"></script>
+<script defer src="liquidation-heatmap.js?v=3"></script>
 <script defer src="demo-trading.js?v=8"></script>
 
 <script defer src="liquidity.js?v=25"></script>
@@ -329,6 +330,23 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clInlineChartQuote{min-width:0;display:flex;gap:4px 7px;align-items:center;flex-wrap:wrap;padding:4px 5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #clInlineChartQuote #price{font-size:clamp(14px,4.2vw,22px);line-height:1.15}
 #clInlineChartQuote #change{font-size:11px;line-height:1.2}
+</style>
+<style>
+#clLiquidationHeatmap[hidden],#clLiqHeatOptions[hidden],#clLiqHeatLegend[hidden],#clLiqHeatCredit[hidden]{display:none!important}
+#clLiqHeatOptions{position:absolute;inset:0;z-index:35;pointer-events:none;font:11px/1.25 system-ui;color:#edf0ff}
+#clLiqHeatLegend{position:absolute;left:6px;top:20%;bottom:16%;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-shadow:0 1px 4px #000}
+#clLiqHeatLegend i{display:block;width:5px;flex:1;border-radius:5px;background:linear-gradient(#ffd323,#bbcb37,#4cb64b,#199e96,#237c9c,#333d7b,#332052)}
+.cl-liq-heat-controls{position:absolute;right:calc(var(--cl-plot-gutter,75px) + 5px);bottom:26px;display:flex;align-items:end;justify-content:end;gap:4px;max-width:calc(100% - var(--cl-plot-gutter,75px) - 24px)}
+.cl-liq-heat-controls select{pointer-events:auto;background:#1b1a24;border:1px solid #4a4562;border-radius:6px;color:#fff;padding:5px;font:inherit;min-height:27px}
+#clLiqHeatStatus{background:#11111de8;padding:3px 5px;border-radius:4px;min-width:0}
+#clLiqHeatStatus:empty{display:none}
+#clLiquidationHeatmap{order:4;white-space:nowrap;flex:0 0 auto;min-height:30px;padding:0 6px;border:1px solid #54446d;border-radius:8px;background:#191625;color:#f5edff;font-size:11px}
+#clLiquidationHeatmap[aria-pressed="true"]{border-color:#c477ff;background:#48216c}
+#chartSection.cl-chart-fullscreen #clLiquidationHeatmap{font-size:10px;padding:0 4px;min-height:32px}
+#chartSection:not(.cl-chart-fullscreen):not(:has([data-chart-view="graph"].active)) #clLiquidationHeatmap{display:none}
+.cl-liq-heat-controls{flex-wrap:wrap}
+#clLiqHeatCredit{pointer-events:auto;color:#d4d9f3;background:#11111de8;padding:2px 4px;border-radius:4px}
+@media(max-width:430px){#chartSection:not(.cl-chart-fullscreen) #clChartActionsLeft{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -417,7 +435,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
       </div>
     </div>
     <button id="clFullscreenPatterns" type="button" aria-expanded="false" aria-controls="clFullscreenPatternRow">Patrones</button>
-    <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
+    <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button><button type="button" id="clLiquidationHeatmap" aria-pressed="false" hidden>Mapa de calor</button>
   </div>
   <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
@@ -434,7 +452,11 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
 </div></div></div>
 <div class="chart-controls chart-help-row"><span id="chartTouchStatus" class="chart-control-note">Desliza las velas y utiliza dos dedos para el zoom.</span></div>
-<div id="clChartViewport"><div id="clChartPlotStack" aria-label="Gráfica e indicadores"><div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
+<div id="clChartViewport"><div id="clChartPlotStack" aria-label="Gráfica e indicadores"><div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas>
+<div id="clLiqHeatOptions" hidden>
+  <div id="clLiqHeatLegend" hidden aria-label="Intensidad del mapa"><span></span><i></i><span>0</span></div>
+  <div class="cl-liq-heat-controls"><span id="clLiqHeatStatus" role="status"></span><a id="clLiqHeatCredit" href="https://blockmetric.io/" target="_blank" rel="noopener" hidden>Data by Blockmetric</a><select id="clLiqHeatRange" aria-label="Rango del mapa de liquidaciones"></select></div>
+</div><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
 <div class="volume-section"><div class="volume-heading"><strong>Volumen</strong><span id="volumeLabel">BTC</span></div><p id="volumeInterpretation">Esperando volumen...</p></div>
 <section id="clIndicatorDeck" aria-label="Indicadores activos"><div id="rsiSection" class="oscillator-section"><div class="oscillator-heading"><strong class="cl-study-title">RSI 14 <output id="rsiChartValue" aria-label="Valor actual del RSI">—</output></strong></div><div id="rsiChart"></div><p id="rsiInterpretation">Esperando RSI...</p><button id="rsiSpeak" type="button" aria-label="Escuchar RSI" title="Escuchar RSI" disabled>🔊</button></div>
 <div id="adxSection" class="oscillator-section" hidden><div class="oscillator-heading"><strong>ADX 14 / +DI / −DI</strong><span id="adxChartValue">—</span></div><div id="adxChart"></div><p id="adxInterpretation">Esperando ADX...</p></div>
