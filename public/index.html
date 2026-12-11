@@ -330,6 +330,11 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clInlineChartQuote #price{font-size:clamp(14px,4.2vw,22px);line-height:1.15}
 #clInlineChartQuote #change{font-size:11px;line-height:1.2}
 </style>
+<style>
+#clInlineChartQuote #price[data-move="up"],#clInlineChartQuote #change:not(.negative):not(:empty){color:var(--green,#00f5a0)}
+#clInlineChartQuote #price[data-move="down"],#clInlineChartQuote #change.negative{color:var(--red,#ff476c)}
+#clInlineChartQuote #change[data-empty]{color:inherit}
+</style>
 </head>
 <body>
 <header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><span id="connection" class="connection" role="status">● Conectando...</span></header>
@@ -1175,6 +1180,31 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   window.addEventListener('resize', changed, {passive:true});
   window.visualViewport?.addEventListener('resize', changed, {passive:true});
   document.addEventListener('fullscreenchange', changed);
+})();
+</script>
+<script>
+(() => {
+  const price=document.querySelector('#clInlineChartQuote #price');
+  const change=document.querySelector('#clInlineChartQuote #change');
+  if(!price||!change)return;
+  let previous=null;
+  const render=()=>{
+    change.toggleAttribute('data-empty',!/%$/.test(change.textContent.trim()));
+    const text=price.textContent.trim().replace(/,/g,'');
+    const next=Number(text);
+    if(!text||!Number.isFinite(next)||next<=0){
+      previous=null;delete price.dataset.move;return;
+    }
+    if(previous===null||next>previous)price.dataset.move='up';
+    else if(next<previous)price.dataset.move='down';
+    previous=next;
+  };
+  const observer=new MutationObserver(render);
+  for(const node of [price,change])observer.observe(node,{childList:true,characterData:true,subtree:true});
+  for(const id of ['symbol','exchange','market'])document.getElementById(id)?.addEventListener('change',()=>{
+    previous=null;delete price.dataset.move;
+  },true);
+  render();
 })();
 </script>
 </body>
