@@ -126,5 +126,13 @@
   window.addEventListener('cryptolexuz:candles-updated',sync);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&enabled)void load();});
   setInterval(()=>{if(enabled)void load();},120000);
+  const section=byId('chartSection');
+  const placeControl=()=>{
+    const anchor=byId(section?.classList.contains('cl-chart-fullscreen')?'clFullscreenIndicators':'clFullscreenIndicatorRow') ;
+    const reference=anchor?.id==='clFullscreenIndicatorRow'?anchor.querySelector('.cl-control-label'):anchor;
+    if(reference&&reference.nextElementSibling!==button)reference.after(button);
+  };
+  if(section&&window.MutationObserver)new MutationObserver(placeControl).observe(section,{attributes:true,attributeFilter:['class']});
+  placeControl();
   sync();
 })();
