@@ -1235,5 +1235,15 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   sync();
 })();
 </script>
+<script>
+(() => {
+  const bindCurrentPriceLabel=event=>{
+    const candle=event?.detail?.candleSeries??window.CryptolexuzChart?.candle;
+    candle?.applyOptions({lastValueVisible:false,priceLineVisible:false});
+  };
+  window.addEventListener('cryptolexuz:chart-ready',bindCurrentPriceLabel);
+  bindCurrentPriceLabel();
+})();
+</script>
 </body>
 </html>
