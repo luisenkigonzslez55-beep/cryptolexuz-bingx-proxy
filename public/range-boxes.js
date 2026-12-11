@@ -79,6 +79,7 @@
   const HANDLE_SIZE = 16;
 
   const config = {
+    enabled: true,
     fixed: true,
     sideways: true,
     supportZones: true,
@@ -1214,7 +1215,7 @@
   );
 
   function setEditing(enabled) {
-    editing = Boolean(enabled);
+    editing = config.enabled && Boolean(enabled);
 
     drag = null;
 
@@ -1942,6 +1943,8 @@
       width,
       height
     );
+
+    if (!config.enabled) return;
 
     if (config.supportZones) {
       supportSources().forEach((zone, index) => {
@@ -2923,6 +2926,16 @@
 
     isEditing: () =>
       editing,
+
+    setEnabled: (enabled) => {
+      enabled = Boolean(enabled);
+      if (config.enabled === enabled) return;
+      config.enabled = enabled;
+      savePrefs();
+      if (!enabled && editing) setEditing(false);
+      redraw();
+      window.dispatchEvent(new Event("cryptolexuz:range-boxes-visibility"));
+    },
 
     getConfig: () =>
       ({ ...config }),

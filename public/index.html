@@ -296,8 +296,8 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="liquidity.js?v=25"></script>
 <script defer src="trade-plans.js?v=6"></script>
 <script defer src="scalping-rapido.js?v=6"></script>
-<script defer src="range-boxes.js?v=8"></script>
-<script defer src="volume-profile.js?v=7"></script>
+<script defer src="range-boxes.js?v=8.indicator1"></script>
+<script defer src="volume-profile.js?v=7.indicator1"></script>
 <script defer src="drawing-tools.js?v=6"></script>
 <script defer src="mercado-pro.js?v=3"></script>
 <script defer src="mercados-live.js?v=4"></script>
@@ -450,6 +450,8 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <div class="cl-control-row" id="clFullscreenIndicatorRow"><span class="cl-control-label">Indicadores</span><div id="indicatorButtons" class="indicator-buttons cl-indicator-strip">
 <button id="fibAuto" data-order-indicator="fibonacci" type="button" aria-pressed="false" aria-describedby="fibAutoStatus" disabled>Fibonacci</button><button id="fibReset" type="button" hidden>Volver a automático</button><button type="button" data-indicator="ema21" aria-pressed="true">EMA 21</button><button type="button" data-indicator="ma55" aria-pressed="true">MA 55</button><button type="button" data-indicator="ma100" aria-pressed="false">MA 100</button><button type="button" data-indicator="ma200" aria-pressed="false">MA 200</button><button type="button" data-indicator="rsi" aria-pressed="true">RSI</button><button type="button" data-indicator="adx" aria-pressed="false">ADX</button><button type="button" data-indicator="ao" aria-pressed="false">AO</button><button type="button" data-indicator="fvg" aria-pressed="true">FVG</button><button type="button" data-indicator="ifvg" aria-pressed="false">IFVG</button><button type="button" data-indicator="liquidity" aria-pressed="false">Liquidez</button><button type="button" data-indicator="sweeps" aria-pressed="false">Barridos</button><button type="button" data-indicator="support" aria-pressed="false">Soportes</button><button type="button" data-indicator="resistance" aria-pressed="false">Resistencias</button>
 <button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button><button type="button" data-indicator="vol">Volumen</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
+<button id="clRangeBoxesIndicator" data-order-indicator="range-boxes" type="button" aria-pressed="false" disabled>Cajas de rangos</button>
+<button id="clVolumeProfileIndicator" data-order-indicator="volume-profile" type="button" aria-pressed="false" disabled>Perfil de volumen</button>
 </div>
 <div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
@@ -820,6 +822,24 @@ window.addEventListener("cryptolexuz:chart-ready",enforceHiddenIndicators);
 window.addEventListener("load",enforceHiddenIndicators,{once:true});
 window.addEventListener("cryptolexuz:indicator-settings-change",event=>{const next=event.detail?.settings;if(next&&next!==prefs&&typeof next==="object"){prefs={...prefs,...next,maLines:normalizeLines(next.maLines,defaultMA),emaLines:normalizeLines(next.emaLines,defaultEMA),options:{...prefs.options,...(next.options||{})},indicators:{...prefs.indicators,...(next.indicators||{})}};}syncPanels();});
 function init(){
+  const layerControls=[
+    {button:$("clRangeBoxesIndicator"),api:"CryptolexuzRangeBoxes",getter:"getConfig",event:"cryptolexuz:range-boxes-visibility"},
+    {button:$("clVolumeProfileIndicator"),api:"CryptolexuzVolumeProfile",getter:"getSettings",event:"cryptolexuz:volume-profile-update"}
+  ];
+  for(const {button,api,getter,event} of layerControls){
+    if(!button)continue;
+    const module=()=>window[api];
+    const enabled=()=>module()?.[getter]?.()?.enabled===true;
+    const sync=()=>{
+      button.disabled=typeof module()?.setEnabled!=="function";
+      button.setAttribute("aria-pressed",String(enabled()));
+      enforceHiddenIndicators();
+    };
+    button.addEventListener("click",()=>module()?.setEnabled?.(!enabled()));
+    window.addEventListener(event,sync);
+    window.addEventListener("load",sync,{once:true});
+    sync();
+  }
   applyAllControlOrders();
   if($("chart"))$("chart").style.height=Math.max(240,Math.min(600,Number(prefs.height)||360))+"px";
   renderMarkets();organizeModules();syncTimeframes();syncPanels();

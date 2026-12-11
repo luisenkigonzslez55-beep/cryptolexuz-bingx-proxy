@@ -2398,6 +2398,16 @@
         c => ({ ...c })
       ),
 
+    setEnabled: (enabled) => {
+      enabled = Boolean(enabled);
+      if (settings.enabled === enabled) return;
+      settings.enabled = enabled;
+      const input = document.getElementById("clVpEnabled");
+      if (input) input.checked = enabled;
+      saveSettings();
+      schedule();
+    },
+
     getSettings: () =>
       ({ ...settings }),
 
