@@ -291,7 +291,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=65.macd-fill1"></script>
+<script defer src="app.js?v=65.info-close1"></script>
 <script defer src="demo-trading.js?v=8"></script>
 
 <script defer src="liquidity.js?v=25"></script>
@@ -302,6 +302,34 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="drawing-tools.js?v=6"></script>
 <script defer src="mercado-pro.js?v=3"></script>
 <script defer src="mercados-live.js?v=4"></script>
+<style>
+/* In normal mode, the same selectors open a single compact row in flow. */
+#clChartInternalAssetField,.selectors-row:has(>#clChartInternalAssetField:only-child){display:none!important}
+#chartSection:not(.cl-chart-fullscreen) #clAssetPickerWrap{display:block;min-width:0;flex:0 0 76px}
+#chartSection:not(.cl-chart-fullscreen) #clFullscreenSymbol{display:block;width:100%;max-width:112px;min-height:32px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px;border:1px solid #54446d;border-radius:8px;background:#191625;color:#f5edff;font-size:11px}
+#chartSection:not(.cl-chart-fullscreen) #clFullscreenAssetList{left:0;width:min(290px,100%);max-width:calc(100vw - 48px)}
+@media(max-width:430px){#chartSection:not(.cl-chart-fullscreen) #clChartActionsLeft{flex:1 0 100%;max-width:100%}}
+
+#chartSection:not(.cl-chart-fullscreen):has([data-chart-view="graph"].active) :is(#clFullscreenIndicators,#clFullscreenPatterns){display:block;flex:0 1 auto;min-width:0;min-height:32px;padding:0 6px;border:1px solid #54446d;border-radius:8px;background:#191625;color:#f5edff;font-size:11px;white-space:nowrap}
+#chartSection:not(.cl-chart-fullscreen) :is(#clFullscreenIndicators,#clFullscreenPatterns)[aria-expanded="true"]{background:#48216c;border-color:#c477ff}
+#chartSection:not(.cl-chart-fullscreen) #clChartActionsLeft{flex:1 1 auto}
+#chartSection:not(.cl-chart-fullscreen) #clChartActionBar{row-gap:4px;flex-wrap:wrap}
+#chartSection:not(.cl-chart-fullscreen) .cl-chart-action-right{margin-left:auto}
+#chartSection:not(.cl-chart-fullscreen) #clTradingControlRows{display:none}
+#chartSection:not(.cl-chart-fullscreen).cl-chart-tools-open #clTradingControlRows{display:block;margin:4px 0}
+#chartSection:not(.cl-chart-fullscreen) #clTradingControlRows .cl-control-row{display:block;margin:0;padding:0;min-height:0}
+#chartSection:not(.cl-chart-fullscreen)[data-cl-chart-tools="indicators"] #clFullscreenPatternRow,
+#chartSection:not(.cl-chart-fullscreen)[data-cl-chart-tools="patterns"] #clFullscreenIndicatorRow{display:none}
+#chartSection:not(.cl-chart-fullscreen) #clTradingControlRows .cl-control-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#chartSection:not(.cl-chart-fullscreen) #clTradingControlRows :is(.cl-indicator-strip,.cl-pattern-strip){display:flex;flex-wrap:nowrap;gap:5px;margin:0;overflow-x:auto;scrollbar-width:none}
+#chartSection:not(.cl-chart-fullscreen) #clTradingControlRows :is(.cl-indicator-strip,.cl-pattern-strip)>:is(button,select){flex:0 0 auto;min-height:32px;height:32px;padding:0 7px!important;font-size:12px}
+@media(max-width:390px){#chartSection:not(.cl-chart-fullscreen) #clChartActionsLeft{flex-basis:min(100%,185px)}}
+</style>
+<style>
+#clInlineChartQuote{min-width:0;display:flex;gap:4px 7px;align-items:center;flex-wrap:wrap;padding:4px 5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#clInlineChartQuote #price{font-size:clamp(14px,4.2vw,22px);line-height:1.15}
+#clInlineChartQuote #change{font-size:11px;line-height:1.2}
+</style>
 </head>
 <body>
 <header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><span id="connection" class="connection" role="status">● Conectando...</span></header>
@@ -332,10 +360,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <div id="clMarketList"></div><p id="clMarketListStatus" class="cl-notice" role="status">Consultando precios de mercado...</p>
 </div>
 <div id="clScreenCharts" class="cl-screen" data-cl-screen="charts">
-<section class="market-card"><div class="market-top"><div class="selectors-row">
-<label class="compact-field">Activo<select id="symbol"><option value="BTC-USDT">BTC/USDT</option><option value="ETH-USDT">ETH/USDT</option><option value="BNB-USDT">BNB/USDT</option><option value="SOL-USDT">SOL/USDT</option><option value="XRP-USDT">XRP/USDT</option><option value="DOGE-USDT">DOGE/USDT</option><option value="NCCOGOLD2USD-USDT">GOLD (XAU)</option><option value="NCCO1OILWTI2USD-USDT">OIL WTI</option><option value="NCSKTSLA2USD-USDT">TSLA · Tesla</option><option value="NCSKNVDA2USD-USDT">NVDA · NVIDIA</option><option value="NCSKSPCX2USD-USDT">SPCX · SpaceX</option><option value="NCSKANTHROPIC2USD-USDT">ANTUS · Anthropic</option><option value="NCSKDELL2USD-USDT">DELL · Dell</option><option value="NCSISP5002USD-USDT">SP500 · S&amp;P 500</option></select></label>
-
-</div><div class="market-price"><strong id="price">—</strong><span id="change">—</span></div><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div></div></div></section>
+<label id="clChartInternalAssetField" class="compact-field">Activo<select id="symbol"><option value="BTC-USDT">BTC/USDT</option><option value="ETH-USDT">ETH/USDT</option><option value="BNB-USDT">BNB/USDT</option><option value="SOL-USDT">SOL/USDT</option><option value="XRP-USDT">XRP/USDT</option><option value="DOGE-USDT">DOGE/USDT</option><option value="NCCOGOLD2USD-USDT">GOLD (XAU)</option><option value="NCCO1OILWTI2USD-USDT">OIL WTI</option><option value="NCSKTSLA2USD-USDT">TSLA · Tesla</option><option value="NCSKNVDA2USD-USDT">NVDA · NVIDIA</option><option value="NCSKSPCX2USD-USDT">SPCX · SpaceX</option><option value="NCSKANTHROPIC2USD-USDT">ANTUS · Anthropic</option><option value="NCSKDELL2USD-USDT">DELL · Dell</option><option value="NCSISP5002USD-USDT">SP500 · S&amp;P 500</option></select></label>
 <section id="clDemoTrading" class="cl-demo-source" hidden>
   <p id="clDemoStatus" role="status">Simulador local · Panel 8</p>
   <form id="clDemoOrderForm">
@@ -385,7 +410,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
       </div>
     </div>
     <div id="clAssetPickerWrap">
-      <button id="clFullscreenSymbol" type="button" aria-label="Cambiar activo en pantalla completa" aria-expanded="false" aria-controls="clFullscreenAssetList">Activo</button>
+      <button id="clFullscreenSymbol" type="button" aria-label="Cambiar activo" aria-expanded="false" aria-controls="clFullscreenAssetList">Activo</button>
       <div id="clFullscreenAssetList" hidden>
         <div class="cl-asset-color-row"><label for="clFullscreenAssetColor">Color de la lista</label><input id="clFullscreenAssetColor" type="color" value="#000000"><button id="clFullscreenAssetColorReset" type="button">Negro</button></div>
         <div id="clFullscreenAssetOptions" role="group" aria-label="Activos disponibles"></div>
@@ -397,7 +422,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
   <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
 <label id="clInternalIntervalField" hidden><select aria-label="Temporalidad" id="interval"><option value="1m">1 minuto</option><option value="3m">3 minutos</option><option value="5m">5 minutos</option><option value="15m" selected>15 minutos</option><option value="30m">30 minutos</option><option value="1h">1 hora</option><option value="2h">2 horas</option><option value="4h">4 horas</option><option value="6h">6 horas</option><option value="8h">8 horas</option><option value="12h">12 horas</option><option value="1d">1 día</option><option value="3d">3 días</option><option value="1w">1 semana</option><option value="1M">1 mes</option></select></label>
-<div class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><button class="cl-chip" type="button" data-chart-view="coin">Info de la moneda</button><button class="cl-chip" type="button" data-chart-view="info">Información</button></div>
+<div class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><div id="clInlineChartQuote" aria-label="Precio actual y variación"><strong id="price">—</strong><span id="change">—</span></div><button class="cl-chip" type="button" data-chart-view="info">Información</button></div>
 <div id="clGraphContent">
 <div class="cl-chart-control-stack" id="clTradingControlRows">
 
@@ -423,7 +448,7 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 <details id="clRangeBoxesTools" class="cl-tool-panel"><summary>🟪 Cajas moradas</summary><div id="clRangeBoxesHost" class="cl-tool-content"><p class="cl-notice">Cajas moradas ajustables. Activa el modo edición para moverlas o cambiar sus bordes.</p><div id="clRangeBoxesControls"></div></div></details>
 </div>
 <div id="clCoinContent" hidden><section class="cl-module"><h3>Información del activo</h3><p id="clCoinName">Esperando activo…</p><div class="cl-coin-grid"><div><span>Símbolo</span><strong id="clCoinSymbol">—</strong></div><div><span>Último precio</span><strong id="clCoinPrice">—</strong></div><div><span>Variación 24 h</span><strong id="clCoinChange">—</strong></div><div><span>Máximo 24 h</span><strong id="clCoinHigh">—</strong></div><div><span>Mínimo 24 h</span><strong id="clCoinLow">—</strong></div><div><span>Apertura 24 h</span><strong id="clCoinOpen">—</strong></div><div><span>Volumen 24 h</span><strong id="clCoinVolume">—</strong></div><div><span>Exchange / mercado</span><strong id="clCoinSource">—</strong></div></div><p class="cl-notice">Datos de mercado del activo seleccionado. La variación y el volumen corresponden al periodo informado por el exchange.</p></section></div>
-<div id="clInfoContent" hidden><section class="cl-module"><h3>Lectura técnica por temporalidad</h3><p>Resumen informativo basado en velas cerradas, EMA 21, MA 55, RSI, ADX, volumen y acción del precio. Describe el sesgo observado; no predice ni garantiza el movimiento futuro.</p><div id="clMultiTfStatus" role="status">Toca Información para cargar el análisis.</div><div id="clMultiTfCards" class="cl-mtf-grid"></div><div id="clAnalysisVoice"></div></section>
+<div id="clInfoContent" hidden><section class="cl-module" aria-label="Datos de mercado"><h3>Datos de mercado</h3><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura 24 h</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div><div><span>Cierre diario</span><strong id="clDailyClose">—</strong><small id="clDailyCloseDate" role="status"></small></div></div></section><section class="cl-module"><h3>Lectura técnica por temporalidad</h3><p>Resumen informativo basado en velas cerradas, EMA 21, MA 55, RSI, ADX, volumen y acción del precio. Describe el sesgo observado; no predice ni garantiza el movimiento futuro.</p><div id="clMultiTfStatus" role="status">Toca Información para cargar el análisis.</div><div id="clMultiTfCards" class="cl-mtf-grid"></div><div id="clAnalysisVoice"></div></section>
 <details id="clPatternsPanel" class="cl-module cl-tool-panel"><summary>🧩 Patrones detectados</summary><div id="clPatternsReadout"><p id="clPatternPlaceholder">Esperando patrones…</p></div></details>
 <details id="clMercadoProHost" class="cl-module cl-tool-panel"><summary>📊 Análisis de mercado</summary><div id="clMercadoProStatus">Cargando mercado…</div></details>
 <details id="liquiditySection" class="liquidity-card cl-tool-panel"><summary>🌡️ Mapa de liquidez</summary><div id="liquidityMap">Conectando...</div><p class="cl-notice">Profundidad de órdenes. No representa liquidaciones reales.</p></details>
@@ -1023,16 +1048,17 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if (tfMenu) tfMenu.hidden = true;
     tfToggle?.setAttribute('aria-expanded', 'false');
   }
-  asset?.addEventListener('change', () => { if (active) refreshAssetPicker(); });
+  asset?.addEventListener('change', refreshAssetPicker);
+  refreshAssetPicker();
   assetPicker?.addEventListener('click', () => {
-    if (!active || !assetList) return;
+    if (!assetList) return;
     if (!assetList.hidden) {closeAssetPicker();return;}
     closeTimeMenu();showTools();refreshAssetPicker();
     assetList.hidden=false;assetPicker.setAttribute('aria-expanded','true');
   });
   assetOptions?.addEventListener('click', e => {
     const option=e.target.closest('button[data-asset-value]');
-    if (!active || !asset || !option || option.disabled) return;
+    if (!asset || !option || option.disabled) return;
     const value=option.dataset.assetValue;
     if (!Array.from(asset.options).some(o=>o.value===value&&!o.disabled)) return;
     closeAssetPicker(true);
@@ -1040,16 +1066,15 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   });
   for (const [key, control] of Object.entries(toolButtons)) {
     control?.addEventListener('click', () => {
-      if (!active) return;
       closeAssetPicker();closeTimeMenu();
       showTools(root.dataset.clChartTools === key ? '' : key);
     });
   }
-  tfToggle?.addEventListener('click', () => { if (active) {closeAssetPicker();showTools();} });
-  gear?.addEventListener('click', () => { if (active) { showTools(); closeTimeMenu(); } });
+  tfToggle?.addEventListener('click', () => {closeAssetPicker();showTools();});
+  gear?.addEventListener('click', () => {showTools();closeTimeMenu();});
   document.addEventListener('click', event => {
-    if(active && !assetWrap?.contains(event.target))closeAssetPicker();
-    if (active && !toolRows?.contains(event.target) && !Object.values(toolButtons).some(control => control?.contains(event.target))) showTools();
+    if(!assetWrap?.contains(event.target))closeAssetPicker();
+    if (root.classList.contains('cl-chart-tools-open') && !toolRows?.contains(event.target) && !Object.values(toolButtons).some(control => control?.contains(event.target))) showTools();
   });
   const scale = () => window.CryptolexuzChart?.timeScale?.();
   function range() {
@@ -1077,6 +1102,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   }
   function enter() {
     const saved = range();
+    showTools();
     active = wantedNative = true;
     root.classList.add('cl-chart-fullscreen');
     if (stack) {
