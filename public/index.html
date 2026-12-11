@@ -169,14 +169,13 @@ body.cl-theme-open{overflow:hidden}
 </style>
 <style>
 /* Pantalla completa de la gráfica: mismo gráfico y datos, otra vista. */
-#priceChartArea>#clChartFullscreen{position:absolute;z-index:91;right:calc(var(--cl-plot-gutter,75px) + 4px);top:4px;width:34px;height:34px;display:grid;place-items:center;padding:0;border:1px solid #4a455a;border-radius:8px;background:#15131ddb;color:#fff;cursor:pointer;touch-action:manipulation}
 #clChartFullscreen:focus-visible{outline:2px solid #fff;outline-offset:-3px}
 #clChartFullscreen svg{width:18px;height:18px;pointer-events:none}
 #clChartFullscreen[aria-pressed="false"] .cl-expand-off,#clChartFullscreen[aria-pressed="true"] .cl-expand-on{display:none}
 html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-behavior:none}
 #chartSection.cl-chart-fullscreen{position:fixed!important;z-index:2147483000;inset:0;width:100%;height:100vh;height:100dvh;height:var(--cl-chart-viewport,100dvh);box-sizing:border-box;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#000!important;display:flex;flex-direction:column;overflow:hidden}
 #chartSection.cl-chart-fullscreen:fullscreen{width:100%;height:100%}
-#chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clGraphContent):not(#clSettingsOverlay),
+#chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clChartTabs):not(#clGraphContent):not(#clSettingsOverlay),
 #chartSection.cl-chart-fullscreen #clGraphContent>:not(#clChartViewport),
 #chartSection.cl-chart-fullscreen .chart-heading small,
 #chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#refresh){display:none!important}
@@ -330,6 +329,28 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clInlineChartQuote #price{font-size:clamp(14px,4.2vw,22px);line-height:1.15}
 #clInlineChartQuote #change{font-size:11px;line-height:1.2}
 </style>
+<style>
+#clInlineChartQuote #price[data-move="up"],#clInlineChartQuote #change:not(.negative):not(:empty){color:var(--green,#00f5a0)}
+#clInlineChartQuote #price[data-move="down"],#clInlineChartQuote #change.negative{color:var(--red,#ff476c)}
+#clInlineChartQuote #change[data-empty]{color:inherit}
+</style>
+<style>
+#clChartTabs{display:grid;grid-template-columns:auto minmax(0,1fr) auto 34px;align-items:center;gap:5px}
+#clChartTabs>.cl-chip{padding-left:8px;padding-right:8px;white-space:nowrap}
+#clChartTabs>#clChartFullscreen{display:grid;place-items:center;width:34px;height:34px;min-width:0;padding:0;border:1px solid #4a455a;border-radius:8px;background:#15131d;color:#fff;touch-action:manipulation;cursor:pointer}
+#clChartTabs #clInlineChartQuote{padding-left:1px;padding-right:1px;overflow:hidden}
+#clChartTabs #price,#clChartTabs #change{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#chartSection.cl-chart-fullscreen #clChartTabs{display:flex;flex:none;justify-content:flex-end;padding:0 4px;margin:0 0 2px;min-height:28px}
+#chartSection.cl-chart-fullscreen #clChartTabs>:not(#clChartFullscreen){display:none!important}
+#chartSection.cl-chart-fullscreen #clChartTabs>#clChartFullscreen{width:31px;height:26px}
+</style>
+<style>
+#clBingxHeatmapLink[hidden],#chartSection:not(.cl-chart-fullscreen):not(:has([data-chart-view="graph"].active)) #clBingxHeatmapLink{display:none!important}
+#clBingxHeatmapLink{order:4;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:32px;padding:0 5px;border:1px solid #54446d;border-radius:8px;background:#191625;color:#f5edff;font-size:10px;line-height:1;text-decoration:none;white-space:nowrap}
+#clBingxHeatmapLink:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#clBingxHeatmapLink span{margin-left:2px}
+@media(max-width:430px){#chartSection:not(.cl-chart-fullscreen) #clChartActionsLeft{flex-wrap:wrap}}
+</style>
 </head>
 <body>
 <header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><span id="connection" class="connection" role="status">● Conectando...</span></header>
@@ -417,12 +438,12 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
       </div>
     </div>
     <button id="clFullscreenPatterns" type="button" aria-expanded="false" aria-controls="clFullscreenPatternRow">Patrones</button>
-    <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
+    <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button><a id="clBingxHeatmapLink" href="https://bingx.com/es/perpetual/BTC-USDT" target="_blank" rel="noopener noreferrer" hidden aria-label="Mapa de calor de BTC en BingX, abre otra pestaña" title="BingX → Mapa de liquidaciones → Mapa de calor">Mapa de calor<span aria-hidden="true"> ↗</span></a>
   </div>
   <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
 <label id="clInternalIntervalField" hidden><select aria-label="Temporalidad" id="interval"><option value="1m">1 minuto</option><option value="3m">3 minutos</option><option value="5m">5 minutos</option><option value="15m" selected>15 minutos</option><option value="30m">30 minutos</option><option value="1h">1 hora</option><option value="2h">2 horas</option><option value="4h">4 horas</option><option value="6h">6 horas</option><option value="8h">8 horas</option><option value="12h">12 horas</option><option value="1d">1 día</option><option value="3d">3 días</option><option value="1w">1 semana</option><option value="1M">1 mes</option></select></label>
-<div class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><div id="clInlineChartQuote" aria-label="Precio actual y variación"><strong id="price">—</strong><span id="change">—</span></div><button class="cl-chip" type="button" data-chart-view="info">Información</button></div>
+<div id="clChartTabs" class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><div id="clInlineChartQuote" aria-label="Precio actual y variación"><strong id="price">—</strong><span id="change">—</span></div><button class="cl-chip" type="button" data-chart-view="info">Información</button><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
 <div id="clGraphContent">
 <div class="cl-chart-control-stack" id="clTradingControlRows">
 
@@ -433,8 +454,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>ABCDE</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
 </div></div></div>
-<div class="chart-controls chart-help-row"><span id="chartTouchStatus" class="chart-control-note">Desliza las velas y utiliza dos dedos para el zoom.</span></div>
-<div id="clChartViewport"><div id="clChartPlotStack" aria-label="Gráfica e indicadores"><div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
+<div id="clChartViewport"><div id="clChartPlotStack" aria-label="Gráfica e indicadores"><div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas></div>
 <div class="volume-section"><div class="volume-heading"><strong>Volumen</strong><span id="volumeLabel">BTC</span></div><p id="volumeInterpretation">Esperando volumen...</p></div>
 <section id="clIndicatorDeck" aria-label="Indicadores activos"><div id="rsiSection" class="oscillator-section"><div class="oscillator-heading"><strong class="cl-study-title">RSI 14 <output id="rsiChartValue" aria-label="Valor actual del RSI">—</output></strong></div><div id="rsiChart"></div><p id="rsiInterpretation">Esperando RSI...</p><button id="rsiSpeak" type="button" aria-label="Escuchar RSI" title="Escuchar RSI" disabled>🔊</button></div>
 <div id="adxSection" class="oscillator-section" hidden><div class="oscillator-heading"><strong>ADX 14 / +DI / −DI</strong><span id="adxChartValue">—</span></div><div id="adxChart"></div><p id="adxInterpretation">Esperando ADX...</p></div>
@@ -1101,6 +1121,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     });
   }
   function enter() {
+    if(document.getElementById('clGraphContent')?.hidden)root.querySelector('[data-chart-view=graph]')?.click();
     const saved = range();
     showTools();
     active = wantedNative = true;
@@ -1175,6 +1196,43 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   window.addEventListener('resize', changed, {passive:true});
   window.visualViewport?.addEventListener('resize', changed, {passive:true});
   document.addEventListener('fullscreenchange', changed);
+})();
+</script>
+<script>
+(() => {
+  const price=document.querySelector('#clInlineChartQuote #price');
+  const change=document.querySelector('#clInlineChartQuote #change');
+  if(!price||!change)return;
+  let previous=null;
+  const render=()=>{
+    change.toggleAttribute('data-empty',!/%$/.test(change.textContent.trim()));
+    const text=price.textContent.trim().replace(/,/g,'');
+    const next=Number(text);
+    if(!text||!Number.isFinite(next)||next<=0){
+      previous=null;delete price.dataset.move;return;
+    }
+    if(previous===null||next>previous)price.dataset.move='up';
+    else if(next<previous)price.dataset.move='down';
+    previous=next;
+  };
+  const observer=new MutationObserver(render);
+  for(const node of [price,change])observer.observe(node,{childList:true,characterData:true,subtree:true});
+  for(const id of ['symbol','exchange','market'])document.getElementById(id)?.addEventListener('change',()=>{
+    previous=null;delete price.dataset.move;
+  },true);
+  render();
+})();
+</script>
+<script>
+(() => {
+  const link=document.getElementById('clBingxHeatmapLink');
+  const sync=()=>{
+    const s=window.CryptolexuzChart?.getSelection?.();
+    link.hidden=s?.symbol!=='BTC-USDT'||s?.market!=='perpetual';
+  };
+  for(const id of ['symbol','market','exchange'])document.getElementById(id)?.addEventListener('change',sync);
+  window.addEventListener('cryptolexuz:chart-ready',sync);
+  sync();
 })();
 </script>
 </body>
