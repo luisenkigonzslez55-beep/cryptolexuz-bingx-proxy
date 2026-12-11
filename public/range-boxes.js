@@ -1873,6 +1873,31 @@
     return resistance ? selected.map(zone => ({...zone, high:-zone.low, low:-zone.high})) : selected;
   }
 
+  function drawGrayLevel(ctx, zone, label, resistance = false) {
+    const a = timeCoordinate(zone.start);
+    const b = timeCoordinate(zone.end);
+    const y = priceY(resistance ? zone.high : zone.low);
+    if (![a,b,y].every(Number.isFinite) || y < 0 || y > canvas.clientHeight) return;
+    const paneWidth = canvas.clientWidth - (chart.priceScale?.("right")?.width?.() || 0);
+    const left = Math.max(0, Math.min(a,b));
+    const right = Math.min(paneWidth, config.extendRight ? paneWidth : Math.max(a,b));
+    if (right <= left) return;
+    ctx.save();
+    ctx.strokeStyle = "#a7a9b1";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(left,y);
+    ctx.lineTo(right,y);
+    ctx.stroke();
+    if (right-left > 45) {
+      ctx.font = "10px system-ui";
+      ctx.fillStyle = "#c3c5cc";
+      ctx.fillText(label,left+4,Math.max(10,y-4),right-left-6);
+    }
+    ctx.restore();
+  }
+
   function draw() {
     if (
       !chart ||
@@ -1965,23 +1990,13 @@
 
     if (config.supportZones) {
       pivotZones().forEach((zone, index) => {
-        drawVisibleBox(zone, "Soporte " + (index + 1), {
-          extend: config.extendRight,
-          fill: "rgba(175,180,190,.30)",
-          stroke: "rgba(220,225,235,.78)",
-          labelColor: "#e4e7ed"
-        });
+        drawGrayLevel(ctx, zone, "Soporte " + (index + 1));
       });
     }
 
     if (config.resistanceZones) {
       pivotZones(true).forEach((zone, index) => {
-        drawVisibleBox(zone, "Resistencia gris " + (index + 1), {
-          extend: config.extendRight,
-          fill: "rgba(175,180,190,.26)",
-          stroke: "rgba(220,225,235,.78)",
-          labelColor: "#e4e7ed"
-        });
+        drawGrayLevel(ctx, zone, "Resistencia gris " + (index + 1), true);
       });
     }
 
