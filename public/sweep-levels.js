@@ -1,7 +1,7 @@
 /* CRYPTOLEXUZ: confirmed 15-minute swing references; informational only. */
 (function () {
   "use strict";
-  const STEP = 900, W = 2, LOOKBACK = 300, SPACING_BARS = 24;
+  const STEP = 900, W = 2, LOOKBACK = 300, SPACING_BARS = 24, RAY_BARS = 8;
   const MIN_SWING_GAP = 4 * STEP;
   function findLevels(rows, now = Math.floor(Date.now() / 1000)) {
     const data = rows.slice(-(LOOKBACK + 2 * W + 1)).filter(c =>
@@ -17,7 +17,7 @@
       const window = [...left,c,...right];
       if (window.some((x,j) => j && x.time !== window[j-1].time + STEP)) continue;
       const ranges = window.map(x=>x.high-x.low).sort((a,b)=>a-b);
-      const prominence = ranges[W] / 2;
+      const prominence = Math.max(ranges[W] * 0.65, range * 0.8);
       const confirmed = right[W-1].time + STEP;
       if (c.high > reference && left.every(x=>x.high<=c.high) && right.every(x=>x.high<c.high) &&
           c.high - Math.max(Math.min(...left.map(x=>x.low)),Math.min(...right.map(x=>x.low))) >= prominence)
@@ -65,7 +65,10 @@
       const line = owner.addLineSeries({color:x.kind==="high"?"#e7b66d":"#72c8c1",lineWidth:1,
         priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
       plotted.push(line);
-      line.setData(x.confirmed===end?[{time:end,value:x.price}]:[{time:x.confirmed,value:x.price},{time:end,value:x.price}]);
+      // A confirmed wick is the visual anchor; the short segment does not project through the chart.
+      const cap = x.pivot + RAY_BARS * STEP;
+      const last = bars.findLast(bar=>bar.time<=cap && bar.time>x.pivot);
+      if (last) line.setData([{time:x.pivot,value:x.price},{time:last.time,value:x.price}]);
     }
   }
   button.addEventListener("click", () => {
