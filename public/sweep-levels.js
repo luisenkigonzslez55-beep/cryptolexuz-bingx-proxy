@@ -1,44 +1,44 @@
 /* CRYPTOLEXUZ: confirmed 15-minute swing references; informational only. */
 (function () {
   "use strict";
-  const STEP = 900, W = 2, LOOKBACK = 96, SPACING_BARS = 24, SPACING_FACTOR = 2, MIN_SWING_GAP = 4 * STEP;
-  function zoneDistance(data, through) {
-    // Lock spacing to the newest confirmed swing, not to subsequent volatility.
-    const ranges = data.slice(Math.max(0, through + 1 - SPACING_BARS), through + 1)
-      .map(c=>c.high-c.low).filter(x=>x>0).sort((a,b)=>a-b);
-    if (!ranges.length) return 0;
-    const middle = Math.floor(ranges.length / 2);
-    return SPACING_FACTOR * (ranges.length % 2 ? ranges[middle] : (ranges[middle-1] + ranges[middle]) / 2);
-  }
+  const STEP = 900, W = 2, LOOKBACK = 300, SPACING_BARS = 24;
+  const MIN_SWING_GAP = 4 * STEP;
   function findLevels(rows, now = Math.floor(Date.now() / 1000)) {
     const data = rows.slice(-(LOOKBACK + 2 * W + 1)).filter(c =>
       [c.time, c.high, c.low].every(Number.isFinite) && c.high >= c.low && c.time + STEP <= now - 2);
+    const reference = data.at(-1)?.close;
+    if (!Number.isFinite(reference)) return [];
+    const typical = data.slice(-SPACING_BARS).map(c=>c.high-c.low).filter(x=>x>0).sort((a,b)=>a-b);
+    const k = Math.floor(typical.length / 2);
+    const range = !typical.length ? 0 : typical.length % 2 ? typical[k] : (typical[k-1] + typical[k]) / 2;
     const hi = [], lo = [];
-    let highSpacing = 0, lowSpacing = 0;
-    const apart = (levels, price, time, spacing) => !levels.length ||
-      (levels[0].pivot - time >= MIN_SWING_GAP && price !== levels[0].price &&
-        Math.abs(levels[0].price-price) >= spacing);
-    for (let i = data.length - 1 - W; i >= W && (hi.length < 2 || lo.length < 2); i--) {
+    for (let i = data.length - 1 - W; i >= W; i--) {
       const c = data[i], left = data.slice(i-W,i), right = data.slice(i+1,i+W+1);
       const window = [...left,c,...right];
       if (window.some((x,j) => j && x.time !== window[j-1].time + STEP)) continue;
-      const ranges = window.map(x => x.high-x.low).sort((a,b)=>a-b);
+      const ranges = window.map(x=>x.high-x.low).sort((a,b)=>a-b);
       const prominence = ranges[W] / 2;
       const confirmed = right[W-1].time + STEP;
-      if (hi.length < 2 && apart(hi,c.high,c.time,highSpacing) &&
-          left.every(x=>x.high<=c.high) && right.every(x=>x.high<c.high) &&
-          c.high - Math.max(Math.min(...left.map(x=>x.low)),Math.min(...right.map(x=>x.low))) >= prominence) {
-        if (!hi.length) highSpacing = zoneDistance(data,i+W);
+      if (c.high > reference && left.every(x=>x.high<=c.high) && right.every(x=>x.high<c.high) &&
+          c.high - Math.max(Math.min(...left.map(x=>x.low)),Math.min(...right.map(x=>x.low))) >= prominence)
         hi.push({kind:"high", price:c.high, pivot:c.time, confirmed});
-      }
-      if (lo.length < 2 && apart(lo,c.low,c.time,lowSpacing) &&
-          left.every(x=>x.low>=c.low) && right.every(x=>x.low>c.low) &&
-          Math.min(Math.max(...left.map(x=>x.high)),Math.max(...right.map(x=>x.high))) - c.low >= prominence) {
-        if (!lo.length) lowSpacing = zoneDistance(data,i+W);
+      if (c.low < reference && left.every(x=>x.low>=c.low) && right.every(x=>x.low>c.low) &&
+          Math.min(Math.max(...left.map(x=>x.high)),Math.max(...right.map(x=>x.high))) - c.low >= prominence)
         lo.push({kind:"low", price:c.low, pivot:c.time, confirmed});
-      }
     }
-    return [...hi,...lo];
+    function select(candidates, side) {
+      const ordered = candidates.sort((a,b)=>side*(a.price-b.price) || b.pivot-a.pivot);
+      const away = ordered.filter(x=>side*(x.price-reference)>=range*0.75);
+      for (const pool of [away, ordered]) {
+        for (let i=0; i<pool.length; i++) {
+          const a=pool[i], b=pool.slice(i+1).find(x=>Math.abs(x.pivot-a.pivot)>=MIN_SWING_GAP &&
+            side*(x.price-a.price)>0 && side*(x.price-a.price)>=3*range);
+          if (b) return [a,b];
+        }
+      }
+      return (away.length ? away : ordered).slice(0,1);
+    }
+    return [...select(hi,1),...select(lo,-1)];
   }
   if (typeof module === "object" && module.exports) module.exports = {findLevels};
   if (typeof document === "undefined") return;
@@ -52,7 +52,7 @@
   function update(d) {
     const tf = (d?.selection || d?.getSelection?.())?.tf || document.getElementById("interval")?.value;
     const chart = d?.chart, bars = d?.rows || d?.getRows?.() || [];
-    button.title = tf === "15m" ? "Hasta dos máximos y dos mínimos de zonas distintas" : "Abrir la gráfica de 15 minutos y mostrar los niveles";
+    button.title = tf === "15m" ? "Hasta dos máximos arriba y dos mínimos abajo del último cierre" : "Abrir la gráfica de 15 minutos y mostrar los niveles";
     button.setAttribute("aria-pressed", String(on && tf === "15m"));
     if (owner !== chart) { clear(); owner = chart; }
     if (!on || !chart || tf !== "15m" || !bars.length) { clear(); return; }
