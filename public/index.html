@@ -297,6 +297,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="trade-plans.js?v=6"></script>
 <script defer src="scalping-rapido.js?v=6"></script>
 <script defer src="range-boxes.js?v=8.wick-rect1"></script>
+<script defer src="sweep-levels.js?v=1"></script>
 <script defer src="volume-profile.js?v=7.indicator1"></script>
 <script defer src="drawing-tools.js?v=6"></script>
 <script defer src="mercado-pro.js?v=3"></script>
@@ -345,7 +346,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection.cl-chart-fullscreen #clChartTabs>#clChartFullscreen{width:31px;height:26px}
 </style>
 <style>
-#clBingxHeatmapLink[hidden],#chartSection:not(.cl-chart-fullscreen):not(:has([data-chart-view="graph"].active)) #clBingxHeatmapLink{display:none!important}
+#chartSection:not(.cl-chart-fullscreen):not(:has([data-chart-view="graph"].active)) #clSweepLevels,#clBingxHeatmapLink[hidden],#chartSection:not(.cl-chart-fullscreen):not(:has([data-chart-view="graph"].active)) #clBingxHeatmapLink{display:none!important}
 #clBingxHeatmapLink{order:4;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:32px;padding:0 5px;border:1px solid #54446d;border-radius:8px;background:#191625;color:#f5edff;font-size:10px;line-height:1;text-decoration:none;white-space:nowrap}
 #clBingxHeatmapLink:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #clBingxHeatmapLink span{margin-left:2px}
@@ -488,6 +489,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
     <button id="clRangeBoxesIndicator" class="cl-chart-layer-toggle" type="button" aria-expanded="false" aria-controls="clRangeQuickChoices" aria-pressed="false" disabled>Cajas de rangos</button>
 <button id="clVolumeProfileIndicator" class="cl-chart-layer-toggle" type="button" aria-pressed="false" disabled>Perfil de volumen</button>
     <a id="clBingxHeatmapLink" href="https://bingx.com/es/perpetual/BTC-USDT" target="_blank" rel="noopener noreferrer" hidden aria-label="Mapa de calor de BTC en BingX, abre otra pestaña" title="BingX → Mapa de liquidaciones → Mapa de calor">Mapa de calor<span aria-hidden="true"> ↗</span></a>
+    <button id="clSweepLevels" class="cl-chart-layer-toggle" type="button" aria-pressed="false" disabled>Niveles de barrido</button>
   </div>
   <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
