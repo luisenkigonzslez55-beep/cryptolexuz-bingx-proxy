@@ -34,13 +34,12 @@
     plotted = []; key = "";
   }
   function update(d) {
-    const tf = (d?.selection || d?.getSelection?.())?.tf;
+    const tf = (d?.selection || d?.getSelection?.())?.tf || document.getElementById("interval")?.value;
     const chart = d?.chart, bars = d?.rows || d?.getRows?.() || [];
-    button.disabled = !chart || tf !== "15m";
-    button.title = tf === "15m" ? "Dos máximos y dos mínimos confirmados, sin filtro de sesión" : "Disponible en la gráfica de 15 minutos";
-    button.setAttribute("aria-pressed", String(on && !button.disabled));
+    button.title = tf === "15m" ? "Dos máximos y dos mínimos confirmados, sin filtro de sesión" : "Abrir la gráfica de 15 minutos y mostrar los niveles";
+    button.setAttribute("aria-pressed", String(on && tf === "15m"));
     if (owner !== chart) { clear(); owner = chart; }
-    if (!on || button.disabled || !bars.length) { clear(); return; }
+    if (!on || !chart || tf !== "15m" || !bars.length) { clear(); return; }
     const end = bars.at(-1).time;
     const levels = findLevels(bars).filter(x=>x.confirmed<=end);
     const next = JSON.stringify([end,levels]);
@@ -53,7 +52,17 @@
       line.setData(x.confirmed===end?[{time:end,value:x.price}]:[{time:x.confirmed,value:x.price},{time:end,value:x.price}]);
     }
   }
-  button.addEventListener("click",()=>{on=!on;update(window.CryptolexuzChart);});
+  button.addEventListener("click", () => {
+    const interval = document.getElementById("interval");
+    if (interval && interval.value !== "15m") {
+      on = true;
+      interval.value = "15m";
+      interval.dispatchEvent(new Event("change", {bubbles:true}));
+    } else {
+      on = !on;
+      update(window.CryptolexuzChart);
+    }
+  });
   for (const name of ["cryptolexuz:chart-ready","cryptolexuz:candles-updated"])
     window.addEventListener(name,e=>update(e.detail));
   update(window.CryptolexuzChart);
