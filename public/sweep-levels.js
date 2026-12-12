@@ -63,7 +63,7 @@
     clear(); key = next;
     for (const x of levels) {
       const line = owner.addLineSeries({color:x.kind==="high"?"#e7b66d":"#72c8c1",lineWidth:1,
-        priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+        priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
       plotted.push(line);
       line.setData(x.confirmed===end?[{time:end,value:x.price}]:[{time:x.confirmed,value:x.price},{time:end,value:x.price}]);
     }
