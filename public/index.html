@@ -294,7 +294,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="signals-engine.js?v=2"></script>
 <script defer src="app.js?v=20261215.panel1"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
-<script defer src="multichart.js?v=20261215.panel1"></script>
+<script defer src="multichart.js?v=20261215.panel2"></script>
 <script defer src="demo-trading.js?v=20261215.panel1"></script>
 
 <script defer src="liquidity.js?v=20261215.panel1"></script>
@@ -405,6 +405,10 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <link rel="stylesheet" href="appearance.css?v=20261215.panel1">
 <script defer src="appearance.js?v=20261215.panel1"></script>
 <link rel="stylesheet" href="pane-preview.css?v=20261215.panel1">
+<style>
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen>.chart-heading{display:none!important}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLeft>#clFullscreenPanelJump{position:static;min-width:0;margin:0;font-size:10px}
+</style>
 </head>
 <body>
 <header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><button id="clAppearanceQuick" type="button" aria-label="Cambiar a modo claro">☀</button><span id="connection" class="connection" role="status">● Conectando...</span></header>
@@ -1425,7 +1429,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if(gear){gear.textContent='⚙ Ajustes';document.getElementById('clFullscreenIndicators')?.after(gear);}
     const more=document.createElement('button');more.type='button';more.id='clPaneMore';more.textContent='Más';more.setAttribute('aria-expanded','false');
     gear?.after(more);
-    for(const id of ['clFullscreenPatterns','clTrendButton','clRangeBoxesIndicator','clVolumeProfileIndicator','clSweepLevels','clBingxHeatmapLink']){
+    const paneJump = document.getElementById('clFullscreenPanelJump');
+    if (paneJump) more.after(paneJump);
+    for(const id of ['clFullscreenPanelJump','clFullscreenPatterns','clTrendButton','clRangeBoxesIndicator','clVolumeProfileIndicator','clSweepLevels','clBingxHeatmapLink']){
       document.getElementById(id)?.classList.add('cl-pane-secondary');
     }
     more.addEventListener('click',()=>{const n=root.classList.toggle('cl-pane-more');more.setAttribute('aria-expanded',String(n));resize();});
