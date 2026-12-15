@@ -17,6 +17,7 @@
 <meta name="twitter:description" content="Análisis de criptomonedas, gráficas, indicadores y mapa de liquidez.">
 <title>CRYPTOLEXUZ | Plataforma de Trading</title>
 <script>
+  try { if(localStorage.getItem("cryptolexuz-appearance-v1")==="light") document.documentElement.dataset.clAppearance="light"; } catch (_) {}
   // Restore the saved panel before the first paint of the page.
   try {
     const screen = JSON.parse(sessionStorage.getItem("cryptolexuz-nav-v38") || "null")?.screen;
@@ -290,9 +291,9 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=66.multichart"></script>
-<link rel="stylesheet" href="multichart.css?v=1">
-<script defer src="multichart.js?v=1"></script>
+<script defer src="app.js?v=67.appearance"></script>
+<link rel="stylesheet" href="multichart.css?v=2">
+<script defer src="multichart.js?v=2"></script>
 <script defer src="demo-trading.js?v=8"></script>
 
 <script defer src="liquidity.js?v=25"></script>
@@ -400,11 +401,14 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clTrendLimitGroup button:disabled{opacity:.45}
 #clTrendLimit{width:48px;font-size:13px}
 </style>
+<link rel="stylesheet" href="appearance.css?v=1">
+<script defer src="appearance.js?v=1"></script>
 </head>
 <body>
-<header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><span id="connection" class="connection" role="status">● Conectando...</span></header>
+<header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><button id="clAppearanceQuick" type="button" aria-label="Cambiar a modo claro">☀</button><span id="connection" class="connection" role="status">● Conectando...</span></header>
 <aside id="sidebar" class="sidebar" aria-label="Herramientas">
 <div class="sidebar-head"><strong>Herramientas</strong><button id="menuClose" type="button" aria-label="Cerrar menú">✕</button></div>
+<div class="cl-appearance-choice" role="group" aria-label="Modo de la página"><span>Modo de la página</span><button type="button" data-cl-appearance-choice="dark" aria-pressed="true">Oscuro</button><button type="button" data-cl-appearance-choice="light" aria-pressed="false">Claro</button></div>
 <nav class="side-nav">
 <a href="#clScreenMarkets" data-screen="markets">📋 Mercados</a>
 <a href="#chartSection" data-screen="charts">📈 Gráficas</a>
@@ -414,6 +418,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <a href="#clScannerHost" data-screen="scanner">📡 Escáner</a>
 <a href="#clQuickScalp" data-screen="scanner">⚡ Scalping</a>
 <a href="#historySection" data-screen="results">📊 Resultados</a>
+
 <button id="clThemeOpen" class="cl-theme-nav" type="button">🎨 Personalización</button>
 </nav>
 <div id="patternStatus" role="status">Cargando patrones...</div>

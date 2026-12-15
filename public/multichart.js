@@ -12,15 +12,23 @@
   const title=el('h2',null,'Multigráfico');title.id='clmcHeading';
   const btn=label=>{const b=el('button',null,label);b.type='button';return b;};
   const layouts=[2,4].map(n=>({n,b:btn(n+' cuadros')}));
-  const close=btn('Cerrar');
+  const close=btn('Cerrar'), studyButton=btn('Indicadores'),studyBar=el('div','clmc-studies');
+  studyBar.id='clmcStudies';studyBar.hidden=true;studyButton.setAttribute('aria-controls',studyBar.id);studyButton.setAttribute('aria-expanded','false');
+  studyBar.setAttribute('role','group');studyBar.setAttribute('aria-label','Indicadores del multigráfico');
   const credit=el('p','clmc-credit'),link=el('a',null,'Gráficas de TradingView');
   link.href='https://www.tradingview.com/';link.target='_blank';link.rel='noopener noreferrer';credit.append(link);
-  toolbar.append(title,...layouts.map(x=>x.b),close);dialog.append(toolbar,grid,credit);root.append(dialog);
+  toolbar.append(title,...layouts.map(x=>x.b),studyButton,close);dialog.append(toolbar,studyBar,grid,credit);root.append(dialog);
   let state={},source={},panels=[],timer=0;
   try{state=JSON.parse(localStorage.getItem(prefsKey)||'{}')||{};}catch{}
   if(typeof state!=='object'||Array.isArray(state))state={};
   state.count=state.count===2?2:4;
   state.configs=Array.isArray(state.configs)?state.configs.slice(0,4):[];
+  state.studies={EMA:true,MA:true,VOL:true,RSI:false,...state.studies};
+  for(const [key,name] of [['EMA','EMA'],['MA','Medias (MA)'],['VOL','Volumen'],['RSI','RSI']]){
+    const control=btn(name);control.setAttribute('aria-pressed',String(Boolean(state.studies[key])));studyBar.append(control);
+    control.addEventListener('click',()=>{state.studies[key]=!state.studies[key];control.setAttribute('aria-pressed',String(state.studies[key]));save();panels.forEach(renderStudies);});
+  }
+  studyButton.addEventListener('click',()=>{closeMenu();studyBar.hidden=!studyBar.hidden;studyButton.setAttribute('aria-expanded',String(!studyBar.hidden));});
   const save=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(state));}catch{}};
   const assets=()=>Array.from(document.getElementById('symbol')?.options||[],x=>[x.value,x.textContent.trim()]).filter(x=>x[0]);
   function config(i,options){
@@ -32,20 +40,85 @@
     const tf=frames.includes(stored.tf)?stored.tf:frames.includes(source.tf)?source.tf:'15m';
     return state.configs[i]={symbol,tf};
   }
-  function select(items,value,label){
-    const s=el('select');s.setAttribute('aria-label',label);
-    for(const [v,t] of items){const o=el('option',null,t);o.value=v;s.add(o);}s.value=value;return s;
+  const menu=el('div','clmc-options');menu.id='clmcOptions';menu.hidden=true;menu.setAttribute('role','listbox');dialog.append(menu);
+  let menuAnchor=null;
+  function closeMenu(focus=false){
+    const previous=menuAnchor;if(previous)previous.setAttribute('aria-expanded','false');
+    menuAnchor=null;menu.hidden=true;menu.replaceChildren();if(focus)previous?.focus();
   }
+  function positionMenu(){
+    if(!menuAnchor)return;
+    const a=menuAnchor.getBoundingClientRect(),d=dialog.getBoundingClientRect(),gap=5;
+    const below=d.bottom-a.bottom-12,above=a.top-d.top-12;
+    const up=below<156&&above>below;
+    const width=Math.min(Math.max(126,a.width),d.width-20);
+    menu.style.width=width+'px';menu.style.left=Math.max(d.left+8,Math.min(a.left,d.right-width-8))+'px';
+    menu.style.maxHeight=Math.min(270,Math.max(45,(up?above:below)-gap))+'px';
+    menu.style.top=(up?a.top-menu.offsetHeight-gap:a.bottom+gap)+'px';
+  }
+  function select(items,value,label){
+    const s=btn('');s.className='clmc-select';s.setAttribute('aria-haspopup','listbox');s.setAttribute('aria-controls',menu.id);s.setAttribute('aria-expanded','false');
+    function set(v){s.value=v;const name=items.find(x=>x[0]===v)?.[1]||v;s.textContent=name;s.setAttribute('aria-label',label+': '+name);}
+    set(value);
+    function show(){
+      if(menuAnchor===s){closeMenu();return;}
+      closeMenu();menuAnchor=s;s.setAttribute('aria-expanded','true');menu.setAttribute('aria-label',label);
+      for(const [v,t] of items){
+        const o=btn(t);o.tabIndex=-1;o.setAttribute('role','option');o.setAttribute('aria-selected',String(v===s.value));
+        o.addEventListener('click',()=>{const changed=v!==s.value;set(v);closeMenu(true);if(changed)s.dispatchEvent(new Event('change'));});menu.append(o);
+      }
+      menu.hidden=false;positionMenu();const focused=menu.querySelector('[aria-selected="true"]')||menu.firstElementChild;
+      focused?.focus({preventScroll:true});if(focused)menu.scrollTop=Math.max(0,focused.offsetTop-menu.clientHeight/2);
+    }
+    s.addEventListener('click',show);
+    s.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();show();}});
+    return s;
+  }
+  menu.addEventListener('keydown',e=>{
+    const options=Array.from(menu.children),i=options.indexOf(document.activeElement);
+    if(e.key==='Tab'){closeMenu(true);return;}
+    const at={ArrowDown:Math.min(options.length-1,i+1),ArrowUp:Math.max(0,i-1),Home:0,End:options.length-1}[e.key];
+    if(at!==undefined){e.preventDefault();options[at]?.focus();}
+  });
+  dialog.addEventListener('pointerdown',e=>{if(menuAnchor&&!menu.contains(e.target)&&!menuAnchor.contains(e.target))closeMenu();});
+  window.addEventListener('resize',positionMenu);
+  function chartPalette(){
+    const light=document.documentElement.dataset.clAppearance==='light';
+    const grid=light?'#e5e9f2':'#1e2336',borderColor=light?'#c1cadd':'#363b50';
+    return {layout:{background:{color:light?'#ffffff':'#101426'},textColor:light?'#364258':'#d1cee0',fontSize:10,attributionLogo:false},
+      grid:{vertLines:{color:grid},horzLines:{color:grid}},rightPriceScale:{borderColor},timeScale:{borderColor}};
+  }
+  window.addEventListener('cryptolexuz:appearance',()=>panels.forEach(p=>p.chart.applyOptions(chartPalette())));
   const formatter=new Intl.NumberFormat('es-MX',{maximumSignificantDigits:8});
+  function renderStudies(p){
+    if(p.dead||!p.rows)return;
+    const wanted=state.studies;
+    const specs=window.CryptolexuzApp.comparisonStudies?.(p.rows,wanted)||[];
+    const ids=new Set(specs.map(x=>x.id));
+    for(const [id,series] of p.studies)if(!ids.has(id)){p.chart.removeSeries(series);p.studies.delete(id);}
+    p.chart.priceScale('right').applyOptions({scaleMargins:{top:.1,bottom:wanted.VOL||wanted.RSI?(wanted.VOL&&wanted.RSI ? .42 : .26):.12}});
+    for(const spec of specs){
+      let series=p.studies.get(spec.id);
+      if(!series){
+        const style={priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false};
+        if(spec.pane)style.priceScaleId='clmc-'+spec.pane;
+        series=spec.type==='histogram'?p.chart.addHistogramSeries({...style,priceFormat:{type:'volume'}}):p.chart.addLineSeries({...style,color:spec.color,lineWidth:spec.width});
+        p.studies.set(spec.id,series);
+      }
+      if(spec.pane==='volume')series.priceScale().applyOptions({scaleMargins:wanted.RSI?{top:.60,bottom:.23}:{top:.76,bottom:.02}});
+      if(spec.pane==='rsi')series.priceScale().applyOptions({scaleMargins:{top:.79,bottom:.02}});
+      series.setData(spec.data);
+    }
+  }
   async function refresh(p,reset=false){
     if(!dialog.open||p.dead||(!reset&&p.pending))return;
     const seq=++p.seq, {symbol,tf}=p.cfg; p.pending=true;
-    if(reset){p.series.setData([]);p.initial=true;p.label.textContent='Cargando…';p.price.textContent='';}
+    if(reset){p.series.setData([]);p.rows=[];renderStudies(p);p.initial=true;p.label.textContent='Cargando…';p.price.textContent='';}
     try{
       const {candles,exchange}=await window.CryptolexuzApp.loadComparisonCandles(symbol,tf,source);
       if(p.dead||seq!==p.seq||!dialog.open)return;
       if(!candles?.length)throw Error('Sin velas');
-      p.series.setData(candles);
+      p.series.setData(candles);p.rows=candles;renderStudies(p);
       if(p.initial){p.chart.timeScale().fitContent();p.initial=false;}
       p.label.textContent=exchange==='combined'?'Combinado':exchange;
       p.price.textContent=formatter.format(candles.at(-1).close);
@@ -67,15 +140,13 @@
     controls.append(symbol,tf);meta.append(label,price);card.append(controls,meta,plot);grid.append(card);
     const chart=window.LightweightCharts.createChart(plot,{
       width:Math.max(1,plot.clientWidth),height:Math.max(1,plot.clientHeight),
-      layout:{background:{color:'#101426'},textColor:'#d1cee0',fontSize:10,attributionLogo:false},
-      grid:{vertLines:{color:'#1e2336'},horzLines:{color:'#1e2336'}},
-      rightPriceScale:{borderColor:'#363b50',scaleMargins:{top:.13,bottom:.12}},
-      timeScale:{borderColor:'#363b50',timeVisible:true,secondsVisible:false},
+      ...chartPalette(),rightPriceScale:{...chartPalette().rightPriceScale,scaleMargins:{top:.13,bottom:.12}},
+      timeScale:{...chartPalette().timeScale,timeVisible:true,secondsVisible:false},
       handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true},
       handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false}
     });
     const series=chart.addCandlestickSeries({upColor:'#10dbaa',downColor:'#ff577d',wickUpColor:'#10dbaa',wickDownColor:'#ff577d',borderVisible:false,lastValueVisible:false,priceLineVisible:false});
-    const p={cfg,card,chart,series,label,price,seq:0,initial:true};
+    const p={cfg,card,chart,series,label,price,seq:0,initial:true,studies:new Map()};
     if(window.ResizeObserver){p.observer=new ResizeObserver(()=>{if(!p.dead&&plot.clientWidth&&plot.clientHeight)chart.resize(plot.clientWidth,plot.clientHeight);});p.observer.observe(plot);}
     const changed=()=>{cfg.symbol=symbol.value;cfg.tf=tf.value;save();refresh(p,true);};
     symbol.addEventListener('change',changed);tf.addEventListener('change',changed);
@@ -84,7 +155,7 @@
   function layout(n){
     const options=assets();
     if(!options.length)return;
-    state.count=n;grid.dataset.count=String(n);
+    closeMenu();state.count=n;grid.dataset.count=String(n);
     for(const x of layouts)x.b.setAttribute('aria-pressed',String(x.n===n));
     while(panels.length>n){
       const p=panels.pop();p.dead=true;p.observer?.disconnect();p.chart.remove();p.card.remove();
@@ -94,8 +165,8 @@
   }
   for(const {n,b} of layouts)b.addEventListener('click',()=>layout(n));
   close.addEventListener('click',()=>dialog.close());
-  dialog.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();dialog.close();}});
-  dialog.addEventListener('close',()=>{clearInterval(timer);removePanels();openButton.setAttribute('aria-expanded','false');if(openButton.offsetWidth)openButton.focus();});
+  dialog.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();if(menuAnchor)closeMenu(true);else dialog.close();}});
+  dialog.addEventListener('close',()=>{clearInterval(timer);closeMenu();removePanels();openButton.setAttribute('aria-expanded','false');if(openButton.offsetWidth)openButton.focus();});
   openButton.addEventListener('click',()=>{
     if(dialog.open||!window.LightweightCharts||!window.CryptolexuzApp?.loadComparisonCandles)return;
     source=window.CryptolexuzApp.getSelection();
