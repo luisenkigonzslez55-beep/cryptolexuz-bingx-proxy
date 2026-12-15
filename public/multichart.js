@@ -11,7 +11,11 @@
   const dialog=el('dialog');dialog.id='clMultiChart';dialog.setAttribute('aria-labelledby','clmcHeading');
   const toolbar=el('div','clmc-toolbar'),grid=el('div','clmc-grid'),title=el('h2',null,'Multigráfico');
   title.id='clmcHeading';const two=button('2 cuadros'),four=button('4 cuadros'),close=button('Cerrar');
-  toolbar.append(title,two,four,close);dialog.append(toolbar,grid);root.append(dialog);
+  const credit=el('p','clmc-credit');
+  const creditLink=el('a',null,'Gráficas de TradingView');
+  creditLink.href='https://www.tradingview.com/';creditLink.target='_blank';creditLink.rel='noopener noreferrer';
+  credit.append(creditLink);
+  toolbar.append(title,two,four,close);dialog.append(toolbar,grid,credit);root.append(dialog);
   const frames=[], defaults=['BTC-USDT','ETH-USDT','SOL-USDT','BNB-USDT'];
   function layout(n){
     count=n;grid.dataset.count=String(n);

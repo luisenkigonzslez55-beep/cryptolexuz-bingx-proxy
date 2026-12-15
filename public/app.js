@@ -561,7 +561,7 @@
   function chartOptions(height){return {width:Math.max(300,$('chart')?.clientWidth||300),height,...chartAppearance(),timeScale:{...chartAppearance().timeScale,visible:false,timeVisible:true,secondsVisible:false,rightOffset:5,barSpacing:9,minBarSpacing:2},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:true}};}
   function range(){try{const r=charts.price?.timeScale().getVisibleLogicalRange();return Number.isFinite(r?.from)&&Number.isFinite(r?.to)?{from:r.from,to:r.to}:null;}catch{return null;}}
   function restore(r){if(!r||!charts.price)return;try{charts.price.timeScale().setVisibleLogicalRange(r);}catch{}}
-  function resetView(){if(!charts.price||!rows.length)return;restore({from:Math.max(0,rows.length-50),to:rows.length+3});}
+  function resetView(){if(!charts.price||!rows.length)return;const visible=window.CLComparisonPanel?Math.max(12,Math.min(32,Math.floor(($('chart')?.clientWidth||300)/13))):50;restore({from:Math.max(0,rows.length-visible),to:rows.length+3});}
   function syncRanges(r){if(syncingRange||!r||!Number.isFinite(r.from)||!Number.isFinite(r.to))return;syncingRange=true;try{for(const name of ['rsi','adx','ao',...Object.keys(extraOscillators)]){if(charts[name]){const old=charts[name].timeScale().getVisibleLogicalRange();if(!old||Math.abs(old.from-r.from)>.05||Math.abs(old.to-r.to)>.05)charts[name].timeScale().setVisibleLogicalRange(r);}}}catch{}finally{syncingRange=false;}scheduleSharedTimeline();scheduleOverlay();}
 
   // Shared timeline: the candles own the horizontal range of every panel.
@@ -648,7 +648,7 @@
     for(const [name,id,height] of [['price','chart',360],['rsi','rsiChart',145],['adx','adxChart',145],['ao','aoChart',145]]){
       const el=$(id);
       if(!charts[name]||!el||el.clientWidth<1||el.clientHeight<1)continue;
-      const h=name==='price'?Math.max(240,el.clientHeight||prefs.height):(full?el.clientHeight:height);
+      const h=name==='price'?(window.CLComparisonPanel?el.clientHeight:Math.max(240,el.clientHeight||prefs.height)):(full?el.clientHeight:height);
       charts[name].resize(Math.round(el.clientWidth),Math.round(h));
     }
     syncRanges(range());scheduleSharedTimeline();
