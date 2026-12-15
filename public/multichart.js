@@ -94,6 +94,7 @@
   }
   for(const {n,b} of layouts)b.addEventListener('click',()=>layout(n));
   close.addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();dialog.close();}});
   dialog.addEventListener('close',()=>{clearInterval(timer);removePanels();openButton.setAttribute('aria-expanded','false');if(openButton.offsetWidth)openButton.focus();});
   openButton.addEventListener('click',()=>{
     if(dialog.open||!window.LightweightCharts||!window.CryptolexuzApp?.loadComparisonCandles)return;
