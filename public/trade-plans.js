@@ -27,7 +27,7 @@
   }
   function load() {
     try {
-      const parsed = JSON.parse(localStorage.getItem(KEY) || "[]");
+      const parsed = JSON.parse(CLPanelPrefs.getItem(KEY) || "[]");
       history = Array.isArray(parsed) ? parsed.filter(validRecord).slice(0, MAX_LOG) : [];
       for (const p of history) {
         p.lastChecked = Number.isFinite(p.lastChecked) ? p.lastChecked : p.createdTime;
@@ -38,7 +38,7 @@
     } catch (e) { history = []; storageAvailable = false; console.warn("Trade Plans: historial", e); }
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(history.slice(0, MAX_LOG))); storageAvailable = true; }
+    try { CLPanelPrefs.setItem(KEY, JSON.stringify(history.slice(0, MAX_LOG))); storageAvailable = true; }
     catch (e) { storageAvailable = false; console.warn("Trade Plans: guardado", e); }
   }
   function norm(raw) {

@@ -20,3 +20,13 @@
 #clMultiChartOpen{width:auto;min-width:max-content;height:30px;padding:0 7px;border:1px solid #554369;border-radius:8px;font-size:11px;white-space:nowrap;background:#191625;color:#f5edff}
 #clMultiChartOpen[aria-expanded="true"]{background:#48216c;border-color:#c477ff}
 #chartSection:not(.cl-chart-fullscreen):not(:has([data-chart-view="graph"].active)) #clMultiChartOpen{display:none}
+#clMultiChart .clmc-select{display:flex;align-items:center;justify-content:space-between;gap:5px;overflow:hidden;white-space:nowrap;text-align:left}
+#clMultiChart .clmc-select::after{content:"▾";margin-left:auto}
+#clMultiChart .clmc-options{position:fixed;z-index:4;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:4px;border-radius:9px;border:1px solid #5c526f;background:#12111b;color:#f5f1ff;box-shadow:0 10px 28px #0008}
+#clMultiChart .clmc-options button{width:100%;display:block;min-height:36px;padding:7px;text-align:left;background:transparent;color:inherit;border:0}
+#clMultiChart .clmc-options button:is([aria-selected="true"],:focus-visible,:hover){background:#3e2958;color:#fff}
+#clMultiChart .clmc-studies{display:flex;gap:5px;flex-wrap:wrap;padding:4px;border:1px solid #514867;border-radius:8px}
+#clMultiChart .clmc-studies[hidden]{display:none!important}
+#clMultiChart .clmc-wicks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#clMultiChart .clmc-frame{display:block;min-width:0;min-height:0;width:100%;height:100%;border:1px solid #4a425e;border-radius:8px;background:#101426}
+html[data-cl-appearance=light] #clMultiChart .clmc-frame{background:#fff;border-color:#c1cadd}

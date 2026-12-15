@@ -73,7 +73,7 @@
   function readSettings() {
     try {
       const value = JSON.parse(
-        localStorage.getItem(SETTINGS_KEY) || "{}"
+        CLPanelPrefs.getItem(SETTINGS_KEY) || "{}"
       );
 
       return value &&

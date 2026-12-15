@@ -95,12 +95,12 @@
   let initialized = false;
   const AUTO_ACTIVE_KEY = "cryptolexuz_fib_auto_active_v1";
   let automatic = false;
-  try { automatic = localStorage.getItem(AUTO_ACTIVE_KEY) === "1"; } catch (_) {}
+  try { automatic = CLPanelPrefs.getItem(AUTO_ACTIVE_KEY) === "1"; } catch (_) {}
   let latestContext = null;
   const ANCHORS_KEY = "cryptolexuz_fib_adjusted_anchors_v1";
   const adjusted = new Map();
   try {
-    for (const [key, pair] of Object.entries(JSON.parse(localStorage.getItem(ANCHORS_KEY) || "{}")).slice(-120)) {
+    for (const [key, pair] of Object.entries(JSON.parse(CLPanelPrefs.getItem(ANCHORS_KEY) || "{}")).slice(-120)) {
       if (validPair(pair)) adjusted.set(key, pair);
     }
   } catch (_) {}
@@ -118,7 +118,7 @@
   let suppressed = new Set();
   let added = [];
   try {
-    const prefs = JSON.parse(localStorage.getItem(AUTO_LEVELS_KEY) || "{}");
+    const prefs = JSON.parse(CLPanelPrefs.getItem(AUTO_LEVELS_KEY) || "{}");
     showInterestZone = prefs.showInterestZone !== false;
     labelSide = prefs.labelSide === "left" ? "left" : "right";
     added = Array.isArray(prefs.added) ? [...new Set(prefs.added.filter(ratio =>
@@ -134,7 +134,7 @@
   }
 
   function saveAutoLevels() {
-    try { localStorage.setItem(AUTO_LEVELS_KEY, JSON.stringify({ suppressed: [...suppressed], added, showInterestZone, labelSide })); }
+    try { CLPanelPrefs.setItem(AUTO_LEVELS_KEY, JSON.stringify({ suppressed: [...suppressed], added, showInterestZone, labelSide })); }
     catch (_) {}
     redraw();
   }
@@ -358,7 +358,7 @@
   function readJSON(key) {
     try {
       return JSON.parse(
-        localStorage.getItem(key) || "null"
+        CLPanelPrefs.getItem(key) || "null"
       );
     } catch {
       return null;
@@ -405,12 +405,12 @@
 
   function persist() {
     try {
-      localStorage.setItem(
+      CLPanelPrefs.setItem(
         STORE,
         JSON.stringify(settings)
       );
 
-      localStorage.setItem(
+      CLPanelPrefs.setItem(
         STORE + "_drawings",
         JSON.stringify(drawings)
       );
@@ -774,7 +774,7 @@
     adjusted.delete(key);
     if (validPair(pair)) adjusted.set(key, pair);
     try {
-      localStorage.setItem(ANCHORS_KEY, JSON.stringify(Object.fromEntries([...adjusted].slice(-120))));
+      CLPanelPrefs.setItem(ANCHORS_KEY, JSON.stringify(Object.fromEntries([...adjusted].slice(-120))));
     } catch (_) {}
   }
 
@@ -1962,7 +1962,7 @@
     if (automatic) requestAnimationFrame(reserveProjectionSpace);
     automaticButton.addEventListener("click", () => {
       automatic = !automatic;
-      try { localStorage.setItem(AUTO_ACTIVE_KEY, automatic ? "1" : "0"); } catch (_) {}
+      try { CLPanelPrefs.setItem(AUTO_ACTIVE_KEY, automatic ? "1" : "0"); } catch (_) {}
       if (!automatic) { anchorDrag = null; releaseProjectionSpace(); }
       else requestAnimationFrame(reserveProjectionSpace);
       automaticButton.setAttribute("aria-pressed", String(automatic));

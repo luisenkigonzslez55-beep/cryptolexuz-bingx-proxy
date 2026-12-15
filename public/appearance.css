@@ -1,0 +1,22 @@
+.cl-appearance-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:7px 0}
+.cl-appearance-choice span{grid-column:1/-1;font-size:12px;font-weight:650}
+.cl-appearance-choice button{min-height:35px;border:1px solid #55516c;border-radius:8px;background:#1b2131;color:#f1f3ff}
+.cl-appearance-choice button[aria-pressed=true]{background:#48216c;border-color:#c477ff;color:#fff}
+html[data-cl-appearance=light]{color-scheme:light;--bg:#f2f4fa;--surface:#fff;--surface-2:#eaf0f9;--text:#172137;--muted:#485875;--border:#c1cadd;--green:#047650;--red:#bd244b;--cl-light-fill:#fff;--cl-light-soft:#edf1f9;--cl-light-ink:#172137;--cl-light-edge:#c1cadd}
+html[data-cl-appearance=light] body{background:#f2f4fa!important;color:var(--cl-light-ink)}
+html[data-cl-appearance=light] :is(.app-header,.sidebar,.cl-bottom-nav,.cl-settings-sheet,.cl-theme-panel,#chartSection,.cl-module,.market-card,.liquidity-card,.indicator-summary,.market-settings,.signals-section,.history-section,.cl-scan-tile,.cl-demo-account,.cl-fullscreen-asset-list){background:#fff!important;color:var(--cl-light-ink)!important;border-color:var(--cl-light-edge)!important}
+html[data-cl-appearance=light] :is(#clGraphContent,#clChartViewport,#clChartPlotStack,#priceChartArea,#chart,.oscillator-section,#clTradingControlRows,#clTfMenu,#clFullscreenAssetList,#clRangeQuickChoices,#clTrendChoices){background:#fff!important;color:var(--cl-light-ink)!important;border-color:var(--cl-light-edge)!important}
+html[data-cl-appearance=light] :is(#chartSection,#settingsSection){color-scheme:light}
+html[data-cl-appearance=light] :is(input:not([type=color]):not([type=range]):not([type=checkbox]),select,select option,select optgroup,textarea,.cl-search,.cl-settings-row,.cl-settings-tile,.cl-settings-indicator){color-scheme:light!important;background:#fff!important;color:var(--cl-light-ink)!important;border-color:var(--cl-light-edge)!important}
+html[data-cl-appearance=light] :is(.app-header,.sidebar,.cl-screen,.cl-bottom-nav,.cl-settings-sheet,.cl-theme-panel) :is(h1,h2,h3,.cl-control-label,.cl-market-head,.cl-asset-label,.cl-chart-heading,.cl-results-note,.cl-notice,.cl-settings-hint){color:var(--cl-light-ink)!important}
+html[data-cl-appearance=light] :is(input,textarea)::placeholder{color:#556883!important}
+html[data-cl-appearance=light] :is(.app-header,.sidebar,.cl-screen,.cl-bottom-nav,.cl-settings-sheet,.cl-theme-panel) button:not(.active):not([aria-pressed=true]):not([data-demo-side]):not(.cl-settings-save):not(#clThemeSave),
+html[data-cl-appearance=light] .side-nav a{background:var(--cl-light-soft)!important;color:var(--cl-light-ink)!important;border-color:var(--cl-light-edge)!important}
+html[data-cl-appearance=light] :is(.app-header,.sidebar,.cl-screen,.cl-bottom-nav,.cl-settings-sheet,.cl-theme-panel) :is(button.active,button[aria-pressed=true]):not([data-demo-side]){background:#eadaff!important;color:#432168!important;border-color:#ab80d3!important}
+html[data-cl-appearance=light] :is(#clChartAttribution,.cl-settings-indicator-status,.cl-coin-detail,.cl-results-note,.cl-market-meta,.cl-tile-level,.cl-tile-meta,.cl-demo-guard,#aoInterpretation){color:#455675!important}
+html[data-cl-appearance=light] #clMultiChart{background:#f8faff;color:var(--cl-light-ink);border-color:var(--cl-light-edge)}
+html[data-cl-appearance=light] #clMultiChart .clmc-panel{background:#fff;border-color:var(--cl-light-edge)}
+html[data-cl-appearance=light] #clMultiChart :is(h2,.clmc-meta,.clmc-credit){color:#293952!important}
+html[data-cl-appearance=light] #clMultiChart .clmc-options{background:#fff;border-color:#aab8d0;color:#172137;box-shadow:0 10px 25px #1a23324a}
+html[data-cl-appearance=light] #clMultiChart .clmc-options button:is([aria-selected=true],:focus-visible,:hover){background:#eadaff!important;color:#432168!important}
+#clAppearanceQuick{flex:none;width:31px;height:34px;border:1px solid #55516c;border-radius:8px;background:#1b2131;color:#f7eefc;font-size:19px}

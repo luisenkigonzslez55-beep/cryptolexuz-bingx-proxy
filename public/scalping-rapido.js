@@ -1,3 +1,4 @@
+if(!window.CLComparisonPanel){
 /*
  CRYPTOLEXUZ PRO
  SCALPING RÁPIDO V5 COMPLETO
@@ -1471,3 +1472,5 @@
     init();
   }
 })();
+
+}

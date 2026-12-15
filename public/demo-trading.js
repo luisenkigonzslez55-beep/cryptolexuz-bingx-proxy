@@ -1,3 +1,4 @@
+if(!window.CLComparisonPanel){
 /* CRYPTOLEXUZ · Operaciones ficticias locales. No usa API ni envía órdenes. */
 (() => {
   'use strict';
@@ -509,3 +510,5 @@
   window.CryptolexuzDemoTrading = { open: openSheet, close: closeSheet, getMarkedPrice: () => state.point?.price ?? null, mode: 'local-paper', version: '3.0.0' };
   renderAccount(); updateEstimate();
 })();
+
+}

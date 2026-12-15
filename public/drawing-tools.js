@@ -28,12 +28,12 @@
 
   function readDrawings() {
     try {
-      const value = JSON.parse(localStorage.getItem(STORE) || "[]");
+      const value = JSON.parse(CLPanelPrefs.getItem(STORE) || "[]");
       return Array.isArray(value) ? value.filter(item => item && typeof item.id === "string" && typeof item.scope === "string") : [];
     } catch { return []; }
   }
   function saveDrawings() {
-    try { localStorage.setItem(STORE, JSON.stringify(drawings.slice(-500))); }
+    try { CLPanelPrefs.setItem(STORE, JSON.stringify(drawings.slice(-500))); }
     catch (error) { console.warn("Dibujos: no se pudieron guardar", error); }
   }
   function scopeKey() {
