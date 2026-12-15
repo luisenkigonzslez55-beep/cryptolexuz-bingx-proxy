@@ -175,10 +175,10 @@ body.cl-theme-open{overflow:hidden}
 html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-behavior:none}
 #chartSection.cl-chart-fullscreen{position:fixed!important;z-index:2147483000;inset:0;width:100%;height:100vh;height:100dvh;height:var(--cl-chart-viewport,100dvh);box-sizing:border-box;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#000!important;display:flex;flex-direction:column;overflow:hidden}
 #chartSection.cl-chart-fullscreen:fullscreen{width:100%;height:100%}
-#chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clChartTabs):not(#clGraphContent):not(#clSettingsOverlay),
+#chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clChartTabs):not(#clGraphContent):not(#clSettingsOverlay):not(#clMultiChart),
 #chartSection.cl-chart-fullscreen #clGraphContent>:not(#clChartViewport):where(:not(#clRangeQuickChoices):not(#clTrendChoices)),
 #chartSection.cl-chart-fullscreen .chart-heading small,
-#chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#refresh){display:none!important}
+#chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#refresh):not(#clMultiChartOpen){display:none!important}
 #chartSection.cl-chart-fullscreen #refresh{display:grid;width:32px;height:32px;font-size:18px}
 @media(max-width:360px){#chartSection.cl-chart-fullscreen :is(#refresh,#clChartSettings){width:28px;height:30px}}
 #chartSection.cl-chart-fullscreen .cl-chart-action-right{flex:0 0 auto}
@@ -290,7 +290,9 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=65.fresh-close1"></script>
+<script defer src="app.js?v=66.multichart"></script>
+<link rel="stylesheet" href="multichart.css?v=1">
+<script defer src="multichart.js?v=1"></script>
 <script defer src="demo-trading.js?v=8"></script>
 
 <script defer src="liquidity.js?v=25"></script>
@@ -491,7 +493,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
     <a id="clBingxHeatmapLink" href="https://bingx.com/es/perpetual/BTC-USDT" target="_blank" rel="noopener noreferrer" hidden aria-label="Mapa de calor de BTC en BingX, abre otra pestaña" title="BingX → Mapa de liquidaciones → Mapa de calor">Mapa de calor<span aria-hidden="true"> ↗</span></a>
     <button id="clSweepLevels" class="cl-chart-layer-toggle" type="button" aria-pressed="false">Niveles de barrido</button>
   </div>
-  <div class="cl-chart-action-right"><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
+  <div class="cl-chart-action-right"><button id="clMultiChartOpen" class="cl-chart-layer-toggle" type="button" aria-haspopup="dialog" aria-controls="clMultiChart" aria-expanded="false">Multigráfico</button><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
 <label id="clInternalIntervalField" hidden><select aria-label="Temporalidad" id="interval"><option value="1m">1 minuto</option><option value="3m">3 minutos</option><option value="5m">5 minutos</option><option value="15m" selected>15 minutos</option><option value="30m">30 minutos</option><option value="1h">1 hora</option><option value="2h">2 horas</option><option value="4h">4 horas</option><option value="6h">6 horas</option><option value="8h">8 horas</option><option value="12h">12 horas</option><option value="1d">1 día</option><option value="3d">3 días</option><option value="1w">1 semana</option><option value="1M">1 mes</option></select></label>
 <div id="clChartTabs" class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><div id="clInlineChartQuote" aria-label="Precio actual y variación"><strong id="price">—</strong><span id="change">—</span></div><button class="cl-chip" type="button" data-chart-view="info">Información</button><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
