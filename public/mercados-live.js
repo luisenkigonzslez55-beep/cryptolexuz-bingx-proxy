@@ -1,3 +1,4 @@
+if(!window.CLComparisonPanel){
 /*
  CRYPTOLEXUZ PRO
  MERCADOS LIVE V4
@@ -579,3 +580,5 @@
   }
 
 })();
+
+}

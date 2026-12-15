@@ -32,7 +32,7 @@
   const normalizeTrendLimit = value => Number.isFinite(Number(value)) && String(value ?? "").trim()
     ? Math.min(10, Math.max(1, Math.round(Number(value)))) : 2;
   let trendLimit = 2;
-  try { trendLimit = normalizeTrendLimit(localStorage.getItem(TREND_LIMIT_STORE)); } catch {}
+  try { trendLimit = normalizeTrendLimit(CLPanelPrefs.getItem(TREND_LIMIT_STORE)); } catch {}
 
   const COLORS = {
     bull: "#00f5a0",
@@ -81,7 +81,7 @@
   function load() {
     try {
       const saved = JSON.parse(
-        localStorage.getItem(STORE) || "[]"
+        CLPanelPrefs.getItem(STORE) || "[]"
       );
 
       if (Array.isArray(saved)) {
@@ -96,7 +96,7 @@
 
   function save() {
     try {
-      localStorage.setItem(
+      CLPanelPrefs.setItem(
         STORE,
         JSON.stringify([...enabled])
       );
@@ -1655,7 +1655,7 @@
       const next=normalizeTrendLimit(value);
       if(next===trendLimit)return trendLimit;
       trendLimit=next;
-      try { localStorage.setItem(TREND_LIMIT_STORE,String(trendLimit)); } catch {}
+      try { CLPanelPrefs.setItem(TREND_LIMIT_STORE,String(trendLimit)); } catch {}
       analyze();
       return trendLimit;
     },

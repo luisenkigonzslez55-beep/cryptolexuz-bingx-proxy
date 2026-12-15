@@ -16,10 +16,12 @@
 <meta name="twitter:title" content="CRYPTOLEXUZ | Plataforma de Trading">
 <meta name="twitter:description" content="Análisis de criptomonedas, gráficas, indicadores y mapa de liquidez.">
 <title>CRYPTOLEXUZ | Plataforma de Trading</title>
+<script src="pane-preview-context.js?v=20261215.panel1"></script>
 <script>
+  try { if(CLPanelPrefs.getItem("cryptolexuz-appearance-v1")==="light") document.documentElement.dataset.clAppearance="light"; } catch (_) {}
   // Restore the saved panel before the first paint of the page.
   try {
-    const screen = JSON.parse(sessionStorage.getItem("cryptolexuz-nav-v38") || "null")?.screen;
+    const screen = JSON.parse(CLPanelSession.getItem("cryptolexuz-nav-v38") || "null")?.screen;
     if (["markets","charts","scanner","results"].includes(screen) && screen !== "markets") {
       document.documentElement.setAttribute("data-cl-start-screen", screen);
     }
@@ -285,25 +287,25 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection #clChartPlotStack .cl-study-voice small{background:#14141ed9;color:#eee}
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
-<script defer src="fibonacci.js?v=18"></script>
-<script defer src="patterns.js?v=10.trend-lines-limit1"></script>
+<script defer src="fibonacci.js?v=20261215.panel1"></script>
+<script defer src="patterns.js?v=20261215.panel1"></script>
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=66.multichart"></script>
-<link rel="stylesheet" href="multichart.css?v=1">
-<script defer src="multichart.js?v=1"></script>
-<script defer src="demo-trading.js?v=8"></script>
+<script defer src="app.js?v=20261215.panel1"></script>
+<link rel="stylesheet" href="multichart.css?v=20261215.panel1">
+<script defer src="multichart.js?v=20261215.panel1"></script>
+<script defer src="demo-trading.js?v=20261215.panel1"></script>
 
-<script defer src="liquidity.js?v=25"></script>
-<script defer src="trade-plans.js?v=6"></script>
-<script defer src="scalping-rapido.js?v=6"></script>
-<script defer src="range-boxes.js?v=8.wick-rect1"></script>
+<script defer src="liquidity.js?v=20261215.panel1"></script>
+<script defer src="trade-plans.js?v=20261215.panel1"></script>
+<script defer src="scalping-rapido.js?v=20261215.panel1"></script>
+<script defer src="range-boxes.js?v=20261215.panel1"></script>
 <script defer src="sweep-levels.js?v=6"></script>
-<script defer src="volume-profile.js?v=7.indicator1"></script>
-<script defer src="drawing-tools.js?v=6"></script>
-<script defer src="mercado-pro.js?v=3"></script>
-<script defer src="mercados-live.js?v=4"></script>
+<script defer src="volume-profile.js?v=20261215.panel1"></script>
+<script defer src="drawing-tools.js?v=20261215.panel1"></script>
+<script defer src="mercado-pro.js?v=20261215.panel1"></script>
+<script defer src="mercados-live.js?v=20261215.panel1"></script>
 <style>
 /* In normal mode, the same selectors open a single compact row in flow. */
 #clChartInternalAssetField,.selectors-row:has(>#clChartInternalAssetField:only-child){display:none!important}
@@ -400,11 +402,15 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clTrendLimitGroup button:disabled{opacity:.45}
 #clTrendLimit{width:48px;font-size:13px}
 </style>
+<link rel="stylesheet" href="appearance.css?v=20261215.panel1">
+<script defer src="appearance.js?v=20261215.panel1"></script>
+<link rel="stylesheet" href="pane-preview.css?v=20261215.panel1">
 </head>
 <body>
-<header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><span id="connection" class="connection" role="status">● Conectando...</span></header>
+<header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><button id="clAppearanceQuick" type="button" aria-label="Cambiar a modo claro">☀</button><span id="connection" class="connection" role="status">● Conectando...</span></header>
 <aside id="sidebar" class="sidebar" aria-label="Herramientas">
 <div class="sidebar-head"><strong>Herramientas</strong><button id="menuClose" type="button" aria-label="Cerrar menú">✕</button></div>
+<div class="cl-appearance-choice" role="group" aria-label="Modo de la página"><span>Modo de la página</span><button type="button" data-cl-appearance-choice="dark" aria-pressed="true">Oscuro</button><button type="button" data-cl-appearance-choice="light" aria-pressed="false">Claro</button></div>
 <nav class="side-nav">
 <a href="#clScreenMarkets" data-screen="markets">📋 Mercados</a>
 <a href="#chartSection" data-screen="charts">📈 Gráficas</a>
@@ -414,6 +420,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <a href="#clScannerHost" data-screen="scanner">📡 Escáner</a>
 <a href="#clQuickScalp" data-screen="scanner">⚡ Scalping</a>
 <a href="#historySection" data-screen="results">📊 Resultados</a>
+
 <button id="clThemeOpen" class="cl-theme-nav" type="button">🎨 Personalización</button>
 </nav>
 <div id="patternStatus" role="status">Cargando patrones...</div>
@@ -496,6 +503,16 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
   <div class="cl-chart-action-right"><button id="clMultiChartOpen" class="cl-chart-layer-toggle" type="button" aria-haspopup="dialog" aria-controls="clMultiChart" aria-expanded="false">Multigráfico</button><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
 <label id="clInternalIntervalField" hidden><select aria-label="Temporalidad" id="interval"><option value="1m">1 minuto</option><option value="3m">3 minutos</option><option value="5m">5 minutos</option><option value="15m" selected>15 minutos</option><option value="30m">30 minutos</option><option value="1h">1 hora</option><option value="2h">2 horas</option><option value="4h">4 horas</option><option value="6h">6 horas</option><option value="8h">8 horas</option><option value="12h">12 horas</option><option value="1d">1 día</option><option value="3d">3 días</option><option value="1w">1 semana</option><option value="1M">1 mes</option></select></label>
+<script>
+  if(window.CLComparisonPanel){
+    let old={};try{old=JSON.parse(CLPanelSession.getItem('cryptolexuz-nav-v38')||'{}')||{};}catch{}
+    for(const [id,value] of [['symbol',old.symbol||CLComparisonPanel.symbol],['interval',old.interval||CLComparisonPanel.tf],['exchange',CLComparisonPanel.exchange],['market',CLComparisonPanel.market]]){
+      const select=document.getElementById(id);
+      if(select&&id==='exchange'&&value==='combined'&&!Array.from(select.options).some(o=>o.value===value))select.add(new Option('Combinado · 4 exchanges','combined'));
+      if(select&&value&&Array.from(select.options).some(o=>o.value===value))select.value=value;
+    }
+  }
+</script>
 <div id="clChartTabs" class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><div id="clInlineChartQuote" aria-label="Precio actual y variación"><strong id="price">—</strong><span id="change">—</span></div><button class="cl-chip" type="button" data-chart-view="info">Información</button><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
 <div id="clGraphContent">
 <div id="clTrendChoices" role="group" aria-label="Directrices y canales" hidden>
@@ -595,7 +612,7 @@ const assets=[
 ];
 const NAV_KEY="cryptolexuz-nav-v38";
 const VALID_TABS=["markets","charts","scanner","results"];
-const readNav=()=>{try{const v=JSON.parse(sessionStorage.getItem(NAV_KEY)||"null");return v&&typeof v==="object"?v:{};}catch{return {};}};
+const readNav=()=>{try{const v=JSON.parse(CLPanelSession.getItem(NAV_KEY)||"null");if(window.CLComparisonPanel)return {screen:"charts",symbol:v?.symbol||window.CLComparisonPanel.symbol,interval:v?.interval||window.CLComparisonPanel.tf};return v&&typeof v==="object"?v:{};}catch{return window.CLComparisonPanel?{screen:"charts"}:{};}};
 const previousNav=readNav();
 let screen=VALID_TABS.includes(previousNav.screen)?previousNav.screen:"markets",marketFilter="all",organizing=false,queued=false,chartResizeQueued=false;
 let navigationRestoring=true;
@@ -604,7 +621,7 @@ function saveNavigation(){
     if(navigationRestoring) return;
     const symbol=$("symbol")?.value||"BTC-USDT";
     const interval=$("interval")?.value||"15m";
-    sessionStorage.setItem(NAV_KEY,JSON.stringify({screen,symbol,interval,scrollY:window.scrollY||0}));
+    CLPanelSession.setItem(NAV_KEY,JSON.stringify({screen,symbol,interval,scrollY:window.scrollY||0}));
   }catch(e){console.warn("Guardar navegación:",e);}
 }
 function restoreNavigation(){
@@ -623,8 +640,8 @@ function restoreNavigation(){
 }
 
 let favorites=[];
-try{const f=JSON.parse(localStorage.getItem("cl-favorites")||"[]");if(Array.isArray(f))favorites=f.filter(x=>typeof x==="string");}catch{}
-function saveFavorites(){try{localStorage.setItem("cl-favorites",JSON.stringify(favorites));}catch{}}
+try{const f=JSON.parse(CLPanelPrefs.getItem("cl-favorites")||"[]");if(Array.isArray(f))favorites=f.filter(x=>typeof x==="string");}catch{}
+function saveFavorites(){try{CLPanelPrefs.setItem("cl-favorites",JSON.stringify(favorites));}catch{}}
 function refreshCharts(){if(chartResizeQueued)return;chartResizeQueued=true;requestAnimationFrame(()=>{chartResizeQueued=false;if(screen!=="charts"||$("clGraphContent")?.hidden)return;window.CryptolexuzChart?.resize?.();window.CryptolexuzRangeBoxes?.redraw?.();window.CryptolexuzFibonacci?.redraw?.();window.CryptolexuzVolumeProfile?.redraw?.();});}
 function setOpen(open){$("sidebar")?.classList.toggle("is-open",open);if($("menuBackdrop"))$("menuBackdrop").hidden=!open;$("menuToggle")?.setAttribute("aria-expanded",String(open));document.body.classList.toggle("menu-open",open);}
 function activateTab(tab,target,restoring=false){
@@ -679,8 +696,8 @@ const availableIndicators=new Set(["MA","EMA","VOL","RSI","ADX","AO","FVG","IFVG
 const cloneLines=lines=>lines.map(x=>({...x}));
 function normalizeLines(lines,fallback){if(!Array.isArray(lines)||!lines.length)return cloneLines(fallback);return lines.slice(0,12).map(line=>({period:Math.max(1,Math.min(1000,Math.round(Number(line.period)||21))),color:/^#[0-9a-f]{6}$/i.test(line.color)?line.color:"#bb52ff",width:Math.max(1,Math.min(5,Number(line.width)||2)),enabled:line.enabled!==false}));}
 let prefs={maLines:cloneLines(defaultMA),emaLines:cloneLines(defaultEMA),height:360,options:{countdown:true,multiperiod:true,bidask:false,showExtremes:true},indicators:{MA:true,EMA:true,VOL:true,RSI:true,ADX:false,AO:false,FVG:true,IFVG:false}};
-try{const saved=JSON.parse(localStorage.getItem(SETTINGS_KEY)||"null");if(saved&&typeof saved==="object"&&!Array.isArray(saved)){const legacy=Array.isArray(saved.lines)?saved.lines:[];const ma=Array.isArray(saved.maLines)?saved.maLines:legacy.filter(x=>Number(x.period)!==21);const ema=Array.isArray(saved.emaLines)?saved.emaLines:legacy.filter(x=>Number(x.period)===21);prefs={...prefs,...saved,maLines:normalizeLines(ma,defaultMA),emaLines:normalizeLines(ema,defaultEMA),options:{...prefs.options,...(saved.options||{})},indicators:{...prefs.indicators,...(saved.indicators||{})}};}}catch(e){console.warn("Configuración anterior:",e);}
-function persist(){try{const current=JSON.parse(localStorage.getItem(SETTINGS_KEY)||"null")||{};prefs.options={...current.options,...prefs.options,showExtremes:current.options?.showExtremes??prefs.options.showExtremes??true};localStorage.setItem(SETTINGS_KEY,JSON.stringify(prefs));}catch(e){console.warn("Guardar ajustes:",e);}}
+try{const saved=JSON.parse(CLPanelPrefs.getItem(SETTINGS_KEY)||"null");if(saved&&typeof saved==="object"&&!Array.isArray(saved)){const legacy=Array.isArray(saved.lines)?saved.lines:[];const ma=Array.isArray(saved.maLines)?saved.maLines:legacy.filter(x=>Number(x.period)!==21);const ema=Array.isArray(saved.emaLines)?saved.emaLines:legacy.filter(x=>Number(x.period)===21);prefs={...prefs,...saved,maLines:normalizeLines(ma,defaultMA),emaLines:normalizeLines(ema,defaultEMA),options:{...prefs.options,...(saved.options||{})},indicators:{...prefs.indicators,...(saved.indicators||{})}};}}catch(e){console.warn("Configuración anterior:",e);}
+function persist(){try{const current=JSON.parse(CLPanelPrefs.getItem(SETTINGS_KEY)||"null")||{};prefs.options={...current.options,...prefs.options,showExtremes:current.options?.showExtremes??prefs.options.showExtremes??true};CLPanelPrefs.setItem(SETTINGS_KEY,JSON.stringify(prefs));}catch(e){console.warn("Guardar ajustes:",e);}}
 function notify(){window.dispatchEvent(new CustomEvent("cryptolexuz:indicator-settings-change",{detail:{settings:prefs}}));}
 function syncIndicatorButtons(){const map={rsi:"RSI",adx:"ADX",ao:"AO",fvg:"FVG",ifvg:"IFVG",liquidity:"liquidity",sweeps:"sweeps",support:"support",resistance:"resistance"};qa("[data-indicator]").forEach(b=>{const id=b.dataset.indicator;let active;if(/^ma\d+$/.test(id))active=prefs.maLines.some(x=>Number(x.period)===Number(id.slice(2))&&x.enabled);else if(/^ema\d+$/.test(id))active=prefs.emaLines.some(x=>Number(x.period)===Number(id.slice(3))&&x.enabled);else{const key=map[id];if(!key||typeof prefs.indicators[key]!=="boolean")return;active=prefs.indicators[key];}b.classList.toggle("active",!!active);b.setAttribute("aria-pressed",String(!!active));});}
 function syncPanels(){for(const [name,id] of [["RSI","rsiSection"],["ADX","adxSection"],["AO","aoSection"]])if($(id))$(id).hidden=!Boolean(prefs.indicators[name]);const volume=$("volumeChart")?.closest(".volume-section");if(volume)volume.hidden=prefs.indicators.VOL===false;syncIndicatorButtons();refreshCharts();}
@@ -708,8 +725,8 @@ function openSettings(page="main"){if(!overlay||!content)return;backToIndicatorL
 function closeSettings(){backToIndicatorList=null;if(overlay)overlay.hidden=true;parkChartControls();document.body.classList.remove("cl-settings-open");persist();notify();if(lastFocus&&typeof lastFocus.focus==="function")lastFocus.focus({preventScroll:true});lastFocus=null;requestAnimationFrame(()=>requestAnimationFrame(()=>window.CryptolexuzChart?.resize?.()));}
 function settingsMain(){content.append(el("h2","Configuración del gráfico"));const grid=el("div");grid.className="cl-settings-grid";for(const [name,icon,page] of [["Indicadores","▧","indicators"],["Patrones automáticos","⌁","patterns"],["Dibujo","✎","drawing"],["Interfaz","⚙","interface"],["Guía de velas","▣","guide"]]){const tile=button(name,()=>openSettings(page),"cl-settings-tile");tile.prepend(el("span",icon));grid.append(tile);}content.append(grid,el("h3","Visualización del gráfico"));const visual=el("div");visual.id="clChartVisualSettings";content.append(visual);mountChartControls();for(const [name,key] of [["Cuenta regresiva","countdown"],["Cambios multiperíodo","multiperiod"],["Precios de compra y venta","bidask"]])content.append(checkbox(name,Boolean(prefs.options[key]),value=>{prefs.options[key]=value;persist();notify();}));content.append(el("h3","Altura de la gráfica"));const range=el("input");range.type="range";range.min="240";range.max="600";range.step="20";range.value=prefs.height;range.style.width="100%";const heightText=el("p",String(prefs.height)+" px");heightText.className="cl-settings-hint";range.addEventListener("input",()=>heightText.textContent=range.value+" px");range.addEventListener("change",()=>{prefs.height=Number(range.value);if($("chart"))$("chart").style.height=prefs.height+"px";persist();notify();refreshCharts();});content.append(range,heightText,button("Guardar",closeSettings,"cl-settings-save"));}
 function settingsIndicators(){content.append(el("h2","Indicadores"),el("p","Desmarca En barra para ocultar y apagar el indicador. Si lo vuelves a mostrar, solo regresa el botón. Usa el asa para ordenar o el engrane para configurar."));content.append(checkbox("Mostrar la fila de indicadores",rowVisible("indicators"),value=>setRowVisible("indicators",value)));renderOrderControls("indicators");}
-function orderStore(){try{return JSON.parse(localStorage.getItem("cryptolexuz-control-order-v1")||"{}")||{};}catch{return {};}}
-function saveOrderStore(value){try{localStorage.setItem("cryptolexuz-control-order-v1",JSON.stringify(value));}catch(e){console.warn("Orden de controles:",e);}}
+function orderStore(){try{return JSON.parse(CLPanelPrefs.getItem("cryptolexuz-control-order-v1")||"{}")||{};}catch{return {};}}
+function saveOrderStore(value){try{CLPanelPrefs.setItem("cryptolexuz-control-order-v1",JSON.stringify(value));}catch(e){console.warn("Orden de controles:",e);}}
 function beginOrderDrag(event,row,wrap,save){if(event.button!==undefined&&event.button!==0)return;event.preventDefault();activeOrderDrag={pointerId:event.pointerId,row,wrap,save};row.classList.add("is-dragging");try{event.currentTarget.setPointerCapture?.(event.pointerId);}catch{}}
 function moveOrderDrag(event){const drag=activeOrderDrag;if(!drag||event.pointerId!==drag.pointerId)return;event.preventDefault();const siblings=[...drag.wrap.children].filter(item=>item!==drag.row);for(const sibling of siblings){const bounds=sibling.getBoundingClientRect();if(event.clientY<bounds.top+bounds.height/2){drag.wrap.insertBefore(drag.row,sibling);return;}}if(siblings.length)drag.wrap.append(drag.row);}
 function finishOrderDrag(event){const drag=activeOrderDrag;if(!drag||event.pointerId!==drag.pointerId)return;activeOrderDrag=null;drag.row.classList.remove("is-dragging");drag.save();}
@@ -1103,7 +1120,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   function close(){const o=$("clThemeOverlay");if(o)o.hidden=true;document.body.classList.remove("cl-theme-open");if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true});}
   function open(){lastFocus=document.activeElement;const o=$("clThemeOverlay");if(!o)return;o.hidden=false;document.body.classList.add("cl-theme-open");setHex(current);$("clThemeClose")?.focus();document.getElementById("sidebar")?.classList.remove("is-open");const backdrop=$("menuBackdrop");if(backdrop)backdrop.hidden=true;document.body.classList.remove("menu-open");$("menuToggle")?.setAttribute("aria-expanded","false");}
   function init(){
-    try{const stored=localStorage.getItem(KEY);if(stored&&hexOK(stored))saved=stored;}catch(e){console.warn("Tema:",e);}
+    try{const stored=CLPanelPrefs.getItem(KEY);if(stored&&hexOK(stored))saved=stored;}catch(e){console.warn("Tema:",e);}
     current=saved;setHex(saved);
     $("clThemeOpen")?.addEventListener("click",open);
     $("clThemeClose")?.addEventListener("click",()=>{setHex(saved);close();});
@@ -1114,7 +1131,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     $("clThemeHex")?.addEventListener("change",e=>{const x=e.target.value.trim();if(hexOK(x))setHex(x);else syncUI();});
     $("clThemeNative")?.addEventListener("input",e=>setHex(e.target.value));
     $("clThemeReset")?.addEventListener("click",()=>{setHex(ORIGINAL);$("clThemeStatus").textContent="Color original listo. Pulsa Guardar color para conservarlo.";});
-    $("clThemeSave")?.addEventListener("click",()=>{saved=current;try{localStorage.setItem(KEY,saved);$("clThemeStatus").textContent="Color guardado en este dispositivo.";}catch(e){$("clThemeStatus").textContent="No se pudo guardar en este navegador.";}close();});
+    $("clThemeSave")?.addEventListener("click",()=>{saved=current;try{CLPanelPrefs.setItem(KEY,saved);$("clThemeStatus").textContent="Color guardado en este dispositivo.";}catch(e){$("clThemeStatus").textContent="No se pudo guardar en este navegador.";}close();});
     // Refresca el posicionamiento de los controles si el móvil cambia de tamaño.
     window.addEventListener("resize",()=>{if(!$("clThemeOverlay")?.hidden)syncUI();});
   }
@@ -1136,10 +1153,10 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   let reloadSnapshot = null;
   if (resumeToken) {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(fullscreenReloadKey) || 'null');
+      const saved = JSON.parse(CLPanelSession.getItem(fullscreenReloadKey) || 'null');
       if (saved?.token === resumeToken && Date.now() - Number(saved.token) < 120000 && Date.now() >= Number(saved.token)) {
         reloadSnapshot = saved;
-        sessionStorage.removeItem(fullscreenReloadKey);
+        CLPanelSession.removeItem(fullscreenReloadKey);
       }
     } catch {}
     const clean = new URL(location.href);
@@ -1200,9 +1217,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     assetList?.style.setProperty('--cl-asset-bg',value);
     assetList?.style.setProperty('--cl-asset-fg',.2126*r+.7152*g+.0722*b > .179 ? '#000' : '#fff');
     if (assetColor) assetColor.value = value;
-    if (save) try {localStorage.setItem(assetColorKey,value);} catch {}
+    if (save) try {CLPanelPrefs.setItem(assetColorKey,value);} catch {}
   }
-  try {applyAssetColor(localStorage.getItem(assetColorKey) || '#000000');} catch {applyAssetColor('#000000');}
+  try {applyAssetColor(CLPanelPrefs.getItem(assetColorKey) || '#000000');} catch {applyAssetColor('#000000');}
   assetColor?.addEventListener('input',() => applyAssetColor(assetColor.value,true));
   document.getElementById('clFullscreenAssetColorReset')?.addEventListener('click',() => applyAssetColor('#000000',true));
   function closeAssetPicker(focus = false) {
@@ -1400,6 +1417,30 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     window.addEventListener('cryptolexuz:candles-updated',restoreRange);
   }
   restoreFullscreenReload();
+  if(window.CLComparisonPanel){
+    enter(false);
+    if(settingsOverlay&&settingsHome)root.append(settingsOverlay);
+    if(settingsOverlay&&!settingsOverlay.hidden)settingsOverlay.hidden=true;
+    const gear=document.getElementById('clChartSettings');
+    if(gear){gear.textContent='⚙ Ajustes';document.getElementById('clFullscreenIndicators')?.after(gear);}
+    const more=document.createElement('button');more.type='button';more.id='clPaneMore';more.textContent='Más';more.setAttribute('aria-expanded','false');
+    gear?.after(more);
+    for(const id of ['clFullscreenPatterns','clTrendButton','clRangeBoxesIndicator','clVolumeProfileIndicator','clSweepLevels','clBingxHeatmapLink']){
+      document.getElementById(id)?.classList.add('cl-pane-secondary');
+    }
+    more.addEventListener('click',()=>{const n=root.classList.toggle('cl-pane-more');more.setAttribute('aria-expanded',String(n));resize();});
+    const paneTitles={NCCOGOLD2USD:'Oro',NCCO1OILWTI2USD:'Petróleo WTI',NCSKTSLA2USD:'Tesla',NCSKNVDA2USD:'NVIDIA',NCSKSPCX2USD:'SPCX',NCSKANTHROPIC2USD:'Anthropic',NCSKDELL2USD:'Dell',NCSISP5002USD:'S&P 500'};
+    const updateTitle=()=>{
+      const s=document.getElementById('symbol')?.value||'',t=document.getElementById('interval')?.value||'';
+      const label=paneTitles[s.split('-')[0]]||s;
+      const h=document.getElementById('chartTitle');if(h&&h.textContent!==label+' · '+t)h.textContent=label+' · '+t;
+      if(assetPicker&&assetPicker.textContent!==label)assetPicker.textContent=label;
+    };
+    const headerTitle=document.getElementById('chartTitle');
+    if(headerTitle)new MutationObserver(updateTitle).observe(headerTitle,{childList:true});
+    window.addEventListener('cryptolexuz:candles-updated',updateTitle);updateTitle();
+    new ResizeObserver(()=>resize()).observe(root);
+  }
   refreshButton?.addEventListener('click',event=>{
     if(!active)return;
     event.preventDefault();event.stopImmediatePropagation();
@@ -1407,8 +1448,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     const selection=Object.fromEntries(selectionIds.map(id=>[id,document.getElementById(id)?.value||'']));
     const rows=window.CryptolexuzChart?.getRows?.()||[];
     try {
-      sessionStorage.setItem('cryptolexuz-nav-v38',JSON.stringify({screen:'charts',symbol:selection.symbol,interval:selection.interval,scrollY:0}));
-      sessionStorage.setItem(fullscreenReloadKey,JSON.stringify({token,selection,range:range(),lastTime:rows.at(-1)?.time,rowCount:rows.length,scroll:stack?.scrollTop||0}));
+      CLPanelSession.setItem('cryptolexuz-nav-v38',JSON.stringify({screen:'charts',symbol:selection.symbol,interval:selection.interval,scrollY:0}));
+      CLPanelSession.setItem(fullscreenReloadKey,JSON.stringify({token,selection,range:range(),lastTime:rows.at(-1)?.time,rowCount:rows.length,scroll:stack?.scrollTop||0}));
     } catch {}
     const reloadURL=new URL(location.href);
     reloadURL.searchParams.set('_cl_refresh',token);

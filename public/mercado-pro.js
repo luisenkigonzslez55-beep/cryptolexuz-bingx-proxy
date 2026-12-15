@@ -1,3 +1,4 @@
+if(!window.CLComparisonPanel){
 /*
  CRYPTOLEXUZ PRO — MERCADO PRO V3
  Tendencia, Volume Profile estimado y mapa de profundidad.
@@ -1676,3 +1677,5 @@
     init();
   }
 })();
+
+}

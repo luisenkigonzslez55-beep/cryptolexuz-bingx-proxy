@@ -25,7 +25,7 @@
   const depthKey=s=>['bybit',s.market,s.symbol].join('|');
   const bybitSupported=s=>!special(s.symbol)&&/^[A-Z0-9]+-USDT$/.test(s.symbol);
   function getChart(){const obj=window.CryptolexuzChart;const chart=obj?.chart||obj?.chartApi||window.clChart,candle=obj?.candle||obj?.candleSeries;return chart&&candle&&typeof candle.priceToCoordinate==='function'?{chart,candle}:null;}
-  function settingsEnabled(){try{return JSON.parse(localStorage.getItem('cryptolexuz-chart-settings-v1')||'null')?.indicators?.liquidity===true;}catch{return false;}}
+  function settingsEnabled(){try{return JSON.parse(CLPanelPrefs.getItem('cryptolexuz-chart-settings-v1')||'null')?.indicators?.liquidity===true;}catch{return false;}}
   function setStatus(message,failed=false){const e=$('clLiquidityOverlayStatus');if(e){e.textContent=message;e.style.color=failed?'#ff8398':'#b4c5e7';}}
   function styles(){if($('clLiquidityV25Styles'))return;const e=node('style');e.id='clLiquidityV25Styles';e.textContent=`
     #priceChartArea{position:relative!important;isolation:isolate}

@@ -1,0 +1,22 @@
+html[data-cl-compare-panel] :is(.app-header,.cl-bottom-nav,#sidebar,#menuBackdrop,#clMultiChartOpen,#clChartTabs){display:none!important}
+html[data-cl-compare-panel] .app-container{padding:0!important;margin:0!important}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen{padding:0;border:0}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen .chart-heading{padding:4px 6px;min-height:23px}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #chartTitle{font-size:13px;line-height:1}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionBar{min-width:0;padding:2px 3px;min-height:26px;}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLeft{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clAssetPickerWrap{order:-4}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen .cl-timeframe-picker{order:-3}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clFullscreenIndicators{order:-2}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartSettings{order:-1}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLeft button{font-size:10px;min-height:23px;height:auto;padding:4px}
+html[data-cl-compare-panel] #clChartActionsLeft #clChartSettings{width:auto;border-radius:7px;white-space:nowrap;}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #chart{min-height:95px}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartPlotStack>*{scroll-margin-top:4px}
+html[data-cl-compare-panel] #clChartAttribution{font-size:9px}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clPaneMore{order:0}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen:not(.cl-pane-more) #clChartActionsLeft>.cl-pane-secondary{display:none!important}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLeft .cl-trade-mini-toggle{order:1}
+html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionBar{overflow:visible}
+html[data-cl-compare-panel] #clChartActionsLeft #clPaneMore{border:1px solid #54446d;border-radius:8px;background:#191625;color:#f5edff}
+html[data-cl-compare-panel] #clChartActionsLeft #clPaneMore[aria-expanded=true]{background:#48216c}

@@ -124,7 +124,7 @@
   function readJSON(key) {
     try {
       const raw =
-        localStorage.getItem(key);
+        CLPanelPrefs.getItem(key);
 
       if (raw === null) {
         return null;
@@ -208,7 +208,7 @@
 
   function saveSettings() {
     try {
-      localStorage.setItem(
+      CLPanelPrefs.setItem(
         KEY,
         JSON.stringify(settings)
       );
