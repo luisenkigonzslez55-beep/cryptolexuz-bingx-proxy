@@ -1819,8 +1819,8 @@
     return best;
   }
 
-  function pivotZones(resistance = false) {
-    const data = closedRows().slice(-Math.max(120, config.autoLookback * 2));
+  function pivotZones(resistance = false, candles = closedRows()) {
+    const data = candles.slice(-Math.max(120, config.autoLookback * 2));
     if (data.length < 20) return [];
     const magnitude = data.at(-1).close;
     const current = resistance ? -magnitude : magnitude;
@@ -2977,6 +2977,12 @@
       if (!input || input.checked === Boolean(active)) return;
       input.checked = Boolean(active);
       input.dispatchEvent(new Event("change"));
+    },
+
+    getComparisonWicks: (candles, tf, side) => {
+      const seconds=TF[tf]||60, end=now()-2;
+      const closed=candles.filter(c=>c.time+seconds<=end);
+      return pivotZones(side==="resistance",closed);
     },
 
     getConfig: () =>

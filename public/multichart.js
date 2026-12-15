@@ -23,12 +23,28 @@
   if(typeof state!=='object'||Array.isArray(state))state={};
   state.count=state.count===2?2:4;
   state.configs=Array.isArray(state.configs)?state.configs.slice(0,4):[];
-  state.studies={EMA:true,MA:true,VOL:true,RSI:false,...state.studies};
-  for(const [key,name] of [['EMA','EMA'],['MA','Medias (MA)'],['VOL','Volumen'],['RSI','RSI']]){
-    const control=btn(name);control.setAttribute('aria-pressed',String(Boolean(state.studies[key])));studyBar.append(control);
-    control.addEventListener('click',()=>{state.studies[key]=!state.studies[key];control.setAttribute('aria-pressed',String(state.studies[key]));save();panels.forEach(renderStudies);});
+  let studies={};
+  const names=[['EMA','EMA'],['MA','Medias (MA)'],['VOL','Volumen'],['RSI','RSI'],['support','Soportes'],['resistance','Resistencias'],['graySupport','Cajas grises · soporte'],['grayResistance','Cajas grises · resistencia']];
+  const studyControls=new Map();
+  function syncStudies(){
+    const prefs=window.CryptolexuzApp?.getComparisonSettings?.()||{};
+    const boxes=window.CryptolexuzRangeBoxes?.getConfig?.()||{};
+    studies={...prefs,graySupport:boxes.enabled&&boxes.supportZones,grayResistance:boxes.enabled&&boxes.resistanceZones,extend:boxes.extendRight};
+    for(const [key,control] of studyControls)control.setAttribute('aria-pressed',String(Boolean(studies[key])));
   }
-  studyButton.addEventListener('click',()=>{closeMenu();studyBar.hidden=!studyBar.hidden;studyButton.setAttribute('aria-expanded',String(!studyBar.hidden));});
+  for(const [key,name] of names){
+    const control=btn(name);studyControls.set(key,control);studyBar.append(control);
+    control.addEventListener('click',()=>{
+      syncStudies();const next=!studies[key];
+      if(key.startsWith('gray')){
+        const boxes=window.CryptolexuzRangeBoxes;
+        if(next)boxes?.setEnabled(true);
+        boxes?.setLayer(key==='graySupport'?'supportZones':'resistanceZones',next);
+      }else window.CryptolexuzApp.setIndicator(key,next);
+      syncStudies();panels.forEach(renderStudies);
+    });
+  }
+  studyButton.addEventListener('click',()=>{closeMenu();syncStudies();studyBar.hidden=!studyBar.hidden;studyButton.setAttribute('aria-expanded',String(!studyBar.hidden));});
   const save=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(state));}catch{}};
   const assets=()=>Array.from(document.getElementById('symbol')?.options||[],x=>[x.value,x.textContent.trim()]).filter(x=>x[0]);
   function config(i,options){
@@ -88,12 +104,22 @@
     return {layout:{background:{color:light?'#ffffff':'#101426'},textColor:light?'#364258':'#d1cee0',fontSize:10,attributionLogo:false},
       grid:{vertLines:{color:grid},horzLines:{color:grid}},rightPriceScale:{borderColor},timeScale:{borderColor}};
   }
-  window.addEventListener('cryptolexuz:appearance',()=>panels.forEach(p=>p.chart.applyOptions(chartPalette())));
+  window.addEventListener('cryptolexuz:appearance',()=>panels.forEach(p=>{p.chart.applyOptions(chartPalette());scheduleWicks(p);}));
   const formatter=new Intl.NumberFormat('es-MX',{maximumSignificantDigits:8});
   function renderStudies(p){
     if(p.dead||!p.rows)return;
-    const wanted=state.studies;
-    const specs=window.CryptolexuzApp.comparisonStudies?.(p.rows,wanted)||[];
+    const wanted=studies;
+    const all=window.CryptolexuzApp.comparisonStudies?.(p.rows,wanted,p.cfg.tf)||[];
+    const specs=all.filter(x=>x.type!=='level');
+    const levels=all.filter(x=>x.type==='level');
+    const signature=JSON.stringify(levels);
+    if(signature!==p.levelSig){
+      p.levelSig=signature;for(const line of p.levelLines)p.series.removePriceLine(line);
+      p.levelLines=levels.map(z=>p.series.createPriceLine({price:z.price,color:z.color,lineWidth:1,lineStyle:2,axisLabelVisible:false}));
+    }
+    const boxes=window.CryptolexuzRangeBoxes;
+    p.boxes=[...(wanted.graySupport?boxes?.getComparisonWicks?.(p.rows,p.cfg.tf,'support')||[]:[]),...(wanted.grayResistance?boxes?.getComparisonWicks?.(p.rows,p.cfg.tf,'resistance')||[]:[])];
+    scheduleWicks(p);
     const ids=new Set(specs.map(x=>x.id));
     for(const [id,series] of p.studies)if(!ids.has(id)){p.chart.removeSeries(series);p.studies.delete(id);}
     p.chart.priceScale('right').applyOptions({scaleMargins:{top:.1,bottom:wanted.VOL||wanted.RSI?(wanted.VOL&&wanted.RSI ? .42 : .26):.12}});
@@ -109,6 +135,29 @@
       if(spec.pane==='rsi')series.priceScale().applyOptions({scaleMargins:{top:.79,bottom:.02}});
       series.setData(spec.data);
     }
+  }
+  function scheduleWicks(p){
+    if(p.dead||p.drawQueued)return;p.drawQueued=true;
+    requestAnimationFrame(()=>{
+      p.drawQueued=false;if(p.dead)return;
+      const {canvas,plot,chart,series}=p, w=plot.clientWidth,h=plot.clientHeight;
+      if(!w||!h)return;
+      const d=Math.min(window.devicePixelRatio||1,2);
+      if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);}
+      const ctx=canvas.getContext('2d');if(!ctx)return;
+      ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
+      const scale=chart.timeScale(),right=scale.width();
+      ctx.save();ctx.beginPath();ctx.rect(0,0,right,h);ctx.clip();
+      const dark=document.documentElement.dataset.clAppearance!=='light';
+      ctx.strokeStyle=dark?'#c4c9d4a6':'#526078aa';ctx.fillStyle=dark?'#afb4be31':'#78839a36';
+      for(const z of p.boxes||[]){
+        const x=scale.timeToCoordinate(z.start),end=studies.extend?right:scale.timeToCoordinate(z.end),a=series.priceToCoordinate(z.high),b=series.priceToCoordinate(z.low);
+        if([x,end,a,b].some(y=>y===null||!Number.isFinite(y)))continue;
+        const tw=Math.max(3,end-x),th=Math.max(1,b-a);
+        ctx.fillRect(x,a,tw,th);ctx.strokeRect(x,a,tw,th);
+      }
+      ctx.restore();
+    });
   }
   async function refresh(p,reset=false){
     if(!dialog.open||p.dead||(!reset&&p.pending))return;
@@ -136,7 +185,7 @@
     const symbol=select(options,cfg.symbol,'Activo del cuadro '+(i+1));
     const tf=select(frames.map(x=>[x,x]),cfg.tf,'Temporalidad del cuadro '+(i+1));
     const meta=el('div','clmc-meta'),label=el('span'),price=el('strong');
-    const plot=el('div','clmc-plot');
+    const plot=el('div','clmc-plot'),canvas=el('canvas','clmc-wicks');canvas.setAttribute('aria-hidden','true');
     controls.append(symbol,tf);meta.append(label,price);card.append(controls,meta,plot);grid.append(card);
     const chart=window.LightweightCharts.createChart(plot,{
       width:Math.max(1,plot.clientWidth),height:Math.max(1,plot.clientHeight),
@@ -146,8 +195,10 @@
       handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false}
     });
     const series=chart.addCandlestickSeries({upColor:'#10dbaa',downColor:'#ff577d',wickUpColor:'#10dbaa',wickDownColor:'#ff577d',borderVisible:false,lastValueVisible:false,priceLineVisible:false});
-    const p={cfg,card,chart,series,label,price,seq:0,initial:true,studies:new Map()};
-    if(window.ResizeObserver){p.observer=new ResizeObserver(()=>{if(!p.dead&&plot.clientWidth&&plot.clientHeight)chart.resize(plot.clientWidth,plot.clientHeight);});p.observer.observe(plot);}
+    const p={cfg,card,chart,series,label,price,plot,canvas,seq:0,initial:true,studies:new Map(),levelLines:[]};
+    plot.append(canvas);chart.timeScale().subscribeVisibleLogicalRangeChange(()=>scheduleWicks(p));
+    for(const name of ['pointermove','wheel'])plot.addEventListener(name,()=>scheduleWicks(p),{passive:true});
+    if(window.ResizeObserver){p.observer=new ResizeObserver(()=>{if(!p.dead&&plot.clientWidth&&plot.clientHeight){chart.resize(plot.clientWidth,plot.clientHeight);scheduleWicks(p);}});p.observer.observe(plot);}
     const changed=()=>{cfg.symbol=symbol.value;cfg.tf=tf.value;save();refresh(p,true);};
     symbol.addEventListener('change',changed);tf.addEventListener('change',changed);
     panels.push(p);refresh(p,true);
@@ -169,7 +220,7 @@
   dialog.addEventListener('close',()=>{clearInterval(timer);closeMenu();removePanels();openButton.setAttribute('aria-expanded','false');if(openButton.offsetWidth)openButton.focus();});
   openButton.addEventListener('click',()=>{
     if(dialog.open||!window.LightweightCharts||!window.CryptolexuzApp?.loadComparisonCandles)return;
-    source=window.CryptolexuzApp.getSelection();
+    source=window.CryptolexuzApp.getSelection();syncStudies();
     dialog.showModal();openButton.setAttribute('aria-expanded','true');layout(state.count);
     timer=setInterval(()=>{if(dialog.open&&!document.hidden)panels.forEach(p=>refresh(p));},15000);
   });

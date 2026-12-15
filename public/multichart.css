@@ -27,3 +27,4 @@
 #clMultiChart .clmc-options button:is([aria-selected="true"],:focus-visible,:hover){background:#3e2958;color:#fff}
 #clMultiChart .clmc-studies{display:flex;gap:5px;flex-wrap:wrap;padding:4px;border:1px solid #514867;border-radius:8px}
 #clMultiChart .clmc-studies[hidden]{display:none!important}
+#clMultiChart .clmc-wicks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
