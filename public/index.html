@@ -350,10 +350,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection.cl-chart-fullscreen #clChartTabs>#clChartFullscreen{width:31px;height:26px}
 </style>
 <style>
-#chartSection:not(.cl-chart-fullscreen):not(:has([data-chart-view="graph"].active)) #clSweepLevels,#clBingxHeatmapLink[hidden],#chartSection:not(.cl-chart-fullscreen):not(:has([data-chart-view="graph"].active)) #clBingxHeatmapLink{display:none!important}
-#clBingxHeatmapLink{order:4;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:32px;padding:0 5px;border:1px solid #54446d;border-radius:8px;background:#191625;color:#f5edff;font-size:10px;line-height:1;text-decoration:none;white-space:nowrap}
-#clBingxHeatmapLink:focus-visible{outline:2px solid #fff;outline-offset:2px}
-#clBingxHeatmapLink span{margin-left:2px}
+#chartSection:not(.cl-chart-fullscreen):not(:has([data-chart-view="graph"].active)) #clSweepLevels{display:none!important}
 @media(max-width:430px){#chartSection:not(.cl-chart-fullscreen) #clChartActionsLeft{flex-wrap:wrap}}
 </style>
 <style>
@@ -501,7 +498,6 @@ html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLef
     <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
     <button id="clRangeBoxesIndicator" class="cl-chart-layer-toggle" type="button" aria-expanded="false" aria-controls="clRangeQuickChoices" aria-pressed="false" disabled>Cajas de rangos</button>
 <button id="clVolumeProfileIndicator" class="cl-chart-layer-toggle" type="button" aria-pressed="false" disabled>Perfil de volumen</button>
-    <a id="clBingxHeatmapLink" href="https://bingx.com/es/perpetual/BTC-USDT" target="_blank" rel="noopener noreferrer" hidden aria-label="Mapa de calor de BTC en BingX, abre otra pestaña" title="BingX → Mapa de liquidaciones → Mapa de calor">Mapa de calor<span aria-hidden="true"> ↗</span></a>
     <button id="clSweepLevels" class="cl-chart-layer-toggle" type="button" aria-pressed="false">Niveles de barrido</button>
   </div>
   <div class="cl-chart-action-right"><button id="clMultiChartOpen" class="cl-chart-layer-toggle" type="button" aria-haspopup="dialog" aria-controls="clMultiChart" aria-expanded="false">Multigráfico</button><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
@@ -1431,7 +1427,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     gear?.after(more);
     const paneJump = document.getElementById('clFullscreenPanelJump');
     if (paneJump) more.after(paneJump);
-    for(const id of ['clFullscreenPanelJump','clFullscreenPatterns','clTrendButton','clRangeBoxesIndicator','clVolumeProfileIndicator','clSweepLevels','clBingxHeatmapLink']){
+    for(const id of ['clFullscreenPanelJump','clFullscreenPatterns','clTrendButton','clRangeBoxesIndicator','clVolumeProfileIndicator','clSweepLevels']){
       document.getElementById(id)?.classList.add('cl-pane-secondary');
     }
     more.addEventListener('click',()=>{const n=root.classList.toggle('cl-pane-more');more.setAttribute('aria-expanded',String(n));resize();});
@@ -1507,18 +1503,6 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     previous=null;delete price.dataset.move;
   },true);
   render();
-})();
-</script>
-<script>
-(() => {
-  const link=document.getElementById('clBingxHeatmapLink');
-  const sync=()=>{
-    const s=window.CryptolexuzChart?.getSelection?.();
-    link.hidden=s?.symbol!=='BTC-USDT'||s?.market!=='perpetual';
-  };
-  for(const id of ['symbol','market','exchange'])document.getElementById(id)?.addEventListener('change',sync);
-  window.addEventListener('cryptolexuz:chart-ready',sync);
-  sync();
 })();
 </script>
 <script>
