@@ -51,6 +51,7 @@
     impulses: "Ondas 1 · 2 · 3",
     abc: "Corrección ABC",
     abcde: "Triángulo ABCDE",
+    triangleprojection: "Proyección Macumba",
     zigzag: "Zig-Zag",
     flat: "Plana / Flat",
     diagonal: "Diagonal",
@@ -724,6 +725,99 @@
     }
   }
 
+
+  // Educational scenario only. Never add projected anchors to findings/signals.
+  function estimateTriangle(points, data) {
+    const p = alternate(points);
+    const last = data.length - 1;
+    function model(prefix) {
+      const [o,a,b,c] = prefix;
+      if (!c || o.type !== b.type || a.type !== c.type || o.type === a.type) return null;
+      if (!(o.index < a.index && a.index < b.index && b.index < c.index)) return null;
+      const h = o.type === "H" ? [o,b] : [a,c];
+      const l = o.type === "L" ? [o,b] : [a,c];
+      const hs = (h[1].price-h[0].price)/(h[1].index-h[0].index);
+      const ls = (l[1].price-l[0].price)/(l[1].index-l[0].index);
+      if (!(hs < 0 && ls > 0)) return null;
+      const high = x => h[1].price + hs*(x-h[1].index);
+      const low = x => l[1].price + ls*(x-l[1].index);
+      const width = x => high(x)-low(x);
+      const apex = c.index + width(c.index)/(ls-hs);
+      if (!(width(c.index)>0 && apex>last+1)) return null;
+      return {high,low,width,apex};
+    }
+    // Prefer four fresh pivots; use an existing D only if it touched its boundary.
+    for (const count of [5,4]) {
+      const q = p.slice(-count);
+      if (q.length !== count) continue;
+      const [o,a,b,c,d] = q;
+      const m = model(q);
+      if (!m) continue;
+      const onD = c.type==="L" ? m.high : m.low;
+      if (d && (d.type===c.type || Math.abs(d.price-onD(d.index))>m.width(d.index)*.25)) continue;
+      const gap = Math.min(10,Math.max(2,Math.round((c.index-o.index)/3)));
+      const end = Math.min(Math.ceil(m.apex)-1,c.index+gap*3,last+18);
+      const first = Math.max(last+1,(d||c).index+Math.ceil(gap/2));
+      const second = Math.min(end,first+gap);
+      if (first>end || (!d && second<=first)) continue;
+      let broken=false;
+      for(let i=c.index+1;i<=last;i++){
+        const close=Number(data[i].close), tol=m.width(i)*.05;
+        if (close>m.high(i)+tol || close<m.low(i)-tol) { broken=true; break; }
+      }
+      if(broken) continue;
+      function zone(name,index,type){
+        const edge=type==="H"?m.high(index):m.low(index);
+        const inside=edge+(type==="H"?-1:1)*m.width(index)*.15;
+        return {name,index,type,price:(edge+inside)/2,low:Math.min(edge,inside),high:Math.max(edge,inside)};
+      }
+      return { observed:d?[a,b,c,d]:[a,b,c], targets:d?[zone("E",first,c.type)]:[zone("D",first,o.type),zone("E",second,c.type)] };
+    }
+    return null;
+  }
+
+  let projection = null;
+  let shownProjection = null;
+  function revealProjection(force) {
+    if(!projection||!chart||document.documentElement?.dataset?.clComparePanel)return;
+    const ts=chart.timeScale(), range=ts.getVisibleLogicalRange?.();
+    const data=rows(), last=data.length-1;
+    const target=data.findIndex(x=>unixTime(x.time)===unixTime(projection.observed.at(-1).time));
+    if(!range||last<1||target<0||(!force&&range.to<last-1))return;
+    const key=projection.observed.map(x=>x.time).join("|");
+    if(!force&&shownProjection===key)return;
+    // Include the whole scenario on narrow screens; preserve history when there is room.
+    const right=projection.targets.at(-1).index+3;
+    const left=Math.max(-1,Math.min(target-5,right-(range.to-range.from)));
+    if (right>range.to || target<range.from) ts.setVisibleLogicalRange?.({from:left,to:right});
+    shownProjection=key;
+  }
+
+  function paintProjection(ctx,indexByTime){
+    if(!projection)return;
+    const color="#c7a3ff", past=projection.observed;
+    const observed=past.map(p=>coordinate(p,indexByTime));
+    // Map a projected logical slot beyond the last real candle without fabricating candle data.
+    const base=indexByTime.get(String(unixTime(past.at(-1).time)));
+    if(base===undefined||observed.some(p=>!p))return;
+    for(let i=1;i<observed.length;i++)line(ctx,observed[i-1],observed[i],color,false,1.5);
+    observed.forEach((p,i)=>label(ctx,"ABCD"[i],p,color,past[i].type==="H"));
+    let prev=observed.at(-1);
+    for(const z of projection.targets){
+      const x=chart.timeScale().logicalToCoordinate(base+z.index-past.at(-1).index);
+      const y=candle.priceToCoordinate(z.price), y1=candle.priceToCoordinate(z.high), y2=candle.priceToCoordinate(z.low);
+      if(![x,y,y1,y2].every(Number.isFinite))break;
+      const point={x,y};
+      line(ctx,prev,point,color,true,1.8);
+      ctx.save();
+      ctx.fillStyle=color;ctx.globalAlpha=.25;
+      ctx.fillRect(x-5,Math.min(y1,y2)-2,10,Math.max(4,Math.abs(y2-y1)+4));
+      ctx.restore();
+      label(ctx,z.name+"?",point,color,z.type==="H");
+      prev=point;
+    }
+  }
+
   function detectDivergences(points, data) {
     const values = rsi(data.map(x => Number(x.close)));
 
@@ -996,6 +1090,7 @@
 
   function analyze() {
     findings = [];
+    projection = null;
 
     const data = closedRows();
     const trendPoints = (enabled.has("trendlines") || enabled.has("risingchannel") || enabled.has("fallingchannel")) && data.length >= 7
@@ -1019,6 +1114,8 @@
     }
 
     const points = pivots(data);
+    if(enabled.has('triangleprojection')) projection=estimateTriangle(points,data);
+    else shownProjection=null;
 
     detectDouble(points, data);
     detectWedges(points, data);
@@ -1053,6 +1150,7 @@
     );
 
     renderPanel();
+    revealProjection(false);
     redraw();
     publish();
 
@@ -1376,6 +1474,7 @@
       drawFinding(ctx, finding, indexByTime);
     });
 
+    paintProjection(ctx,indexByTime);
     ctx.restore();
   }
 
@@ -1415,6 +1514,15 @@
     if (!body) return;
 
     body.replaceChildren();
+    if(enabled.has("triangleprojection")){
+      const note=document.createElement("p");
+      note.style.cssText="font-size:12px;color:#c7a3ff;margin:0 0 9px";
+      note.textContent=projection
+        ? "Proyección Macumba · escenario, no señal. Las letras con ? aún no ocurrieron."
+        : "Proyección Macumba activa · sin triángulo en formación que cumpla el filtro.";
+      body.appendChild(note);
+      if(!findings.length)return;
+    }
 
     if (!findings.length) {
       const note = document.createElement("p");
@@ -1548,6 +1656,7 @@
       save();
       setupButtons();
       analyze();
+      if(key==='triangleprojection'&&enabled.has(key))revealProjection(true);
     });
 
     for (const id of [
@@ -1643,7 +1752,8 @@
   load();
 
   window.CryptolexuzPatterns = {
-    version: "10",
+    version: "11",
+    getProjection: () => projection && JSON.parse(JSON.stringify(projection)),
     attach,
     analyze,
     redraw,
