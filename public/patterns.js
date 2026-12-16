@@ -813,7 +813,7 @@
       ctx.fillStyle=color;ctx.globalAlpha=.25;
       ctx.fillRect(x-5,Math.min(y1,y2)-2,10,Math.max(4,Math.abs(y2-y1)+4));
       ctx.restore();
-      label(ctx,z.name+"?",point,color,z.type==="H");
+      label(ctx,z.name,point,color,z.type==="H");
       prev=point;
     }
   }
@@ -1518,7 +1518,7 @@
       const note=document.createElement("p");
       note.style.cssText="font-size:12px;color:#c7a3ff;margin:0 0 9px";
       note.textContent=projection
-        ? "Proyección Macumba · escenario, no señal. Las letras con ? aún no ocurrieron."
+        ? "Proyección Macumba · escenario, no señal. El tramo punteado todavía no ocurrió."
         : "Proyección Macumba activa · sin triángulo en formación que cumpla el filtro.";
       body.appendChild(note);
       if(!findings.length)return;
