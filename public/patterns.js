@@ -51,7 +51,6 @@
     impulses: "Ondas 1 · 2 · 3",
     abc: "Corrección ABC",
     abcde: "Triángulo ABCDE",
-    triangleprojection: "Proyección Macumba",
     zigzag: "Zig-Zag",
     flat: "Plana / Flat",
     diagonal: "Diagonal",
@@ -87,7 +86,8 @@
 
       if (Array.isArray(saved)) {
         saved.forEach(key => {
-          if (NAMES[key]) enabled.add(key);
+          if (key==="triangleprojection") enabled.add("abcde");
+          else if (NAMES[key]) enabled.add(key);
         });
       }
     } catch (error) {
@@ -1114,7 +1114,7 @@
     }
 
     const points = pivots(data);
-    if(enabled.has('triangleprojection')) projection=estimateTriangle(points,data);
+    if(enabled.has('abcde')) projection=estimateTriangle(points,data);
     else shownProjection=null;
 
     detectDouble(points, data);
@@ -1514,7 +1514,7 @@
     if (!body) return;
 
     body.replaceChildren();
-    if(enabled.has("triangleprojection")){
+    if(enabled.has("abcde")){
       const note=document.createElement("p");
       note.style.cssText="font-size:12px;color:#c7a3ff;margin:0 0 9px";
       note.textContent=projection
@@ -1656,7 +1656,7 @@
       save();
       setupButtons();
       analyze();
-      if(key==='triangleprojection'&&enabled.has(key))revealProjection(true);
+      if(key==='abcde'&&enabled.has(key))revealProjection(true);
     });
 
     for (const id of [
