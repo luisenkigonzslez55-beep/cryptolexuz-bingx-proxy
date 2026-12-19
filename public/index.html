@@ -406,6 +406,15 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen>.chart-heading{display:none!important}
 html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLeft>#clFullscreenPanelJump{position:static;min-width:0;margin:0;font-size:10px}
 </style>
+<style>
+body>nav.cl-bottom-nav{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px;padding-inline:6px}
+.cl-bottom-nav>.cl-nav-button{width:100%;min-width:0;max-width:none;margin:0}
+#clChartTabs>.cl-chip:focus-visible,.cl-bottom-nav>.cl-nav-button:focus-visible{outline:2px solid #b68bff;outline-offset:2px}
+#clChartTabs{grid-template-columns:auto minmax(0,1fr) auto auto 34px}
+#clChartTabs>.cl-chip{font-size:clamp(10px,2.8vw,13px);padding-inline:6px;min-height:34px}
+#clAnalysisView>summary{cursor:pointer}
+@media(max-width:360px){#clChartTabs{gap:3px}#clChartTabs>.cl-chip{padding-inline:4px}#clChartTabs #clInlineChartQuote{gap:1px}}
+</style>
 </head>
 <body>
 <header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><button id="clAppearanceQuick" type="button" aria-label="Cambiar a modo claro">☀</button><span id="connection" class="connection" role="status">● Conectando...</span></header>
@@ -429,14 +438,14 @@ html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLef
 </aside>
 <button id="menuBackdrop" class="menu-backdrop" type="button" aria-label="Cerrar menú" hidden></button>
 <main class="app-container">
-<div id="clScreenMarkets" class="cl-screen cl-active" data-cl-screen="markets">
+<div id="clScreenMarkets" class="cl-screen" data-cl-screen="markets">
 <div class="cl-screen-title"><h1>Mercados</h1><p>Activos, precios y variaciones del mercado.</p></div>
 <input id="clMarketSearch" class="cl-search" type="search" placeholder="Buscar BTC, ETH, GOLD..." aria-label="Buscar activo">
 <div class="cl-market-filters"><button class="cl-chip active" type="button" data-market-filter="all">Todos</button><button class="cl-chip" type="button" data-market-filter="favorites">★ Favoritos</button><button class="cl-chip" type="button" data-market-filter="perpetual">Futuros</button><button class="cl-chip" type="button" data-market-filter="spot">Spot</button><button class="cl-chip" type="button" data-market-filter="commodities">Oro / Petróleo</button></div>
 <div class="cl-market-head"><span>Nombre / Vol.</span><span style="text-align:right">Último precio</span><span style="text-align:center">Var. 24h</span></div>
 <div id="clMarketList"></div><p id="clMarketListStatus" class="cl-notice" role="status">Consultando precios de mercado...</p>
 </div>
-<div id="clScreenCharts" class="cl-screen" data-cl-screen="charts">
+<div id="clScreenCharts" class="cl-screen cl-active" data-cl-screen="charts">
 <label id="clChartInternalAssetField" class="compact-field">Activo<select id="symbol"><option value="BTC-USDT">BTC/USDT</option><option value="ETH-USDT">ETH/USDT</option><option value="BNB-USDT">BNB/USDT</option><option value="SOL-USDT">SOL/USDT</option><option value="XRP-USDT">XRP/USDT</option><option value="DOGE-USDT">DOGE/USDT</option><option value="NCCOGOLD2USD-USDT">GOLD (XAU)</option><option value="NCCO1OILWTI2USD-USDT">OIL WTI</option><option value="NCSKTSLA2USD-USDT">TSLA · Tesla</option><option value="NCSKNVDA2USD-USDT">NVDA · NVIDIA</option><option value="NCSKSPCX2USD-USDT">SPCX · SpaceX</option><option value="NCSKANTHROPIC2USD-USDT">ANTUS · Anthropic</option><option value="NCSKDELL2USD-USDT">DELL · Dell</option><option value="NCSISP5002USD-USDT">SP500 · S&amp;P 500</option></select></label>
 <section id="clDemoTrading" class="cl-demo-source" hidden>
   <p id="clDemoStatus" role="status">Simulador local · Panel 8</p>
@@ -513,7 +522,7 @@ html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLef
     }
   }
 </script>
-<div id="clChartTabs" class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><div id="clInlineChartQuote" aria-label="Precio actual y variación"><strong id="price">—</strong><span id="change">—</span></div><button class="cl-chip" type="button" data-chart-view="info">Información</button><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
+<div id="clChartTabs" class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><div id="clInlineChartQuote" aria-label="Precio actual y variación"><strong id="price">—</strong><span id="change">—</span></div><button class="cl-chip" type="button" data-chart-view="coin" aria-label="Información del activo">Info</button><button class="cl-chip" type="button" data-chart-view="info">Análisis</button><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
 <div id="clGraphContent">
 <div id="clTrendChoices" role="group" aria-label="Directrices y canales" hidden>
   <div class="cl-range-menu-head"><strong>Directrices y canales</strong><button id="clTrendChoicesClose" type="button" aria-label="Cerrar Directrices">×</button></div>
@@ -554,8 +563,8 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 <div id="clChartTimeStrip"><div id="clChartTimeLabels" aria-hidden="true"></div></div></div>
 <p id="message" role="status">Cargando datos...</p>
 </div>
-<div id="clCoinContent" hidden><section class="cl-module"><h3>Información del activo</h3><p id="clCoinName">Esperando activo…</p><div class="cl-coin-grid"><div><span>Símbolo</span><strong id="clCoinSymbol">—</strong></div><div><span>Último precio</span><strong id="clCoinPrice">—</strong></div><div><span>Variación 24 h</span><strong id="clCoinChange">—</strong></div><div><span>Máximo 24 h</span><strong id="clCoinHigh">—</strong></div><div><span>Mínimo 24 h</span><strong id="clCoinLow">—</strong></div><div><span>Apertura 24 h</span><strong id="clCoinOpen">—</strong></div><div><span>Volumen 24 h</span><strong id="clCoinVolume">—</strong></div><div><span>Exchange / mercado</span><strong id="clCoinSource">—</strong></div></div><p class="cl-notice">Datos de mercado del activo seleccionado. La variación y el volumen corresponden al periodo informado por el exchange.</p></section></div>
-<div id="clInfoContent" hidden><section class="cl-module" aria-label="Datos de mercado"><h3>Datos de mercado</h3><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura 24 h</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div><div><span>Cierre diario</span><strong id="clDailyClose">—</strong><small id="clDailyCloseDate" role="status"></small></div></div></section><section class="cl-module"><h3>Lectura técnica por temporalidad</h3><p>Resumen informativo basado en velas cerradas, EMA 21, MA 55, RSI, ADX, volumen y acción del precio. Describe el sesgo observado; no predice ni garantiza el movimiento futuro.</p><div id="clMultiTfStatus" role="status">Toca Información para cargar el análisis.</div><div id="clMultiTfCards" class="cl-mtf-grid"></div><div id="clAnalysisVoice"></div></section>
+<div id="clCoinContent" hidden><section class="cl-module" aria-label="Datos de mercado"><h3>Datos de mercado</h3><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura 24 h</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div><div><span>Cierre diario</span><strong id="clDailyClose">—</strong><small id="clDailyCloseDate" role="status"></small></div></div></section><div hidden><section class="cl-module"><h3>Información del activo</h3><p id="clCoinName">Esperando activo…</p><div class="cl-coin-grid"><div><span>Símbolo</span><strong id="clCoinSymbol">—</strong></div><div><span>Último precio</span><strong id="clCoinPrice">—</strong></div><div><span>Variación 24 h</span><strong id="clCoinChange">—</strong></div><div><span>Máximo 24 h</span><strong id="clCoinHigh">—</strong></div><div><span>Mínimo 24 h</span><strong id="clCoinLow">—</strong></div><div><span>Apertura 24 h</span><strong id="clCoinOpen">—</strong></div><div><span>Volumen 24 h</span><strong id="clCoinVolume">—</strong></div><div><span>Exchange / mercado</span><strong id="clCoinSource">—</strong></div></div><p class="cl-notice">Datos de mercado del activo seleccionado. La variación y el volumen corresponden al periodo informado por el exchange.</p></section></div></div>
+<div id="clInfoContent" hidden><section class="cl-module"><h3>Lectura técnica por temporalidad</h3><p>Resumen informativo basado en velas cerradas, EMA 21, MA 55, RSI, ADX, volumen y acción del precio. Describe el sesgo observado; no predice ni garantiza el movimiento futuro.</p><div id="clMultiTfStatus" role="status">Toca Información para cargar el análisis.</div><div id="clMultiTfCards" class="cl-mtf-grid"></div><div id="clAnalysisVoice"></div></section>
 <details id="clPatternsPanel" class="cl-module cl-tool-panel"><summary>🧩 Patrones detectados</summary><div id="clPatternsReadout"><p id="clPatternPlaceholder">Esperando patrones…</p></div></details>
 <details id="clMercadoProHost" class="cl-module cl-tool-panel"><summary>📊 Análisis de mercado</summary><div id="clMercadoProStatus">Cargando mercado…</div></details>
 <details id="liquiditySection" class="liquidity-card cl-tool-panel"><summary>🌡️ Mapa de liquidez</summary><div id="liquidityMap">Conectando...</div><p class="cl-notice">Profundidad de órdenes. No representa liquidaciones reales.</p></details>
@@ -571,7 +580,7 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 <div id="clScreenResults" class="cl-screen" data-cl-screen="results"><div class="cl-screen-title"><h1>📊 Resultados y efectividad</h1><p>Historial y estadísticas de señales verificadas.</p></div><section id="clResultsStats" class="cl-module"><h2>Resumen de efectividad</h2><div class="cl-stats"><div class="cl-stat"><span>Señales</span><strong id="clTotalSignals">—</strong></div><div class="cl-stat"><span>Objetivos</span><strong id="clTargetsHit">—</strong></div><div class="cl-stat"><span>Stops</span><strong id="clStopsHit">—</strong></div><div class="cl-stat"><span>Efectividad</span><strong id="clWinRate">—</strong></div></div><p class="cl-results-note">Los resultados deben proceder de señales verificadas. No equivalen a operaciones ejecutadas.</p></section><section id="clScalpingResults" class="cl-module"><h2>⚡ Resultados de scalping</h2><div class="table-wrap"><table><thead><tr><th>Activo</th><th>Evaluadas</th><th>TP 50%</th><th>TP 100%</th><th>TP 200%</th><th>Stop</th><th>Aciertos</th></tr></thead><tbody id="clScalpingResultsBody"><tr><td colspan="7">Esperando resultados verificables...</td></tr></tbody></table></div></section><section id="historySection" class="history-section"><h2>Historial de señales</h2><div class="table-wrap"><table><thead><tr><th>Hora</th><th>TF</th><th>Activo</th><th>Señal</th><th>Precio</th><th>Motivo</th><th>Estado</th></tr></thead><tbody id="signalLog"><tr><td colspan="7">Sin señales registradas.</td></tr></tbody></table></div></section></div>
 <footer class="cl-notice">CRYPTOLEXUZ · Simulación ficticia local. No envía órdenes ni usa dinero real.</footer>
 </main>
-<nav class="cl-bottom-nav" aria-label="Navegación principal"><button class="cl-nav-button active" type="button" data-cl-tab="markets" aria-pressed="true"><span class="cl-nav-icon">📋</span>Mercados</button><button class="cl-nav-button" type="button" data-cl-tab="charts" aria-pressed="false"><span class="cl-nav-icon">📈</span>Gráficas</button><button class="cl-nav-button" type="button" data-cl-tab="scanner" aria-pressed="false"><span class="cl-nav-icon">📡</span>Escáner</button><button class="cl-nav-button" type="button" data-cl-tab="results" aria-pressed="false"><span class="cl-nav-icon">📊</span>Resultados</button></nav>
+<nav class="cl-bottom-nav" aria-label="Navegación principal"><button class="cl-nav-button active" type="button" data-cl-tab="charts" aria-pressed="true"><span class="cl-nav-icon">📈</span>Gráficas</button><button class="cl-nav-button" type="button" data-cl-tab="scanner" aria-pressed="false"><span class="cl-nav-icon">📡</span>Escáner</button><button class="cl-nav-button" type="button" data-cl-tab="results" aria-pressed="false"><span class="cl-nav-icon">📊</span>Resultados</button></nav>
 <div id="clChartSettingsParking" hidden></div><div id="clSettingsOverlay" class="cl-settings-overlay" hidden><div class="cl-settings-sheet" role="dialog" aria-modal="true" aria-labelledby="clSettingsTitle" tabindex="-1"><div class="cl-settings-head"><button id="clSettingsBack" type="button" aria-label="Volver">‹</button><button id="clSettingsClose" type="button" aria-label="Cerrar ajustes">✕</button></div><div id="clSettingsContent"></div></div></div>
 
 <!-- Personalización V35: independiente del motor de trading -->
@@ -614,7 +623,7 @@ const NAV_KEY="cryptolexuz-nav-v38";
 const VALID_TABS=["markets","charts","scanner","results"];
 const readNav=()=>{try{const v=JSON.parse(CLPanelSession.getItem(NAV_KEY)||"null");if(window.CLComparisonPanel)return {screen:"charts",symbol:v?.symbol||window.CLComparisonPanel.symbol,interval:v?.interval||window.CLComparisonPanel.tf};return v&&typeof v==="object"?v:{};}catch{return window.CLComparisonPanel?{screen:"charts"}:{};}};
 const previousNav=readNav();
-let screen=VALID_TABS.includes(previousNav.screen)?previousNav.screen:"markets",marketFilter="all",organizing=false,queued=false,chartResizeQueued=false;
+let screen=VALID_TABS.includes(previousNav.screen)?previousNav.screen:"charts",marketFilter="all",organizing=false,queued=false,chartResizeQueued=false;
 let navigationRestoring=true;
 function saveNavigation(){
   try{
@@ -635,7 +644,7 @@ function restoreNavigation(){
     $("interval").dispatchEvent(new Event("change",{bubbles:true}));
   }
   navigationRestoring=false;
-  activateTab(VALID_TABS.includes(state.screen)?state.screen:"markets",null,true);
+  activateTab(VALID_TABS.includes(state.screen)?state.screen:"charts",null,true);
   requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:Math.max(0,Number(state.scrollY)||0),behavior:"instant"})));
 }
 
@@ -674,7 +683,7 @@ $("menuToggle")?.addEventListener("click",()=>setOpen(!$("sidebar")?.classList.c
 $("menuClose")?.addEventListener("click",()=>setOpen(false));
 $("menuBackdrop")?.addEventListener("click",()=>setOpen(false));
 qa("[data-cl-tab]").forEach(b=>b.addEventListener("click",()=>activateTab(b.dataset.clTab)));
-qa(".side-nav a").forEach(link=>link.addEventListener("click",e=>{e.preventDefault();const target=link.getAttribute("href")?.slice(1);if($(target)?.tagName==="DETAILS")$(target).open=true;activateTab(link.dataset.screen,target);}));
+qa(".side-nav a").forEach(link=>link.addEventListener("click",e=>{e.preventDefault();const target=link.getAttribute("href")?.slice(1);if($(target)?.closest("#clInfoContent"))document.querySelector("[data-chart-view=info]")?.click();if($(target)?.tagName==="DETAILS")$(target).open=true;activateTab(link.dataset.screen,target);}));
 function move(id,hostId){const e=$(id),h=$(hostId);if(e&&h&&e!==h&&!h.contains(e)&&!e.contains(h))h.appendChild(e);}
 function organizeModules(){if(organizing)return;organizing=true;try{move("clScanner","clScannerHost");move("fibToolbar","clFibonacciHost");move("fibPanel","clFibonacciHost");for(const id of ["clQuickScalpPanel","clQuickScalpSection","clScalpingRapido","clQuickScalpDashboard"]){if($(id)){move(id,"clQuickScalpHost");break;}}for(const id of ["rangeBoxesToolbar","rangeBoxesPanel","clRangeToolbar","clRangePanel","clRangeControls"])move(id,"clRangeBoxesHost");move("clPatternResults","clPatternsReadout");for(const id of ["clMarketTrend","clMarketVolumeProfile","clMarketDepth"])move(id,"clMercadoProHost");move("clAuditV4","clScreenResults");}finally{organizing=false;}}
 function scheduleOrganize(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;organizeModules();});}
