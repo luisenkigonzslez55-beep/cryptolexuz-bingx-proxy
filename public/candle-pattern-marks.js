@@ -63,11 +63,18 @@
   const enabled={};try{Object.assign(enabled,JSON.parse(CLPanelPrefs.getItem(key)||'{}'));}catch{}
   const items=[...menu.querySelectorAll('[data-candle-family]')];
   let chart=null,canvas,lastBars,lastStamp='',findings=[],paintPending=false;
+  function familyColors(){return document.documentElement.dataset.clAppearance==='light'?palettes.day:palettes.night;}
   function sync(){
     const count=items.filter(item=>Boolean(enabled[item.dataset.candleFamily])).length;
     button.setAttribute('aria-pressed',String(count>0));
     button.textContent=count?'Patrones de velas · '+count:'Patrones de velas';
-    for(const item of items)item.setAttribute('aria-pressed',String(Boolean(enabled[item.dataset.candleFamily])));
+    const colors=familyColors();
+    for(const item of items){
+      const family=item.dataset.candleFamily;
+      item.setAttribute('aria-pressed',String(Boolean(enabled[family])));
+      const swatch=item.querySelector('.cl-candle-family-swatch');
+      if(swatch)swatch.style.backgroundColor=colors[family];
+    }
   }
   function refresh(force=false){
     const api=window.CryptolexuzChart,data=api?.getRows?.(),tf=api?.getSelection?.().tf;
@@ -93,8 +100,7 @@
     const ctx=canvas.getContext('2d');if(!ctx)return;
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
     const pane=w-(api.chart.priceScale('right').width?.()||65);
-    const stack=new Map(),day=document.documentElement.dataset.clAppearance==='light';
-    const colors=day?palettes.day:palettes.night;
+    const stack=new Map(),colors=familyColors();
     ctx.save();ctx.beginPath();ctx.rect(0,0,pane,h);ctx.clip();
     for(const x of findings){
       if(x.state==='invalid'||x.state==='expired')continue;
@@ -124,7 +130,7 @@
   });
   window.addEventListener('cryptolexuz:chart-ready',bind);
   window.addEventListener('cryptolexuz:candles-updated',()=>refresh());
-  window.addEventListener('cryptolexuz:appearance',schedulePaint);
+  window.addEventListener('cryptolexuz:appearance',()=>{sync();schedulePaint();});
   for(const id of ['symbol','interval','exchange','market'])document.getElementById(id)?.addEventListener('change',()=>{findings=[];lastStamp='';schedulePaint();});
   if(window.ResizeObserver)new ResizeObserver(schedulePaint).observe(host);
   setInterval(()=>{if(items.some(x=>enabled[x.dataset.candleFamily]))refresh();},5000);
