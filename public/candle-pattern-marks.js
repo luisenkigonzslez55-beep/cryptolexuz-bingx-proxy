@@ -38,6 +38,9 @@
           body(p)>=(p.high-p.low)*.55&&body(c)<=body(p)*.55&&body(c)>0&&
           lower(c)>=lower(p)&&upper(c)<=upper(p))
         add('harami',side(c),side(c)>0?'Harami alcista':'Harami bajista',i-1,i);
+      if(enabled.engulfing&&i>=6&&side(p)&&side(c)===-side(p)&&trend(bars,i-1)===side(p)&&
+        lower(c)<=lower(p)&&upper(c)>=upper(p)&&body(c)>body(p))
+        add('engulfing',side(c),side(c)>0?'Envolvente alcista':'Envolvente bajista',i-1,i);
       if(enabled.piercing&&i>=6&&side(p)&&side(c)===-side(p)&&trend(bars,i-1)===side(p)&&
         body(p)>=(p.high-p.low)*.55&&body(c)>=body(p)*.5){
         const midpoint=(p.open+p.close)/2,up=side(c)>0;
@@ -65,8 +68,8 @@
   const button=document.getElementById('clCandlePatterns'),menu=document.getElementById('clCandlePatternMenu'),host=document.getElementById('chart');
   if(!button||!menu||!host)return;
   const key='cryptolexuz-candle-families-v1';
-  const labels={harami:'Harami',upperWick:'Estrella fugaz / martillo invertido',stars:'Estrellas de tres velas',lowerWick:'Hombre colgado / martillo',piercing:'Línea penetrante / Nube oscura'};
-  const palettes={night:{harami:'#2dd4bf',upperWick:'#7dd3fc',stars:'#ffad87',lowerWick:'#c4a5ff',piercing:'#c5e982'},day:{harami:'#087f73',upperWick:'#066b99',stars:'#ac4d2a',lowerWick:'#65419f',piercing:'#557921'}};
+  const labels={harami:'Harami',upperWick:'Estrella fugaz / martillo invertido',stars:'Estrellas de tres velas',lowerWick:'Hombre colgado / martillo',piercing:'Línea penetrante / Nube oscura',engulfing:'Envolvente'};
+  const palettes={night:{harami:'#2dd4bf',upperWick:'#7dd3fc',stars:'#ffad87',lowerWick:'#c4a5ff',piercing:'#c5e982',engulfing:'#d4d9e2'},day:{harami:'#087f73',upperWick:'#066b99',stars:'#ac4d2a',lowerWick:'#65419f',piercing:'#557921',engulfing:'#5e6878'}};
   const enabled={};try{Object.assign(enabled,JSON.parse(CLPanelPrefs.getItem(key)||'{}'));}catch{}
   const items=[...menu.querySelectorAll('[data-candle-family]')];
   let chart=null,canvas,lastBars,lastStamp='',findings=[],paintPending=false;
