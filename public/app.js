@@ -961,8 +961,9 @@
       ctx.strokeStyle=color;ctx.globalAlpha=.62;
       ctx.strokeRect(left,top,paneWidth-left,Math.max(2,bottom-top));
       if(bottom-top>=14&&paneWidth-left>=35){
-        ctx.font='bold 10px system-ui';ctx.globalAlpha=.94;
-        ctx.fillText(zone.inverted?'IFVG':'FVG',left+4,top+11);
+        ctx.font='bold 9px system-ui';ctx.globalAlpha=.94;
+        ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText(zone.inverted?'IFVG':'FVG',(left+paneWidth)/2,(top+bottom)/2);
       }
     }
     ctx.restore();
