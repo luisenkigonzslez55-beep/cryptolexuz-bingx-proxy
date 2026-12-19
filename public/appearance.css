@@ -20,3 +20,18 @@ html[data-cl-appearance=light] #clMultiChart :is(h2,.clmc-meta,.clmc-credit){col
 html[data-cl-appearance=light] #clMultiChart .clmc-options{background:#fff;border-color:#aab8d0;color:#172137;box-shadow:0 10px 25px #1a23324a}
 html[data-cl-appearance=light] #clMultiChart .clmc-options button:is([aria-selected=true],:focus-visible,:hover){background:#eadaff!important;color:#432168!important}
 #clAppearanceQuick{flex:none;width:31px;height:34px;border:1px solid #55516c;border-radius:8px;background:#1b2131;color:#f7eefc;font-size:19px}
+
+/* Shared palette for native and in-page selectors, including chart frames. */
+html{color-scheme:dark;--cl-select-surface:#111827;--cl-select-option:#1b2232;--cl-select-text:#eef2ff;--cl-select-edge:#46516a;--cl-select-active:#48216c;--cl-select-active-text:#fff}
+html[data-cl-appearance=light]{color-scheme:light;--cl-select-surface:#fff;--cl-select-option:#edf1f9;--cl-select-text:#172137;--cl-select-edge:#c1cadd;--cl-select-active:#eadaff;--cl-select-active-text:#432168}
+html :is(select,select option,select optgroup){background-color:var(--cl-select-surface)!important;color:var(--cl-select-text)!important;border-color:var(--cl-select-edge)!important}
+html:not([data-cl-appearance=light]) :is(select,select option,select optgroup,dialog){color-scheme:dark!important}
+html[data-cl-appearance=light] :is(select,select option,select optgroup,dialog){color-scheme:light!important}
+html :is(dialog,.cl-timeframe-popover,.clmc-options,#clFullscreenAssetList,#clRangeQuickChoices,#clTrendChoices){background-color:var(--cl-select-surface)!important;color:var(--cl-select-text)!important;border-color:var(--cl-select-edge)!important}
+html .cl-range-menu-head{background-color:var(--cl-select-surface)!important;color:var(--cl-select-text)!important}
+html[data-cl-appearance=light] #clRangeQuickChoices :is(.cl-range-menu-head label,#clRangeControls){background-color:var(--cl-select-surface)!important;color:var(--cl-select-text)!important}
+.cl-selector-dialog{width:min(320px,92%);max-height:90%;padding:10px;border:1px solid;border-radius:12px;box-sizing:border-box;overflow:auto}
+.cl-selector-dialog p{margin:5px 0 7px;font-size:12px;color:var(--cl-select-text)}
+.cl-selector-dialog::backdrop{background:#03061188}
+html :is(.cl-selector-dialog,#clSweepModes)>button{display:block;width:100%;min-height:32px;margin-top:5px;padding:4px 9px;text-align:left;border:1px solid var(--cl-select-edge);border-radius:8px;background:var(--cl-select-option)!important;color:var(--cl-select-text)!important}
+html :is(.cl-selector-dialog,#clSweepModes)>button[aria-pressed=true]{background:var(--cl-select-active)!important;color:var(--cl-select-active-text)!important;border-color:#a674dc}
