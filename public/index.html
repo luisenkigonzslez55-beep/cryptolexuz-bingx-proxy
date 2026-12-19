@@ -292,7 +292,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=20261219.sweep1"></script>
+<script defer src="app.js?v=20261219.sweep2"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
 <script defer src="multichart.js?v=20261215.panel2"></script>
 <script defer src="demo-trading.js?v=20261215.panel1"></script>
@@ -498,7 +498,7 @@ html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLef
     <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
     <button id="clRangeBoxesIndicator" class="cl-chart-layer-toggle" type="button" aria-expanded="false" aria-controls="clRangeQuickChoices" aria-pressed="false" disabled>Cajas de rangos</button>
 <button id="clVolumeProfileIndicator" class="cl-chart-layer-toggle" type="button" aria-pressed="false" disabled>Perfil de volumen</button>
-    <button id="clSweepLevels" class="cl-chart-layer-toggle" type="button" aria-pressed="false" aria-haspopup="dialog" aria-controls="clSweepModes">Niveles de barrido</button>
+    <button id="clSweepLevels" class="cl-chart-layer-toggle" type="button" aria-pressed="false" aria-haspopup="dialog" aria-controls="clSweepModes">Niveles de barrido</button><button id="clPreviousDay" class="cl-chart-layer-toggle" type="button" data-indicator="prevday" aria-pressed="false" title="Marcar la última vela diaria cerrada">Día anterior</button>
   </div>
   <div class="cl-chart-action-right"><button id="clMultiChartOpen" class="cl-chart-layer-toggle" type="button" aria-haspopup="dialog" aria-controls="clMultiChart" aria-expanded="false">Multigráfico</button><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
