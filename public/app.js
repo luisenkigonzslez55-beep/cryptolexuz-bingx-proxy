@@ -16,8 +16,8 @@
   const ALL_TF=['1m','3m','5m','15m','30m','1h','2h','4h','6h','8h','12h','1d','3d','1w','1M'];
   const SCAN_TF=['5m','15m','1h','1m'];
   const SIGNAL_TF=['5m','15m'];
-  const SUMMARY_TF=['1d','4h','1h','15m','5m'];
-  const PA_LABELS=['Diario','Cuatro horas','Una hora','Quince minutos','Cinco minutos'];
+  const SUMMARY_TF=['1w','1d','4h','1h','15m','5m'];
+  const PA_LABELS=['Semanal','Diario','Cuatro horas','Una hora','Quince minutos','Cinco minutos'];
   const SEC={'1m':60,'3m':180,'5m':300,'15m':900,'30m':1800,'1h':3600,'2h':7200,'4h':14400,'6h':21600,'8h':28800,'12h':43200,'1d':86400,'3d':259200,'1w':604800,'1M':2592000};
   const SETTINGS_KEY='cryptolexuz-chart-settings-v1', HISTORY_KEY='cryptolexuz-v31-history', LEGACY_HISTORY_KEY='cryptolexuz-v16-history';
   const MA_DEFAULT=[{period:55,color:C.orange,width:2,enabled:true},{period:100,color:C.red,width:3,enabled:false},{period:200,color:C.blue,width:2,enabled:false}];
@@ -1664,8 +1664,14 @@
     else if(sweepUp)detail='Posible barrido: superó la resistencia y volvió a cerrar abajo.';
     else if(s&&last.low<=s.high&&last.close>s.high)detail='Probó el soporte y cerró arriba.';
     else if(r&&last.high>=r.low&&last.close<r.low)detail='Probó la resistencia y cerró abajo.';
-    const metrics=[s?'Soporte: '+ztext(s):'Sin soporte cercano confirmado',r?'Resistencia: '+ztext(r):'Sin resistencia cercana confirmada'];
-    if(s&&r&&!cutDown&&!cutUp)metrics.push('Si sostiene el piso, vigilar el techo; si rechaza el techo, vigilar el piso');
+    // Keep the old reference for explaining a break, but report current zones relative to the latest close.
+    const current=cutDown||cutUp?deriveKeyLevels(past,last.close,{support:true,resistance:true}):zones;
+    const lower=current.filter(z=>z.control==='support'),upper=current.filter(z=>z.control==='resistance');
+    const nearS=lower[0],nearR=upper[0];
+    const metrics=[nearS?'Soporte inmediato: '+ztext(nearS):'Sin soporte cercano confirmado',nearR?'Resistencia inmediata: '+ztext(nearR):'Sin resistencia cercana confirmada'];
+    if(lower[1])metrics.push('Siguiente soporte: '+ztext(lower[1]));
+    if(upper[1])metrics.push('Siguiente resistencia: '+ztext(upper[1]));
+    if(nearR&&nearS)metrics.push('Si sostiene el soporte, vigilar '+ztext(nearR)+'; si rechaza la resistencia, vigilar '+ztext(nearS));
     return {state,direction,detail,metrics:metrics.join('. ')+'.'};
   }
   function describeTimeframe(data,tf){
@@ -1703,7 +1709,7 @@
     const run=++paSeq;
     const host=$('clMultiTfCards'),status=$('clMultiTfStatus');if(!host||!status)return;
     void updateDailyClose();
-    const s=selection(),requestKey=key(s);status.textContent='Cargando velas cerradas de cinco temporalidades…';host.replaceChildren();
+    const s=selection(),requestKey=key(s);status.textContent='Cargando velas cerradas de seis temporalidades…';host.replaceChildren();
     const outcomes=await Promise.allSettled(SUMMARY_TF.map(tf=>loadCandles({...s,tf})));
     if(run!==paSeq||requestKey!==key(selection())||$('clPriceActionPanel')?.hidden)return;
     let available=0;const directions=[];
@@ -1718,7 +1724,7 @@
       if(result.state!=='SIN DATOS'&&result.state!=='SIN CONEXIÓN'){available++;directions.push(result.direction);}
     }
     if(!available)status.textContent='No hay historial suficiente o el exchange no entregó velas. Intenta actualizar más tarde.';
-    else {const up=directions.filter(x=>x==='bullish').length,down=directions.filter(x=>x==='bearish').length;status.textContent=`${s.symbol.replace(/-/g,'/')} · Lectura multitemporal: ${up>=3?'predominio alcista':down>=3?'predominio bajista':'señales mixtas'} (${available} de 5 temporalidades con datos). Basada en velas cerradas; no es una predicción.`;}
+    else {const up=directions.filter(x=>x==='bullish').length,down=directions.filter(x=>x==='bearish').length;status.textContent=`${s.symbol.replace(/-/g,'/')} · Lectura multitemporal: ${up>available/2?'predominio alcista':down>available/2?'predominio bajista':'señales mixtas'} (${available} de ${SUMMARY_TF.length} temporalidades con datos). Basada en velas cerradas; no es una predicción.`;}
   }
   async function monitor(force=false){if(window.CLComparisonPanel)return;if(monitorBusy){monitorAgain=true;return;}if(!force&&Date.now()-monitorLast<60000)return;monitorBusy=true;monitorLast=Date.now();const s=selection(),id=monitorRequest;try{put('engineState','ANALIZANDO');const result=await Promise.allSettled(['5m','15m'].map(async tf=>await loadCandles({...s,tf})));if(id!==monitorRequest)return;let success=0;for(let i=0;i<2;i++){const tf=i?'15m':'5m',suffix=i?'15':'5',item=result[i],r=item.status==='fulfilled'?analyze(item.value,tf):{state:'SIN CONEXIÓN',direction:'neutral',detail:'No se pudieron cargar velas.',metrics:'—'};if(item.status==='fulfilled'&&r.state!=='SIN DATOS')success++;put('state'+suffix,r.state);put('detail'+suffix,r.detail);put('metrics'+suffix,r.metrics);const el=$('state'+suffix);if(el){el.className='state '+r.direction;const h=el.closest('.signal-card')?.querySelector('h3');if(h)h.textContent=s.symbol+' / '+tf;}}put('engineState',success?'ANALIZANDO':'SIN CONEXIÓN');}catch(e){if(id===monitorRequest)put('engineState','SIN CONEXIÓN');console.warn('Monitor:',e);}finally{monitorBusy=false;if(monitorAgain){monitorAgain=false;queueMicrotask(()=>monitor(true));}}}
   function scannerUI(){if($('clScanner'))return;const host=$('clScannerHost')||$('clScreenScanner');if(!host)return;const section=document.createElement('section');section.id='clScanner';section.className='cl-module';section.innerHTML='<h2>📡 Escáner CRYPTOLEXUZ</h2><p id="clScanStatus">Esperando análisis...</p><div class="chart-controls"><button id="clScanNow" type="button">↻ Escanear</button><button id="clNotify" type="button">🔔 Activar avisos</button></div><p class="cl-notice">Catorce activos · Señales en 5m y 15m · LONG / SHORT</p><div id="clScanBody" class="cl-scan-grid" aria-live="polite">Iniciando...</div><p id="clScanErrors" class="cl-notice"></p>';host.appendChild(section);$('clScanNow')?.addEventListener('click',()=>scan(true));$('clNotify')?.addEventListener('click',async()=>{if(!('Notification'in window)){alert('Notificaciones no disponibles.');return;}try{const p=await Notification.requestPermission();put('clNotify',p==='granted'?'🔔 Avisos activos':'🔕 Sin permiso');}catch(e){console.warn('Notificaciones:',e);}});}
