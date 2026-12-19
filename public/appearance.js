@@ -6,7 +6,7 @@
   const sync=()=>{
     const light=root.dataset.clAppearance==='light',mode=light?'light':'dark';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content',light?'#f3f5fb':'#050716');
-    if(quick){const label=light?'Cambiar a modo oscuro':'Cambiar a modo claro';quick.textContent=light?'☾':'☀';quick.setAttribute('aria-label',label);quick.title=label;}
+    if(quick){const label=light?'Cambiar a modo noche':'Cambiar a modo día';quick.textContent=light?'☾':'☀';quick.setAttribute('aria-label',label);quick.title=label;}
     for(const button of controls)button.setAttribute('aria-pressed',String(button.dataset.clAppearanceChoice===mode));
     window.dispatchEvent(new Event('cryptolexuz:appearance'));
   };
