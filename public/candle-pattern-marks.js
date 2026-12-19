@@ -196,10 +196,10 @@
   function menuPlacement(rect,w,h,width){
     const gap=8,top=Math.max(gap,Math.min(rect.bottom+6,h-148));
     const left=Math.max(gap,Math.min(rect.left,w-width-gap));
-    return {left,top,maxHeight:Math.max(80,h-top-gap)};
+    return {left,top,maxHeight:Math.min(224,Math.max(80,h-top-gap))};
   }
   function placeMenu(){
-    const pos=menuPlacement(button.getBoundingClientRect(),document.documentElement.clientWidth,window.innerHeight,menu.offsetWidth||Math.min(340,window.innerWidth-16));
+    const pos=menuPlacement(button.getBoundingClientRect(),document.documentElement.clientWidth,window.innerHeight,menu.offsetWidth||Math.min(248,window.innerWidth-16));
     Object.assign(menu.style,{left:pos.left+'px',top:pos.top+'px',maxHeight:pos.maxHeight+'px'});
   }
   button.addEventListener('click',()=>{
