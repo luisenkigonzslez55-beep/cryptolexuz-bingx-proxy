@@ -193,7 +193,26 @@
     if(next&&next!==chart){chart=next;chart.timeScale().subscribeVisibleLogicalRangeChange(rangeChanged);}
     refresh(true);
   }
-  button.addEventListener('click',()=>{sync();if(!menu.open)menu.showModal();});
+  function menuPlacement(rect,w,h,width){
+    const gap=8,top=Math.max(gap,Math.min(rect.bottom+6,h-148));
+    const left=Math.max(gap,Math.min(rect.left,w-width-gap));
+    return {left,top,maxHeight:Math.max(80,h-top-gap)};
+  }
+  function placeMenu(){
+    const pos=menuPlacement(button.getBoundingClientRect(),document.documentElement.clientWidth,window.innerHeight,menu.offsetWidth||Math.min(340,window.innerWidth-16));
+    Object.assign(menu.style,{left:pos.left+'px',top:pos.top+'px',maxHeight:pos.maxHeight+'px'});
+  }
+  button.addEventListener('click',()=>{
+    sync();if(menu.open)return;
+    menu.showModal();placeMenu();button.setAttribute('aria-expanded','true');
+  });
+  menu.addEventListener('close',()=>button.setAttribute('aria-expanded','false'));
+  menu.addEventListener('click',e=>{
+    if(e.target!==menu)return;
+    const r=menu.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)menu.close();
+  });
+  window.addEventListener('resize',()=>{if(menu.open)placeMenu();},{passive:true});
   menu.querySelector('[data-candle-menu-close]')?.addEventListener('click',()=>menu.close());
   for(const item of items)item.addEventListener('click',()=>{
     const family=item.dataset.candleFamily;if(!Object.hasOwn(labels,family))return;
