@@ -19,7 +19,7 @@
     return b.slice(1).filter((c,i)=>(c.close-b[i].close)*dir>0).length>=3?dir:0;
   }
   function findCandles(data,tf,now,enabled){
-    const bars=data.slice(-260).filter(c=>closedBy(c,tf,now));
+    const bars=data.filter(c=>closedBy(c,tf,now));
     const out=[];
     function add(family,dir,name,start,end){
       const c=bars[end];
@@ -101,7 +101,7 @@
   const palettes={night:{harami:'#2dd4bf',upperWick:'#7dd3fc',stars:'#ffad87',lowerWick:'#c4a5ff',piercing:'#c5e982',engulfing:'#d4d9e2',march:'#f879d4',tweezers:'#f4d467',methods:'#36d381'},day:{harami:'#087f73',upperWick:'#066b99',stars:'#ac4d2a',lowerWick:'#65419f',piercing:'#557921',engulfing:'#5e6878',march:'#96206f',tweezers:'#836000',methods:'#08633a'}};
   const enabled={};try{Object.assign(enabled,JSON.parse(CLPanelPrefs.getItem(key)||'{}'));}catch{}
   const items=[...menu.querySelectorAll('[data-candle-family]')];
-  let chart=null,canvas,lastBars,lastStamp='',findings=[],paintPending=false;
+  let chart=null,canvas,lastBars,lastStamp='',findings=[],paintPending=false,refreshPending=false;
   function familyColors(){return document.documentElement.dataset.clAppearance==='light'?palettes.day:palettes.night;}
   function sync(){
     const count=items.filter(item=>Boolean(enabled[item.dataset.candleFamily])).length;
@@ -115,13 +115,32 @@
       if(swatch)swatch.style.backgroundColor=colors[family];
     }
   }
+  function windowFor(data,range){
+    const last=data.length-1;
+    if(!range||!Number.isFinite(range.to)||!Number.isFinite(range.from)||last<0)
+      return {left:Math.max(0,last-259),right:last};
+    const right=Math.min(last,Math.max(0,Math.floor(range.to)));
+    const left=Math.max(0,Math.min(right,Math.floor(range.from))-10);
+    return {left,right};
+  }
   function refresh(force=false){
-    const api=window.CryptolexuzChart,data=api?.getRows?.(),tf=api?.getSelection?.().tf;
-    if(!data?.length||!tf){findings=[];schedulePaint();return;}
-    const now=Math.floor(Date.now()/1000),last=data.at(-1);
-    const tag=[tf,data[0].time,data.length,last.time,last.open,last.close,last.high,last.low,closedBy(last,tf,now)].join('|');
-    if(force||lastBars!==data||tag!==lastStamp){lastStamp=tag;lastBars=data;findings=findCandles(data,tf,now,enabled);}
+    const api=window.CryptolexuzChart,data=api?.getRows?.(),s=api?.getSelection?.();
+    if(!items.some(item=>enabled[item.dataset.candleFamily])||!data?.length||!s?.tf){
+      findings=[];lastStamp='';schedulePaint();return;
+    }
+    const tf=s.tf,now=Math.floor(Date.now()/1000),last=data.at(-1);
+    const {left,right}=windowFor(data,api.chart?.timeScale().getVisibleLogicalRange());
+    const tag=[s.exchange,s.market,s.symbol,tf,data[0].time,data.length,left,right,last.time,last.open,last.close,last.high,last.low,closedBy(last,tf,now)].join('|');
+    if(force||lastBars!==data||tag!==lastStamp){
+      lastStamp=tag;lastBars=data;
+      findings=findCandles(data.slice(left,right+1),tf,now,enabled);
+    }
     schedulePaint();
+  }
+  function rangeChanged(){
+    if(refreshPending)return;
+    refreshPending=true;
+    requestAnimationFrame(()=>{refreshPending=false;refresh();});
   }
   function schedulePaint(){if(!paintPending){paintPending=true;requestAnimationFrame(()=>{paintPending=false;paint();});}}
   function paint(){
@@ -144,7 +163,6 @@
     const width=Math.max(2,Math.min(38,barWidth*.84));
     const groups=new Map();
     for(const finding of findings){
-      if(finding.state==='invalid'||finding.state==='expired')continue;
       for(const candle of finding.candles){
         let group=groups.get(candle.time);
         if(!group){group={candle,families:new Map()};groups.set(candle.time,group);}
@@ -172,7 +190,7 @@
   }
   function bind(){
     const next=window.CryptolexuzChart?.chart;
-    if(next&&next!==chart){chart=next;chart.timeScale().subscribeVisibleLogicalRangeChange(schedulePaint);}
+    if(next&&next!==chart){chart=next;chart.timeScale().subscribeVisibleLogicalRangeChange(rangeChanged);}
     refresh(true);
   }
   button.addEventListener('click',()=>{sync();if(!menu.open)menu.showModal();});
