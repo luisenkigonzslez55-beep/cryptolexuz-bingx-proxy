@@ -48,6 +48,15 @@
         if(up?c.open<=p.close&&c.close>midpoint&&c.close<p.open:c.open>=p.close&&c.close<midpoint&&c.close>p.open)
           add('piercing',side(c),up?'Línea penetrante':'Nube oscura',i-1,i);
       }
+      if(enabled.tweezers&&i>=6&&side(p)&&side(c)===-side(p)&&trend(bars,i-1)===side(p)){
+        const up=side(c)>0,spanP=p.high-p.low,spanC=c.high-c.low;
+        const a=up?p.low:p.high,b=up?c.low:c.high;
+        const wickA=up?lower(p)-p.low:p.high-upper(p),wickB=up?lower(c)-c.low:c.high-upper(c);
+        const tolerance=Math.min(spanP,spanC)*.12;
+        if(spanP>0&&spanC>0&&Math.abs(a-b)<=tolerance&&wickA>=spanP*.12&&wickB>=spanC*.12&&
+          (up?c.close>c.low+spanC*.55:c.close<c.high-spanC*.55))
+          add('tweezers',side(c),up?'Pinza de suelo':'Pinza de techo',i-1,i);
+      }
       if(enabled.march&&i>=7&&side(c)&&side(q)===side(c)&&side(p)===side(c)&&trend(bars,i-2)===-side(c)){
         const d=side(c);
         const strong=b=>{
@@ -78,8 +87,8 @@
   const button=document.getElementById('clCandlePatterns'),menu=document.getElementById('clCandlePatternMenu'),host=document.getElementById('chart');
   if(!button||!menu||!host)return;
   const key='cryptolexuz-candle-families-v1';
-  const labels={harami:'Harami',upperWick:'Estrella fugaz / martillo invertido',stars:'Estrellas de tres velas',lowerWick:'Hombre colgado / martillo',piercing:'Línea penetrante / Nube oscura',engulfing:'Envolvente',march:'Tres soldados / Tres cuervos'};
-  const palettes={night:{harami:'#2dd4bf',upperWick:'#7dd3fc',stars:'#ffad87',lowerWick:'#c4a5ff',piercing:'#c5e982',engulfing:'#d4d9e2',march:'#f879d4'},day:{harami:'#087f73',upperWick:'#066b99',stars:'#ac4d2a',lowerWick:'#65419f',piercing:'#557921',engulfing:'#5e6878',march:'#96206f'}};
+  const labels={harami:'Harami',upperWick:'Estrella fugaz / martillo invertido',stars:'Estrellas de tres velas',lowerWick:'Hombre colgado / martillo',piercing:'Línea penetrante / Nube oscura',engulfing:'Envolvente',march:'Tres soldados / Tres cuervos',tweezers:'Pinzas'};
+  const palettes={night:{harami:'#2dd4bf',upperWick:'#7dd3fc',stars:'#ffad87',lowerWick:'#c4a5ff',piercing:'#c5e982',engulfing:'#d4d9e2',march:'#f879d4',tweezers:'#f4d467'},day:{harami:'#087f73',upperWick:'#066b99',stars:'#ac4d2a',lowerWick:'#65419f',piercing:'#557921',engulfing:'#5e6878',march:'#96206f',tweezers:'#836000'}};
   const enabled={};try{Object.assign(enabled,JSON.parse(CLPanelPrefs.getItem(key)||'{}'));}catch{}
   const items=[...menu.querySelectorAll('[data-candle-family]')];
   let chart=null,canvas,lastBars,lastStamp='',findings=[],paintPending=false;
