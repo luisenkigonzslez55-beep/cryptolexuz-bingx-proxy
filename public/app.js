@@ -32,6 +32,7 @@
   let profileAttached=null, lastProfileRows=null, keyLevels=[], fvgMinWidth=0;
   let rsiValues=[], displayedRsiDivergence=null, rsiDivergenceSignature='', skdjDivergenceSignature='';
   let activeSpeech=null;
+  let zoneMemoryInput=null,zoneMemoryMarket='',zoneMemoryResult=[];
   let sweepPlanLines=[],sweepPlanSignature='',sweepPlanPaint=null;
   const dailyReferenceCache=new Map();
   const referenceLabels={'4h':'Cuatro horas','1d':'Diaria','1w':'Semanal','1M':'Mensual'};
@@ -979,11 +980,84 @@
       }));
     });
   }
+  function advanceZoneMemory(record,c){
+    const support=record.control==='support',side=support?-1:1;
+    const far=support?record.low:record.high,near=support?record.high:record.low;
+    const close=c.close*side,reclaimed=close<near*side;
+    const extreme=(support?c.low:c.high)*side;
+    const touches=c.low<=record.high&&c.high>=record.low;
+    if(record.state==='restored'){
+      if(close>far*side){record.state='broken';record.extreme=extreme;record.trigger=null;record.breakTime=c.time;record.recovery=0;}
+      return record;
+    }
+    if(reclaimed){
+      record.recovery++;
+      if(record.recovery>=2)record.state='restored';
+      else if(record.state!=='confirmed')record.state='recovering';
+      return record;
+    }
+    if(record.recovery){
+      record.recovery=0;
+      if(record.state==='recovering'){
+        record.state='broken';record.trigger=null;record.extreme=extreme;
+        return record;
+      }
+    }
+    if(record.state==='tested'&&close>record.trigger){record.state='confirmed';return record;}
+    if(record.state==='broken'){
+      if(touches&&close>far*side){record.state='tested';record.trigger=record.extreme;}
+      else record.extreme=Math.max(record.extreme,extreme);
+    }
+    return record;
+  }
+  function deriveZoneMemory(bars,pick){
+    const eligible=[];
+    for(let i=Math.max(10,bars.length-72);i<bars.length;i++){
+      const candle=bars[i],last=bars[i-1];
+      for(const record of eligible)advanceZoneMemory(record,candle);
+      if(candle.close===last.close)continue;
+      const control=candle.close<last.close?'support':'resistance';
+      const pre=bars.slice(Math.max(0,i-300),i);
+      for(const zone of pick(pre,last.close,{support:control==='support',resistance:control==='resistance'})){
+        if(control==='support'?candle.close>=zone.low:candle.close<=zone.high)continue;
+        const overlaps=eligible.some(z=>z.control===control&&Math.max(z.low,zone.low)<=Math.min(z.high,zone.high));
+        if(overlaps)continue;
+        eligible.push({...zone,state:'broken',breakTime:candle.time,recovery:0,trigger:null,
+          extreme:control==='support'?-candle.low:candle.high});
+      }
+    }
+    return eligible;
+  }
+  function zoneMemoryFor(bars,current,s){
+    const data=bars.slice(-372);
+    if(zoneMemoryMarket!==key(s)||!zoneMemoryInput||zoneMemoryInput.length!==data.length||
+      !data.every((bar,i)=>sameCandle(bar,zoneMemoryInput[i]))){
+      zoneMemoryMarket=key(s);zoneMemoryInput=data;
+      zoneMemoryResult=deriveZoneMemory(data,deriveKeyLevels);
+    }
+    return ['support','resistance'].flatMap(control=>{
+      if(!prefs.indicators[control])return [];
+      return zoneMemoryResult.filter(z=>z.control===control)
+        .sort((a,b)=>Math.abs(a.price-current)-Math.abs(b.price-current)||b.breakTime-a.breakTime).slice(0,2)
+        .map(z=>{
+          const previous=control==='support'?'Soporte':'Resistencia',next=control==='support'?'Resistencia':'Soporte';
+          const title={broken:previous+' roto: posible '+next.toLowerCase(),tested:next+' en prueba',
+            recovering:'Recuperando zona',confirmed:next+' confirmada',restored:previous+' recuperado'}[z.state]
+            .replace('Resistencia roto','Resistencia rota').replace('Soporte confirmada','Soporte confirmado')
+            .replace('Resistencia recuperado','Resistencia recuperada');
+          const color=z.state==='confirmed'?(control==='support'?C.red:C.green):z.state==='restored'?z.color:'#94a3b8';
+          return {...z,title,color,strong:false,memory:true};
+        });
+    });
+  }
   function updateLevels(){
     if(!series.price)return;
     const current=rows.at(-1)?.close;
-    const levels=prefs.indicators.support||prefs.indicators.resistance
-      ?deriveKeyLevels(closed(rows,selection().tf),current,prefs.indicators):[];
+    const s=selection(),active=prefs.indicators.support||prefs.indicators.resistance;
+    const bars=active&&currentKey===key(s)?rows.filter(c=>sweepCandleEnd(c.time,s.tf)<=now()-2):[];
+    const memory=bars.length?zoneMemoryFor(bars,current,s):[];
+    const ordinary=bars.length?deriveKeyLevels(bars,current,prefs.indicators):[];
+    const levels=[...memory,...ordinary.filter(z=>!memory.some(m=>Math.max(m.low,z.low)<=Math.min(m.high,z.high)))];
     const signature=JSON.stringify(levels);
     if(signature!==levelSignature){
       levelSignature=signature;
@@ -1025,7 +1099,7 @@
     const lines=[];
     for(const [control,label] of [['support','Soporte'],['resistance','Resistencia']]){
       if(!prefs.indicators[control])continue;
-      const group=levels.filter(level=>level.title.startsWith(label));
+      const group=levels.filter(level=>!level.memory&&level.control===control);
       if(!group.length)lines.push(label+': sin nivel detectado de este lado del precio.');
       for(const [index,level] of group.entries()){
         const edge=control==='support'?level.high:level.low;
@@ -1035,6 +1109,11 @@
           ' · '+level.touches+(level.touches===1?' giro':' giros')+(level.strong?' · Más fuerte por giros':'')+(level.rejection?' · Mayor rechazo reciente':'')+
           (index===0?' · Más cercano':''));
       }
+    }
+    for(const z of memory){
+      const range=z.low===z.high?priceText(z.low):priceText(z.low)+'–'+priceText(z.high);
+      const waiting=z.state==='broken'?' · Esperando regreso':'';
+      lines.push(z.title+': '+range+waiting);
     }
     const message=summary.hidden?'':['Soportes y resistencias · '+selection().tf,...lines].join('\n');
     const reading=$('clKeyLevelReading');
@@ -1221,7 +1300,7 @@
       const thickness=Math.max(6,Math.abs(bottom-top)*weight), y=(top+bottom-thickness)/2;
       return {level,index,average,thickness,y};
     }).filter(box=>box&&box.y<height&&box.y+box.thickness>0);
-    visible.sort((a,b)=>Number(b.level.strong)-Number(a.level.strong)||
+    visible.sort((a,b)=>Number(Boolean(b.level.memory))-Number(Boolean(a.level.memory))||Number(b.level.strong)-Number(a.level.strong)||
       b.level.touches-a.level.touches||Number(b.level.rejection)-Number(a.level.rejection)||a.index-b.index);
     const drawn=[], labels=[];
     const labelGap=priceLabelSize()+7;
@@ -1238,9 +1317,17 @@
     }
     for(const {level,average,thickness,y} of drawn){
       const contrast=prefs.options.bandPalette==='contrast';
-      ctx.fillStyle=contrast?(level.color===C.green?C.blue:C.orange):level.color;
+      ctx.fillStyle=contrast&&level.color!== '#94a3b8'?(level.color===C.green?C.blue:C.orange):level.color;
       ctx.globalAlpha=(level.strong?.62:.43)*Math.max(.15,Math.min(1,Number(prefs.options.bandOpacity)/100||.65));
       ctx.fillRect(0,y,paneWidth,thickness);
+      if(level.memory&&labels.some(box=>box.level===level)){
+        const text=level.title;
+        ctx.font='bold 9px system-ui';ctx.globalAlpha=.93;
+        const textWidth=ctx.measureText(text).width,x=Math.max(2,paneWidth-textWidth-7),yy=Math.max(10,average-2);
+        ctx.fillStyle='#101827';ctx.fillRect(x-2,yy-9,textWidth+4,11);
+        ctx.fillStyle=level.color;ctx.fillText(text,x,yy);
+        ctx.fillStyle=level.color;
+      }
       if(prefs.options.bandAverage!==false){
         ctx.globalAlpha=level.strong?.70:.45;
         ctx.fillRect(0,average,paneWidth,1);
@@ -1410,7 +1497,7 @@
   const tickerURL=s=>'/api/exchange/'+encodeURIComponent(s.exchange)+'/ticker/'+encodeURIComponent(s.symbol)+'?market='+encodeURIComponent(s.market);
   function sameCandle(a,b){return Boolean(a&&b&&a.time===b.time&&a.open===b.open&&a.high===b.high&&a.low===b.low&&a.close===b.close&&a.volume===b.volume);}
   function classifyChange(oldData,newData){if(!oldData.length||!newData.length)return'rebuild';if(oldData.length===newData.length&&oldData.slice(0,-1).every((c,i)=>sameCandle(c,newData[i])))return sameCandle(oldData.at(-1),newData.at(-1))?'none':'last';if(newData.length===oldData.length+1&&oldData.every((c,i)=>sameCandle(c,newData[i])))return'append';return'rebuild';}
-  function applyCandles(data,s){const changed=currentKey!==key(s),type=changed?'rebuild':classifyChange(rows,data);if(type==='none'){put('status','Velas actualizadas');refreshPreviousDay();return;}const previous=changed?null:range();if(changed)olderExhausted=false;rows=data;currentKey=key(s);const last=data.at(-1);if(type==='last'||type==='append'){series.price.update(last);series.volume?.update(volumeBar(last));}else{series.price.setData(rows);const vols=rows.map(volumeBar);series.volume?.setData(vols);if(series.volume)seriesCache.delete(series.volume);}const force=type==='rebuild'||changed;updateIndicators(force);updateModules(force);if(changed)resetView();else if(force&&previous)restore(previous);put('chartTitle',s.symbol+' · '+s.tf);put('volumeLabel',s.symbol===GOLD?'GOLD':s.symbol===OIL?'OIL WTI':s.symbol.split('-')[0]);scheduleOverlay();}
+  function applyCandles(data,s){const changed=currentKey!==key(s),type=changed?'rebuild':classifyChange(rows,data);if(type==='none'){put('status','Velas actualizadas');refreshPreviousDay();updateLevels();return;}const previous=changed?null:range();if(changed)olderExhausted=false;rows=data;currentKey=key(s);const last=data.at(-1);if(type==='last'||type==='append'){series.price.update(last);series.volume?.update(volumeBar(last));}else{series.price.setData(rows);const vols=rows.map(volumeBar);series.volume?.setData(vols);if(series.volume)seriesCache.delete(series.volume);}const force=type==='rebuild'||changed;updateIndicators(force);updateModules(force);if(changed)resetView();else if(force&&previous)restore(previous);put('chartTitle',s.symbol+' · '+s.tf);put('volumeLabel',s.symbol===GOLD?'GOLD':s.symbol===OIL?'OIL WTI':s.symbol.split('-')[0]);scheduleOverlay();}
   async function loadOlderWhenNeeded(){
     const visible=range(),s=selection();
     const generation=chartRequest;
