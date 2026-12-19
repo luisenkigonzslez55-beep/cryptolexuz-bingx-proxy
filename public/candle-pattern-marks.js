@@ -38,6 +38,13 @@
           body(p)>=(p.high-p.low)*.55&&body(c)<=body(p)*.55&&body(c)>0&&
           lower(c)>=lower(p)&&upper(c)<=upper(p))
         add('harami',side(c),side(c)>0?'Harami alcista':'Harami bajista',i-1,i);
+      if(enabled.piercing&&i>=6&&side(p)&&side(c)===-side(p)&&trend(bars,i-1)===side(p)&&
+        body(p)>=(p.high-p.low)*.55&&body(c)>=body(p)*.5){
+        const midpoint=(p.open+p.close)/2,up=side(c)>0;
+        // Continuous markets allow a matching open at the previous close (no gap).
+        if(up?c.open<=p.close&&c.close>midpoint&&c.close<p.open:c.open>=p.close&&c.close<midpoint&&c.close>p.open)
+          add('piercing',side(c),up?'Línea penetrante':'Nube oscura',i-1,i);
+      }
       const dir=trend(bars,i),longUp=c.high-upper(c),longDn=lower(c)-c.low;
       if(dir&&body(c)>=span*.07&&body(c)<=span*.35){
         if(enabled.upperWick&&longUp>=body(c)*2&&longDn<=span*.15)
@@ -58,8 +65,8 @@
   const button=document.getElementById('clCandlePatterns'),menu=document.getElementById('clCandlePatternMenu'),host=document.getElementById('chart');
   if(!button||!menu||!host)return;
   const key='cryptolexuz-candle-families-v1';
-  const labels={harami:'Harami',upperWick:'Estrella fugaz / martillo invertido',stars:'Estrellas de tres velas',lowerWick:'Hombre colgado / martillo'};
-  const palettes={night:{harami:'#2dd4bf',upperWick:'#7dd3fc',stars:'#ffad87',lowerWick:'#c4a5ff'},day:{harami:'#087f73',upperWick:'#066b99',stars:'#ac4d2a',lowerWick:'#65419f'}};
+  const labels={harami:'Harami',upperWick:'Estrella fugaz / martillo invertido',stars:'Estrellas de tres velas',lowerWick:'Hombre colgado / martillo',piercing:'Línea penetrante / Nube oscura'};
+  const palettes={night:{harami:'#2dd4bf',upperWick:'#7dd3fc',stars:'#ffad87',lowerWick:'#c4a5ff',piercing:'#c5e982'},day:{harami:'#087f73',upperWick:'#066b99',stars:'#ac4d2a',lowerWick:'#65419f',piercing:'#557921'}};
   const enabled={};try{Object.assign(enabled,JSON.parse(CLPanelPrefs.getItem(key)||'{}'));}catch{}
   const items=[...menu.querySelectorAll('[data-candle-family]')];
   let chart=null,canvas,lastBars,lastStamp='',findings=[],paintPending=false;
