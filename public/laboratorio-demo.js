@@ -28,6 +28,7 @@ el.innerHTML=`<h2>Laboratorio demo</h2><button type="button" id="clLabToggle" ar
 #clLabHistory summary {cursor:pointer;min-height:34px}
 .cl-lab-chart {width:100%;overflow:hidden;border-radius:9px;background:#101827}
 .cl-lab-chart svg {width:100%;height:clamp(295px,55vh,540px);display:block} #clLabChartView.is-full svg{height:calc(100dvh - 106px)}
+.cl-lab-legend[hidden]{display:none!important}
 .cl-lab-legend {display:flex;flex-wrap:wrap;gap:8px 14px}
 .cl-lab-legend span::before {content:"";width:10px;height:10px;display:inline-block;border-radius:2px;background:#249f78;margin-right:5px}
 .cl-lab-legend span:nth-child(2)::before {background:#da4369}
@@ -101,7 +102,7 @@ function showMarket(){
     ws.onmessage=e=>{
       if(run!==generation)return;
       let msg;try{msg=JSON.parse(e.data);}catch{return;}
-      if(msg.type!=='price'||msg.symbol!==symbol||msg.exchange!=='bingx'||msg.market!=='perpetual'||msg.source!=='websocket'||!Number.isFinite(msg.price)||msg.price<=0||Math.abs(Date.now()-msg.timestamp)>30000)return;
+      if(msg.type!=='price'||msg.symbol!==symbol||msg.exchange!=='bingx'||msg.market!=='perpetual'||msg.source!=='websocket'||!Number.isFinite(msg.price)||msg.price<=0||!Number.isFinite(msg.timestamp)||Math.abs(Date.now()-msg.timestamp)>30000)return;
       markedAt=Date.now();quote.textContent='BingX · '+money.format(msg.price)+' USDT';
     };
     ws.onclose=()=>{if(run===generation){markedAt=0;quote.textContent='Sin datos recientes de BingX';retry=setTimeout(connect,5000);}};
