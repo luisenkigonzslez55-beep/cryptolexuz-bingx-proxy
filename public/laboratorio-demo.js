@@ -11,6 +11,7 @@ el.innerHTML=`<h2>Laboratorio demo</h2><button type="button" id="clLabToggle" ar
 <label>Activo de la muestra <select id="clLabAsset"><option value="BTC">Bitcoin</option><option value="ETH">Ethereum</option><option value="GOLD">Oro</option><option value="WTI">Petróleo WTI</option></select></label>
 <div class="cl-lab-chart" role="img" aria-label="Ejemplo: caída por debajo de la zona de entrada long y apertura de cobertura short"></div>
 <p class="cl-lab-legend"><span>Entrada long</span><span>Entrada short de cobertura</span></p>
+<h3 id="clLabHistoryTitle">Historial del activo</h3><ul id="clLabHistory"></ul>
 </div>
 <style>
 #clLaboratorio {margin-block:12px}
@@ -36,7 +37,21 @@ return `<line x1="${x(i)}" y1="${y(h)}" x2="${x(i)}" y2="${y(l)}" stroke="${colo
 const asset=el.querySelector('#clLabAsset'),chart=el.querySelector('.cl-lab-chart');
 const samples={BTC:[47000,480,2,5],ETH:[2500,25,2,6],GOLD:[3650,36,3,6],WTI:[65,.65,3,7]};
 const money=new Intl.NumberFormat('es-MX',{maximumFractionDigits:2});
+const history=el.querySelector('#clLabHistory'),historyTitle=el.querySelector('#clLabHistoryTitle');
+const closedExamples=[
+  {asset:'BTC',side:'LONG',entry:46700,exit:46655,net:-8.81},
+  {asset:'ETH',side:'SHORT',entry:2510,exit:2504,net:7.96},
+  {asset:'GOLD',side:'LONG',entry:3652,exit:3660,net:6.94},
+  {asset:'WTI',side:'SHORT',entry:65.05,exit:65.11,net:-8.61}
+];
 function render(){
+const names={BTC:'Bitcoin',ETH:'Ethereum',GOLD:'Oro',WTI:'Petróleo WTI'};
+historyTitle.textContent='Historial de '+names[asset.value]+' · muestra';
+history.replaceChildren(...closedExamples.filter(row=>row.asset===asset.value).map(row=>{
+   const item=document.createElement('li');
+   item.textContent=row.side+' · Entrada '+money.format(row.entry)+' · Salida '+money.format(row.exit)+' · Neto '+(row.net>0?'+':'')+money.format(row.net)+' USDT ficticios';
+   return item;
+}));
 const [p,m,longIndex,shortIndex]=samples[asset.value]||samples.BTC;
 const longY=y(data[longIndex][3]),shortY=y(data[shortIndex][3]);
 const longPrice=money.format(p+(data[longIndex][3]-102)*m/12);
