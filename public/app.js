@@ -21,7 +21,7 @@
   const SETTINGS_KEY='cryptolexuz-chart-settings-v1', HISTORY_KEY='cryptolexuz-v31-history', LEGACY_HISTORY_KEY='cryptolexuz-v16-history';
   const MA_DEFAULT=[{period:55,color:C.orange,width:2,enabled:true},{period:100,color:C.red,width:3,enabled:false},{period:200,color:C.blue,width:2,enabled:false}];
   const EMA_DEFAULT=[{period:21,color:C.purple,width:2,enabled:true}];
-  const IND_DEFAULT={VWAP:false,LSR:false,BOLL:false,SAR:false,MACD:false,KDJ:false,WR:false,CCI:false,SKDJ:false,Squeeze:false,MA:true,EMA:true,VOL:true,RSI:true,ADX:false,AO:false,FVG:true,IFVG:false,liquidity:false,sweeps:false,sweepPlan:false,support:false,resistance:false};
+  const IND_DEFAULT={VWAP:false,LSR:false,BOLL:false,SAR:false,MACD:false,KDJ:false,WR:false,CCI:false,SKDJ:false,Squeeze:false,MA:true,EMA:true,VOL:true,RSI:true,ADX:false,AO:false,FVG:true,IFVG:false,liquidity:false,sweeps:false,sweepPlan:false,prevDay:false,support:false,resistance:false};
   const charts={}, series={}, moving=new Map(), seriesCache=new WeakMap(), timers=[], cache=new Map(), levelLines=[];
   let prefs, rows=[], zones=[], pivots=[], history=[], currentKey='', chartRequest=0, tickerRequest=0, monitorRequest=0, scanRequest=0;
   let chartBusy=false, olderExhausted=false, tickerBusy=false, monitorBusy=false, scanBusy=false, verifyBusy=false;
@@ -33,6 +33,7 @@
   let rsiValues=[], displayedRsiDivergence=null, rsiDivergenceSignature='', skdjDivergenceSignature='';
   let activeSpeech=null;
   let sweepPlanLines=[],sweepPlanSignature='',sweepPlanPaint=null;
+  const dailyReferenceCache=new Map();
   const now=()=>Math.floor(Date.now()/1000);
   const emit=(name,detail={})=>window.dispatchEvent(new CustomEvent(name,{detail}));
   const put=(id,value)=>{const el=$(id);if(el&&el.textContent!==String(value))el.textContent=String(value);};
@@ -738,7 +739,7 @@
   function rebuildMoving(){if(!charts.price)return;const wanted=new Set();for(const conf of movingConfigurations()){const id=conf.method+':'+conf.period;wanted.add(id);let item=moving.get(id);if(!item){item=charts.price.addLineSeries({color:conf.color,lineWidth:conf.width,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});moving.set(id,item);}else item.applyOptions({color:conf.color,lineWidth:conf.width});}for(const [id,item] of moving){if(!wanted.has(id)){try{charts.price.removeSeries(item);}catch{}seriesCache.delete(item);moving.delete(id);}}}
   function updateMoving(closes,force=false){rebuildMoving();for(const conf of movingConfigurations()){const target=moving.get(conf.method+':'+conf.period),values=conf.enabled?(conf.method==='ema'?ema(closes,conf.period):sma(closes,conf.period)):[];setSeries(target,conf.enabled?lineData(rows,values):[],force);}}
   const namedLines={ema21:['ema',21],ma55:['sma',55],ma100:['sma',100],ma200:['sma',200]};
-  const indicatorMap={vwap:"VWAP",lsr:"LSR",boll:'BOLL',sar:'SAR',macd:'MACD',kdj:'KDJ',wr:'WR',cci:'CCI',skdj:'SKDJ',squeeze:'Squeeze',rsi:'RSI',adx:'ADX',ao:'AO',volume:'VOL',vol:'VOL',fvg:'FVG',ifvg:'IFVG',liquidity:'liquidity',sweeps:'sweeps',sweepplan:'sweepPlan',support:'support',resistance:'resistance',ma:'MA',ema:'EMA'};
+  const indicatorMap={vwap:"VWAP",lsr:"LSR",boll:'BOLL',sar:'SAR',macd:'MACD',kdj:'KDJ',wr:'WR',cci:'CCI',skdj:'SKDJ',squeeze:'Squeeze',rsi:'RSI',adx:'ADX',ao:'AO',volume:'VOL',vol:'VOL',fvg:'FVG',ifvg:'IFVG',liquidity:'liquidity',sweeps:'sweeps',sweepplan:'sweepPlan',prevday:'prevDay',support:'support',resistance:'resistance',ma:'MA',ema:'EMA'};
   function indicatorActive(name){name=String(name||'').toLowerCase();if(namedLines[name]){const [method,period]=namedLines[name],group=method==='ema'?'EMA':'MA',list=method==='ema'?prefs.emaLines:prefs.maLines;return prefs.indicators[group]!==false&&list.some(x=>x.period===period&&x.enabled!==false);}const k=indicatorMap[name];return k?prefs.indicators[k]!==false:false;}
   function updateButtons(){document.querySelectorAll('[data-indicator],[data-osc]').forEach(b=>{const name=String(b.dataset.indicator||b.dataset.osc||'').toLowerCase(),active=indicatorActive(name);if(!indicatorMap[name]&&!namedLines[name]){b.setAttribute('aria-disabled','true');return;}b.removeAttribute('aria-disabled');b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});}
   function updatePanelVisibility(){syncExtraIndicators();void updateLongShort();for(const [id,name] of [['rsiSection','RSI'],['adxSection','ADX'],['aoSection','AO']])if($(id))$(id).hidden=!prefs.indicators[name];syncVolumeDisplay();
@@ -1038,6 +1039,91 @@
     if(reading&&reading.textContent!==explanation)reading.textContent=explanation;
     summary.style.whiteSpace='pre-line';
   }
+  function previousDailyCandle(daily,asOf){
+    return daily.filter(c=>[c.time,c.high,c.low,c.open,c.close].every(Number.isFinite)
+      && c.time+86400<=asOf-2 && c.low>0
+      && c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close))
+      .reduce((last,c)=>!last||c.time>last.time?c:last,null);
+  }
+  function previousDayLevels(day){
+    const upper=Math.max(day.open,day.close),lower=Math.min(day.open,day.close);
+    const ordered=[
+      {value:day.high,label:'Máx. anterior',color:'#aac7f7'},
+      {value:upper,label:'Cuerpo sup.',color:'#aeb8cd'},
+      {value:(day.high+day.low)/2,label:'Centro 50%',color:'#f5ce74',dotted:true},
+      {value:lower,label:'Cuerpo inf.',color:'#aeb8cd'},
+      {value:day.low,label:'Mín. anterior',color:'#aac7f7'}
+    ];
+    const grouped=new Map();
+    for(const level of ordered){
+      const prev=grouped.get(level.value);
+      grouped.set(level.value,prev?{...prev,label:prev.label+' / '+level.label,dotted:prev.dotted||level.dotted}:level);
+    }
+    return [...grouped.values()].sort((a,b)=>b.value-a.value);
+  }
+  function dailyReferenceKey(s){return [s.exchange,s.market,s.symbol].join('|');}
+  function seedDailyReference(states,s,daily,at){
+    const k=dailyReferenceKey(s),slot=states.get(k)??{checked:0,busy:false,day:null};
+    const day=previousDailyCandle(daily,at);
+    if(day&&(!slot.day||day.time>=slot.day.time))slot.day=day;
+    states.set(k,slot);return slot;
+  }
+  function refreshPreviousDay(){
+    const button=$('clPreviousDay');
+    if(!prefs.indicators.prevDay){if(button)button.title='Marcar la última vela diaria cerrada';return;}
+    const current=selection(),id=dailyReferenceKey(current),at=now();
+    const slot=seedDailyReference(dailyReferenceCache,current,current.tf==='1d'?rows:[],at);
+    if(button)button.title=slot.day
+      ? 'Última vela diaria cerrada · '+new Date(slot.day.time*1000).toISOString().slice(0,10)+' UTC'
+      : 'Esperando la última vela diaria cerrada';
+    if(dailyReferenceCache.size>36){
+      for(const [k,v] of dailyReferenceCache)if(k!==id&&!v.busy){dailyReferenceCache.delete(k);break;}
+    }
+    if(current.tf==='1d'&&slot.day){slot.checked=at;return;}
+    if(slot.busy||at-slot.checked<60)return;
+    slot.busy=true;slot.checked=at;
+    loadCandles({...current,tf:'1d'},6).then(data=>{
+      seedDailyReference(dailyReferenceCache,current,data,now());
+      if(id===dailyReferenceKey(selection())&&prefs.indicators.prevDay){
+        const day=slot.day;
+        if(button&&day)button.title='Última vela diaria cerrada · '+new Date(day.time*1000).toISOString().slice(0,10)+' UTC';
+        scheduleOverlay();
+      }
+    }).catch(()=>{}).finally(()=>{slot.busy=false;});
+  }
+  function drawPreviousDay(ctx,width,height){
+    if(!prefs.indicators.prevDay||!rows.length||!charts.price||!series.price)return;
+    const day=dailyReferenceCache.get(dailyReferenceKey(selection()))?.day;
+    if(!day)return;
+    const chart=charts.price,price=series.price,pane=width-(chart.priceScale('right').width?.()||65);
+    const end=day.time+86400;
+    const firstIndex=rows.findIndex((b,i)=>b.time>=day.time||(i+1<rows.length&&rows[i+1].time>day.time));
+    const initial=firstIndex<0?rows.length-1:firstIndex;
+    const scale=chart.timeScale();
+    let previousLabel=-Infinity;
+    const levels=previousDayLevels(day).map(level=>({...level,y:price.priceToCoordinate(level.value)}))
+      .filter(level=>Number.isFinite(level.y)&&level.y>=0&&level.y<=height)
+      .sort((a,b)=>a.y-b.y);
+    ctx.save();ctx.beginPath();ctx.rect(0,0,pane,height);ctx.clip();
+    for(const level of levels){
+      let anchor=initial;
+      if(rows[0].time<end&&(level.value===day.high||level.value===day.low)){
+        const within=rows.findIndex(r=>r.time>=day.time&&r.time<end&&(level.value===day.high?r.high:r.low)===level.value);
+        if(within>=0)anchor=within;
+      }
+      const xx=scale.logicalToCoordinate(anchor);
+      if(!Number.isFinite(xx)||xx>=pane)continue;
+      ctx.globalAlpha=.78;ctx.strokeStyle=level.color;ctx.lineWidth=level.dotted?1.2:.85;
+      ctx.setLineDash(level.dotted?[2,4]:[]);ctx.beginPath();ctx.moveTo(Math.max(0,xx),level.y);ctx.lineTo(pane,level.y);ctx.stroke();
+      if(level.y-previousLabel<12)continue;
+      ctx.setLineDash([]);ctx.font='bold 9px system-ui';ctx.globalAlpha=.93;
+      const label=level.label,w=ctx.measureText(label).width;
+      const x=Math.max(2,pane-w-7),y=Math.max(9,level.y-2);
+      ctx.fillStyle='#101827';ctx.fillRect(x-2,y-9,w+4,11);
+      ctx.fillStyle=level.color;ctx.fillText(label,x,y);previousLabel=level.y;
+    }
+    ctx.restore();
+  }
   function drawFullWidthBands(){
     const chart=$('chart');
     if(!chart||!charts.price||!series.price||!chart.clientWidth||!chart.clientHeight)return;
@@ -1060,6 +1146,7 @@
     ctx.clearRect(0,0,width,height);
     drawZones(ctx,width,height);
     drawSweepPlan(ctx,width,height);
+    drawPreviousDay(ctx,width,height);
     drawKeyBands(ctx,width,height);
     drawVisibleExtremes(ctx,width,height);
   }
@@ -1209,7 +1296,7 @@
     if(data.length)line.applyOptions({color});
     line.setData(data);
   }
-  function updateIndicators(force=false){if(!rows.length||!series.price)return;updateExtraIndicators(rows,force);void updateLongShort();const closes=rows.map(c=>c.close),e=ema(closes,21),m=sma(closes,55),rv=rsi(closes),av=adx(rows),ao=awesomeOscillator(rows);updateMoving(closes,force);setSeries(series.rsi,prefs.indicators.RSI?lineData(rows,rv):[],force);rsiValues=rv;updateRsiDivergence();for(const [name,values] of [['adx',av.adx],['plus',av.plus],['minus',av.minus]])setSeries(series[name],prefs.indicators.ADX?lineData(rows,values):[],force);setSeries(series.ao,prefs.indicators.AO?aoBars(rows,ao):[],force);const tf=selection().tf,valid=closed(rows,tf);updateSweepPlanFromChart(tf);const last=valid.at(-1),index=last?rows.findIndex(c=>c.time===last.time):-1;if(index>=0){for(const [id,value,digits] of [['ema21Value',e[index],2],['ma55Value',m[index],2],['rsiValue',rv[index],1],['adxValue',av.adx[index],1],['rsiChartValue',rv[index],1],['adxChartValue',av.adx[index],1],['aoValue',ao[index],5]])put(id,fmt(value,digits));const r=rv[index];lastRSI=!Number.isFinite(r)?'RSI no disponible.':r<30?'RSI en sobreventa; rebote no confirmado.':r>70?'RSI en sobrecompra; caída no confirmada.':r>=50?'RSI con predominio comprador.':'RSI con predominio vendedor.';put('rsiInterpretation',lastRSI);const strength=av.adx[index];put('adxInterpretation',Number.isFinite(strength)?'ADX '+fmt(strength,1)+(strength>=25?'. Tendencia con fuerza.':'. Tendencia débil.'):'ADX no disponible.');const a=ao[index],p=ao[index-1];put('aoInterpretation',!Number.isFinite(a)?'AO sin historial suficiente.':p<=0&&a>0?'AO: cruce alcista de cero.':p>=0&&a<0?'AO: cruce bajista de cero.':a>0&&a>p?'AO positivo y aumentando.':a>0?'AO positivo, perdiendo impulso.':a<p?'AO negativo y descendiendo.':'AO negativo, recuperando impulso.');const trend=Number.isFinite(e[index])&&Number.isFinite(m[index])?(closes[index]>e[index]&&e[index]>m[index]?'Sesgo alcista':closes[index]<e[index]&&e[index]<m[index]?'Sesgo bajista':'Mercado mixto'):'Historial insuficiente';put('indicatorReadout',trend+'. '+lastRSI);}const previous=valid.slice(-21,-1);if(last&&previous.length===20){const avg=previous.reduce((s,c)=>s+c.volume,0)/20;put('volumeInterpretation',avg?'Volumen de última vela cerrada: '+fmt(last.volume/avg,2)+' veces el promedio.':'Volumen insuficiente.');}pivots=detectPivots(rows);zones=detectFVG(valid);fvgMinWidth=(atr(valid.slice(-15))??0)*.25;const markers=prefs.indicators.sweeps?detectSweeps(rows):[],signature=JSON.stringify(markers);if(markerSignature!==signature){series.price.setMarkers(markers);markerSignature=signature;}updateLevels();scheduleOverlay();}
+  function updateIndicators(force=false){if(!rows.length||!series.price)return;updateExtraIndicators(rows,force);void updateLongShort();const closes=rows.map(c=>c.close),e=ema(closes,21),m=sma(closes,55),rv=rsi(closes),av=adx(rows),ao=awesomeOscillator(rows);updateMoving(closes,force);setSeries(series.rsi,prefs.indicators.RSI?lineData(rows,rv):[],force);rsiValues=rv;updateRsiDivergence();for(const [name,values] of [['adx',av.adx],['plus',av.plus],['minus',av.minus]])setSeries(series[name],prefs.indicators.ADX?lineData(rows,values):[],force);setSeries(series.ao,prefs.indicators.AO?aoBars(rows,ao):[],force);const tf=selection().tf,valid=closed(rows,tf);updateSweepPlanFromChart(tf);refreshPreviousDay();const last=valid.at(-1),index=last?rows.findIndex(c=>c.time===last.time):-1;if(index>=0){for(const [id,value,digits] of [['ema21Value',e[index],2],['ma55Value',m[index],2],['rsiValue',rv[index],1],['adxValue',av.adx[index],1],['rsiChartValue',rv[index],1],['adxChartValue',av.adx[index],1],['aoValue',ao[index],5]])put(id,fmt(value,digits));const r=rv[index];lastRSI=!Number.isFinite(r)?'RSI no disponible.':r<30?'RSI en sobreventa; rebote no confirmado.':r>70?'RSI en sobrecompra; caída no confirmada.':r>=50?'RSI con predominio comprador.':'RSI con predominio vendedor.';put('rsiInterpretation',lastRSI);const strength=av.adx[index];put('adxInterpretation',Number.isFinite(strength)?'ADX '+fmt(strength,1)+(strength>=25?'. Tendencia con fuerza.':'. Tendencia débil.'):'ADX no disponible.');const a=ao[index],p=ao[index-1];put('aoInterpretation',!Number.isFinite(a)?'AO sin historial suficiente.':p<=0&&a>0?'AO: cruce alcista de cero.':p>=0&&a<0?'AO: cruce bajista de cero.':a>0&&a>p?'AO positivo y aumentando.':a>0?'AO positivo, perdiendo impulso.':a<p?'AO negativo y descendiendo.':'AO negativo, recuperando impulso.');const trend=Number.isFinite(e[index])&&Number.isFinite(m[index])?(closes[index]>e[index]&&e[index]>m[index]?'Sesgo alcista':closes[index]<e[index]&&e[index]<m[index]?'Sesgo bajista':'Mercado mixto'):'Historial insuficiente';put('indicatorReadout',trend+'. '+lastRSI);}const previous=valid.slice(-21,-1);if(last&&previous.length===20){const avg=previous.reduce((s,c)=>s+c.volume,0)/20;put('volumeInterpretation',avg?'Volumen de última vela cerrada: '+fmt(last.volume/avg,2)+' veces el promedio.':'Volumen insuficiente.');}pivots=detectPivots(rows);zones=detectFVG(valid);fvgMinWidth=(atr(valid.slice(-15))??0)*.25;const markers=prefs.indicators.sweeps?detectSweeps(rows):[],signature=JSON.stringify(markers);if(markerSignature!==signature){series.price.setMarkers(markers);markerSignature=signature;}updateLevels();scheduleOverlay();}
   async function getJSON(url,timeout=12000){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);try{const response=await fetch(url,{signal:controller.signal,cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(data?.code!==undefined&&![0,'0'].includes(data.code))throw Error(data.msg||data.message||'Error del exchange');return data;}finally{clearTimeout(timer);}}
   const candleURL=(s,limit=300,before=null)=>'/api/exchange/'+encodeURIComponent(s.exchange)+'/klines/'+encodeURIComponent(s.symbol)+'?market='+encodeURIComponent(s.market)+'&interval='+encodeURIComponent(s.tf)+'&limit='+limit+(before?'&before='+encodeURIComponent(before):'');
   const bybitCandlePeriods={
