@@ -290,7 +290,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="fibonacci.js?v=20261215.panel1"></script>
 <script defer src="patterns.js?v=20261219.rsi1"></script>
 <script defer src="patterns-bridge.js?v=1"></script>
-<script defer src="candle-pattern-marks.js?v=10"></script>
+<script defer src="candle-pattern-marks.js?v=11"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
 <script defer src="app.js?v=20261219.zones2"></script>
@@ -406,9 +406,12 @@ html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen>.chart-heading{dis
 html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLeft>#clFullscreenPanelJump{position:static;min-width:0;margin:0;font-size:10px}
 </style>
 <style>
-html #clCandlePatternMenu{position:fixed;inset:auto;width:min(340px,calc(100vw - 16px));max-width:calc(100vw - 16px);margin:0;padding:10px;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 8px 24px #03061155}
+html #clCandlePatternMenu{position:fixed;inset:auto;width:min(248px,calc(100vw - 16px));max-width:calc(100vw - 16px);max-height:224px;margin:0;padding:5px 6px;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 8px 24px #03061155;scrollbar-width:thin}
 html #clCandlePatternMenu::backdrop{background:transparent}
-html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px}
+html #clCandlePatternMenu>strong{display:block;padding:2px 4px;font-size:12px}
+html #clCandlePatternHint{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html #clCandlePatternMenu>button{display:block;width:100%;min-height:32px;margin-top:3px;padding:4px 6px;border-radius:6px;font-size:11px;line-height:1.2;white-space:normal}
+html #clCandlePatternMenu>button[data-candle-menu-close]{position:sticky;bottom:0;min-height:30px;backdrop-filter:blur(9px)}
 </style>
 </head>
 <body>
@@ -555,9 +558,9 @@ html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px}
 </div>
 <div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
 <button id="clCandlePatterns" type="button" class="cl-chart-layer-toggle" aria-haspopup="dialog" aria-controls="clCandlePatternMenu" aria-expanded="false" aria-pressed="false">Patrones de velas</button>
-<dialog id="clCandlePatternMenu" class="cl-selector-dialog" aria-labelledby="clCandlePatternTitle">
+<dialog id="clCandlePatternMenu" class="cl-selector-dialog" aria-labelledby="clCandlePatternTitle" aria-describedby="clCandlePatternHint">
   <strong id="clCandlePatternTitle">Patrones de velas</strong>
-  <p>Se resaltan solo las velas del patrón al cerrar la última. Relleno tenue: potencial. Más visible: confirmado.</p>
+  <p id="clCandlePatternHint">Se resaltan solo las velas del patrón al cerrar la última. Relleno tenue: potencial. Más visible: confirmado.</p>
   <button type="button" data-candle-family="harami" aria-pressed="false"><span class="cl-candle-family-swatch" aria-hidden="true" style="display:inline-block;width:.7em;height:.7em;margin:0 .65em 0 .25em;transform:rotate(45deg);border:0;opacity:.62;vertical-align:.08em"></span>Harami</button>
   <button type="button" data-candle-family="upperWick" aria-pressed="false"><span class="cl-candle-family-swatch" aria-hidden="true" style="display:inline-block;width:.7em;height:.7em;margin:0 .65em 0 .25em;transform:rotate(45deg);border:0;opacity:.62;vertical-align:.08em"></span>Estrella fugaz / martillo invertido</button>
   <button type="button" data-candle-family="stars" aria-pressed="false"><span class="cl-candle-family-swatch" aria-hidden="true" style="display:inline-block;width:.7em;height:.7em;margin:0 .65em 0 .25em;transform:rotate(45deg);border:0;opacity:.62;vertical-align:.08em"></span>Morning Star / Evening Star</button>
