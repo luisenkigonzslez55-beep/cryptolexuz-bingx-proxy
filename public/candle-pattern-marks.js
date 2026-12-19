@@ -23,13 +23,13 @@
     const out=[];
     function add(family,dir,name,start,end){
       const c=bars[end];
-      const first=bars[start],anchor=family==='stars'?(dir===1?Math.min(...bars.slice(start,end+1).map(x=>x.low)):Math.max(...bars.slice(start,end+1).map(x=>x.high))):dir===1?c.low:c.high;
+      const candles=bars.slice(start,end+1).map(({time,high,low})=>({time,high,low}));
       let state=bars.length-1-end>=3?'expired':'pending';
       for(const b of bars.slice(end+1,end+4)){
         if(dir===1?b.close<c.low:b.close>c.high){state='invalid';break;}
         if(dir===1?b.close>c.high:b.close<c.low){state='confirmed';break;}
       }
-      out.push({family,dir,name,startTime:first.time,time:c.time,anchor,state});
+      out.push({family,dir,name,time:c.time,candles,state});
     }
     for(let i=5;i<bars.length;i++){
       const c=bars[i],p=bars[i-1],q=bars[i-2],span=c.high-c.low;
@@ -47,6 +47,16 @@
         // Continuous markets allow a matching open at the previous close (no gap).
         if(up?c.open<=p.close&&c.close>midpoint&&c.close<p.open:c.open>=p.close&&c.close<midpoint&&c.close>p.open)
           add('piercing',side(c),up?'Línea penetrante':'Nube oscura',i-1,i);
+      }
+      if(enabled.march&&i>=7&&side(c)&&side(q)===side(c)&&side(p)===side(c)&&trend(bars,i-2)===-side(c)){
+        const d=side(c);
+        const strong=b=>{
+          const span=b.high-b.low,far=d>0?b.high-b.close:b.close-b.low;
+          return span>0&&body(b)>=span*.55&&far<=span*.28;
+        };
+        const inside=(a,b)=>a.open>=lower(b)&&a.open<=upper(b);
+        if([q,p,c].every(strong)&&inside(p,q)&&inside(c,p)&&p.close*d>q.close*d&&c.close*d>p.close*d)
+          add('march',d,d>0?'Tres soldados blancos':'Tres cuervos negros',i-2,i);
       }
       const dir=trend(bars,i),longUp=c.high-upper(c),longDn=lower(c)-c.low;
       if(dir&&body(c)>=span*.07&&body(c)<=span*.35){
@@ -68,8 +78,8 @@
   const button=document.getElementById('clCandlePatterns'),menu=document.getElementById('clCandlePatternMenu'),host=document.getElementById('chart');
   if(!button||!menu||!host)return;
   const key='cryptolexuz-candle-families-v1';
-  const labels={harami:'Harami',upperWick:'Estrella fugaz / martillo invertido',stars:'Estrellas de tres velas',lowerWick:'Hombre colgado / martillo',piercing:'Línea penetrante / Nube oscura',engulfing:'Envolvente'};
-  const palettes={night:{harami:'#2dd4bf',upperWick:'#7dd3fc',stars:'#ffad87',lowerWick:'#c4a5ff',piercing:'#c5e982',engulfing:'#d4d9e2'},day:{harami:'#087f73',upperWick:'#066b99',stars:'#ac4d2a',lowerWick:'#65419f',piercing:'#557921',engulfing:'#5e6878'}};
+  const labels={harami:'Harami',upperWick:'Estrella fugaz / martillo invertido',stars:'Estrellas de tres velas',lowerWick:'Hombre colgado / martillo',piercing:'Línea penetrante / Nube oscura',engulfing:'Envolvente',march:'Tres soldados / Tres cuervos'};
+  const palettes={night:{harami:'#2dd4bf',upperWick:'#7dd3fc',stars:'#ffad87',lowerWick:'#c4a5ff',piercing:'#c5e982',engulfing:'#d4d9e2',march:'#f879d4'},day:{harami:'#087f73',upperWick:'#066b99',stars:'#ac4d2a',lowerWick:'#65419f',piercing:'#557921',engulfing:'#5e6878',march:'#96206f'}};
   const enabled={};try{Object.assign(enabled,JSON.parse(CLPanelPrefs.getItem(key)||'{}'));}catch{}
   const items=[...menu.querySelectorAll('[data-candle-family]')];
   let chart=null,canvas,lastBars,lastStamp='',findings=[],paintPending=false;
@@ -110,20 +120,34 @@
     const ctx=canvas.getContext('2d');if(!ctx)return;
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
     const pane=w-(api.chart.priceScale('right').width?.()||65);
-    const stack=new Map(),colors=familyColors();
+    const colors=familyColors(),scale=api.chart.timeScale();
+    const barWidth=Number(scale.options?.().barSpacing)||8;
+    const width=Math.max(2,Math.min(38,barWidth*.84));
+    const groups=new Map();
+    for(const finding of findings){
+      if(finding.state==='invalid'||finding.state==='expired')continue;
+      for(const candle of finding.candles){
+        let group=groups.get(candle.time);
+        if(!group){group={candle,families:new Map()};groups.set(candle.time,group);}
+        const confirmed=finding.state==='confirmed'||group.families.get(finding.family)===true;
+        group.families.set(finding.family,confirmed);
+      }
+    }
     ctx.save();ctx.beginPath();ctx.rect(0,0,pane,h);ctx.clip();
-    for(const x of findings){
-      if(x.state==='invalid'||x.state==='expired')continue;
-      const xx=api.chart.timeScale().timeToCoordinate(x.time),yy=api.candle.priceToCoordinate(x.anchor);
-      if(!Number.isFinite(xx)||!Number.isFinite(yy)||xx<0||xx>pane)continue;
-      const slot=Math.round(xx/10)+'|'+x.dir,layer=(stack.get(slot)||0)+1;
-      stack.set(slot,layer);
-      const y=yy+x.dir*(5+layer*8),r=4;
-      ctx.beginPath();ctx.moveTo(xx,y-r);ctx.lineTo(xx+r,y);ctx.lineTo(xx,y+r);ctx.lineTo(xx-r,y);ctx.closePath();
-      ctx.fillStyle=colors[x.family];
-      ctx.globalAlpha=x.state==='confirmed'?.62:.34;
-      ctx.fill();
-      ctx.globalAlpha=1;
+    for(const {candle,families} of groups.values()){
+      const xx=scale.timeToCoordinate(candle.time),high=api.candle.priceToCoordinate(candle.high),low=api.candle.priceToCoordinate(candle.low);
+      if(![xx,high,low].every(Number.isFinite)||xx+width/2<0||xx-width/2>pane||low+4<0||high-4>h)continue;
+      const top=high-3,bottom=low+3,step=width/families.size;
+      let i=0;
+      for(const [family,confirmed] of families.entries()){
+        ctx.fillStyle=colors[family];
+        ctx.globalAlpha=confirmed?.48:.30;
+        const left=xx-width/2+i++*step;
+        const radius=Math.min(4,step/3,(bottom-top)/3);
+        if(families.size===1&&typeof ctx.roundRect==='function'){
+          ctx.beginPath();ctx.roundRect(left,top,step,bottom-top,radius);ctx.fill();
+        }else ctx.fillRect(left,top,step,bottom-top);
+      }
     }
     ctx.restore();
   }
