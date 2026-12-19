@@ -1167,13 +1167,38 @@
     }));
   }
 
+  function displayedFindings() {
+    const displayed = [];
+    const used = new Set();
+
+    for (const finding of findings) {
+      if(finding.key==="fallingwedge"||finding.key==="risingwedge"||finding.key==="orderblocks"||finding.key==="accumulation"){
+        displayed.push(finding);
+        continue;
+      }
+      if(used.size>=4)continue;
+      const group = ["abc", "zigzag", "flat"].includes(
+        finding.key
+      )
+        ? "correction"
+        : finding.key;
+
+      if (used.has(group)) continue;
+
+      used.add(group);
+      displayed.push(finding);
+    }
+    return displayed;
+  }
+
   function publish() {
     window.dispatchEvent(
       new CustomEvent(
         "cryptolexuz:patterns-updated",
         {
           detail: {
-            findings: getFindings()
+            findings: getFindings(),
+            displayedDivergence: displayedFindings().find(finding => finding.key === 'divergences') ?? null
           }
         }
       )
@@ -1417,28 +1442,7 @@
       ])
     );
 
-    const displayed = [];
-    const used = new Set();
-
-    for (const finding of findings) {
-      if(finding.key==="fallingwedge"||finding.key==="risingwedge"||finding.key==="orderblocks"||finding.key==="accumulation"){
-        displayed.push(finding);
-        continue;
-      }
-      if(used.size>=4)continue;
-      const group = ["abc", "zigzag", "flat"].includes(
-        finding.key
-      )
-        ? "correction"
-        : finding.key;
-
-      if (used.has(group)) continue;
-
-      used.add(group);
-      displayed.push(finding);
-
-
-    }
+    const displayed = displayedFindings();
 
     ctx.save();
     ctx.beginPath();
