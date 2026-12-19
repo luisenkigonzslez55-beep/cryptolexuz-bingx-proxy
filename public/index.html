@@ -1460,7 +1460,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     gear?.after(more);
     const paneJump = document.getElementById('clFullscreenPanelJump');
     if (paneJump) more.after(paneJump);
-    for(const id of ['clFullscreenPanelJump','clFullscreenPatterns','clTrendButton','clRangeBoxesIndicator','clVolumeProfileIndicator','clSweepLevels']){
+    const analysisOpen=document.getElementById('clPriceActionOpen');
+    if(analysisOpen)more.after(analysisOpen);
+    for(const id of ['clPriceActionOpen','clFullscreenPanelJump','clFullscreenPatterns','clTrendButton','clRangeBoxesIndicator','clVolumeProfileIndicator','clSweepLevels']){
       document.getElementById(id)?.classList.add('cl-pane-secondary');
     }
     more.addEventListener('click',()=>{const n=root.classList.toggle('cl-pane-more');more.setAttribute('aria-expanded',String(n));resize();});
