@@ -35,3 +35,14 @@ html[data-cl-appearance=light] #clRangeQuickChoices :is(.cl-range-menu-head labe
 .cl-selector-dialog::backdrop{background:#03061188}
 html :is(.cl-selector-dialog,#clSweepModes)>button{display:block;width:100%;min-height:32px;margin-top:5px;padding:4px 9px;text-align:left;border:1px solid var(--cl-select-edge);border-radius:8px;background:var(--cl-select-option)!important;color:var(--cl-select-text)!important}
 html :is(.cl-selector-dialog,#clSweepModes)>button[aria-pressed=true]{background:var(--cl-select-active)!important;color:var(--cl-select-active-text)!important;border-color:#a674dc}
+
+/* These are in-page dropdowns, not confirmation dialogs or device pickers. */
+html{--cl-menu-frost:rgba(17,24,39,.85);--cl-menu-row:rgba(27,34,50,.54);--cl-menu-on:rgba(104,57,152,.66);--cl-menu-on-text:#fff}
+html[data-cl-appearance=light]{--cl-menu-frost:rgba(255,255,255,.86);--cl-menu-row:rgba(237,241,249,.60);--cl-menu-on:rgba(219,192,246,.76);--cl-menu-on-text:#432168}
+html body :is(#clTfMenu,#clFullscreenAssetList,#clRangeQuickChoices,#clTrendChoices,#clPreviousCandleMenu,#clSweepModes,#clCandlePatternMenu,.clmc-options,.cl-timeframe-popover){background:var(--cl-menu-frost)!important;color:var(--cl-select-text)!important;backdrop-filter:blur(7px)}
+html body :is(#clRangeQuickChoices,#clTrendChoices) .cl-range-menu-head,
+html body #clRangeQuickChoices #clRangeControls,
+html body #clRangeQuickChoices .cl-range-menu-head label{background:transparent!important;color:var(--cl-select-text)!important}
+html body :is(#clPreviousCandleMenu,#clSweepModes)::backdrop{background:transparent}
+html body :is(#clTfMenu,#clFullscreenAssetList,#clRangeQuickChoices,#clTrendChoices,#clPreviousCandleMenu,#clSweepModes,#clCandlePatternMenu,.clmc-options,.cl-timeframe-popover) button:not(.active):not([aria-pressed="true"]):not([aria-selected="true"]){background:var(--cl-menu-row)!important;color:var(--cl-select-text)!important}
+html body :is(#clTfMenu,#clFullscreenAssetList,#clRangeQuickChoices,#clTrendChoices,#clPreviousCandleMenu,#clSweepModes,#clCandlePatternMenu,.clmc-options,.cl-timeframe-popover) button:is(.active,[aria-pressed="true"],[aria-selected="true"]){background:var(--cl-menu-on)!important;color:var(--cl-menu-on-text)!important}
