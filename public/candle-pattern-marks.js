@@ -57,6 +57,16 @@
           (up?c.close>c.low+spanC*.55:c.close<c.high-spanC*.55))
           add('tweezers',side(c),up?'Pinza de suelo':'Pinza de techo',i-1,i);
       }
+      if(enabled.methods&&i>=9){
+        const start=i-4,first=bars[start],pulse=side(first),size=body(first),spanFirst=first.high-first.low;
+        const rest=bars.slice(start+1,i),recent=bars.slice(start-5,start);
+        const avg=recent.reduce((sum,b)=>sum+body(b),0)/recent.length;
+        const pauseMax=Math.max(...rest.map(body));
+        if(pulse&&side(c)===pulse&&trend(bars,start)===pulse&&spanFirst>0&&size>=spanFirst*.56&&size>=avg*1.25&&
+          rest.every(b=>body(b)<=size*.50&&b.high<=first.high&&b.low>=first.low)&&
+          body(c)>=size*.40&&body(c)>pauseMax&&body(c)>=span*.52&&(c.close-first.close)*pulse>0)
+          add('methods',pulse,pulse>0?'Tres métodos alcistas':'Tres métodos bajistas',start,i);
+      }
       if(enabled.march&&i>=7&&side(c)&&side(q)===side(c)&&side(p)===side(c)&&trend(bars,i-2)===-side(c)){
         const d=side(c);
         const strong=b=>{
@@ -87,8 +97,8 @@
   const button=document.getElementById('clCandlePatterns'),menu=document.getElementById('clCandlePatternMenu'),host=document.getElementById('chart');
   if(!button||!menu||!host)return;
   const key='cryptolexuz-candle-families-v1';
-  const labels={harami:'Harami',upperWick:'Estrella fugaz / martillo invertido',stars:'Estrellas de tres velas',lowerWick:'Hombre colgado / martillo',piercing:'Línea penetrante / Nube oscura',engulfing:'Envolvente',march:'Tres soldados / Tres cuervos',tweezers:'Pinzas'};
-  const palettes={night:{harami:'#2dd4bf',upperWick:'#7dd3fc',stars:'#ffad87',lowerWick:'#c4a5ff',piercing:'#c5e982',engulfing:'#d4d9e2',march:'#f879d4',tweezers:'#f4d467'},day:{harami:'#087f73',upperWick:'#066b99',stars:'#ac4d2a',lowerWick:'#65419f',piercing:'#557921',engulfing:'#5e6878',march:'#96206f',tweezers:'#836000'}};
+  const labels={harami:'Harami',upperWick:'Estrella fugaz / martillo invertido',stars:'Estrellas de tres velas',lowerWick:'Hombre colgado / martillo',piercing:'Línea penetrante / Nube oscura',engulfing:'Envolvente',march:'Tres soldados / Tres cuervos',tweezers:'Pinzas',methods:'Tres métodos'};
+  const palettes={night:{harami:'#2dd4bf',upperWick:'#7dd3fc',stars:'#ffad87',lowerWick:'#c4a5ff',piercing:'#c5e982',engulfing:'#d4d9e2',march:'#f879d4',tweezers:'#f4d467',methods:'#36d381'},day:{harami:'#087f73',upperWick:'#066b99',stars:'#ac4d2a',lowerWick:'#65419f',piercing:'#557921',engulfing:'#5e6878',march:'#96206f',tweezers:'#836000',methods:'#08633a'}};
   const enabled={};try{Object.assign(enabled,JSON.parse(CLPanelPrefs.getItem(key)||'{}'));}catch{}
   const items=[...menu.querySelectorAll('[data-candle-family]')];
   let chart=null,canvas,lastBars,lastStamp='',findings=[],paintPending=false;
