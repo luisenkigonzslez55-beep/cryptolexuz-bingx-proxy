@@ -292,7 +292,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=20261219.skdj2"></script>
+<script defer src="app.js?v=20261219.sweep2"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
 <script defer src="multichart.js?v=20261215.panel2"></script>
 <script defer src="demo-trading.js?v=20261215.panel1"></script>
@@ -301,7 +301,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="trade-plans.js?v=20261215.panel1"></script>
 <script defer src="scalping-rapido.js?v=20261215.panel1"></script>
 <script defer src="range-boxes.js?v=20261215.panel1"></script>
-<script defer src="sweep-levels.js?v=6"></script>
+<script defer src="sweep-levels.js?v=20261219.plan1"></script>
 <script defer src="volume-profile.js?v=20261215.panel1"></script>
 <script defer src="drawing-tools.js?v=20261215.panel1"></script>
 <script defer src="mercado-pro.js?v=20261215.panel1"></script>
@@ -498,7 +498,7 @@ html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLef
     <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
     <button id="clRangeBoxesIndicator" class="cl-chart-layer-toggle" type="button" aria-expanded="false" aria-controls="clRangeQuickChoices" aria-pressed="false" disabled>Cajas de rangos</button>
 <button id="clVolumeProfileIndicator" class="cl-chart-layer-toggle" type="button" aria-pressed="false" disabled>Perfil de volumen</button>
-    <button id="clSweepLevels" class="cl-chart-layer-toggle" type="button" aria-pressed="false">Niveles de barrido</button>
+    <button id="clSweepLevels" class="cl-chart-layer-toggle" type="button" aria-pressed="false" aria-haspopup="dialog" aria-controls="clSweepModes">Niveles de barrido</button><button id="clPreviousDay" class="cl-chart-layer-toggle" type="button" data-indicator="prevday" aria-pressed="false" title="Marcar la última vela diaria cerrada">Día anterior</button>
   </div>
   <div class="cl-chart-action-right"><button id="clMultiChartOpen" class="cl-chart-layer-toggle" type="button" aria-haspopup="dialog" aria-controls="clMultiChart" aria-expanded="false">Multigráfico</button><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
@@ -514,7 +514,7 @@ html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLef
   }
 </script>
 <div id="clChartTabs" class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><div id="clInlineChartQuote" aria-label="Precio actual y variación"><strong id="price">—</strong><span id="change">—</span></div><button class="cl-chip" type="button" data-chart-view="info">Información</button><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div>
-<div id="clGraphContent">
+<div id="clGraphContent"><small id="clSweepPlanStatus" role="status" hidden style="color:#a5b8d0;font-size:11px;padding:4px 8px">Plan demo: sin barrido reciente.</small>
 <div id="clTrendChoices" role="group" aria-label="Directrices y canales" hidden>
   <div class="cl-range-menu-head"><strong>Directrices y canales</strong><button id="clTrendChoicesClose" type="button" aria-label="Cerrar Directrices">×</button></div>
   <div class="cl-trend-options"><button type="button" data-pattern="trendlines" aria-pressed="false" disabled>Líneas de tendencia</button><button type="button" data-pattern="risingchannel" aria-pressed="false" disabled>Canal ascendente</button><button type="button" data-pattern="fallingchannel" aria-pressed="false" disabled>Canal descendente</button></div>

@@ -68,8 +68,9 @@
   function update(d) {
     const tf = (d?.selection || d?.getSelection?.())?.tf || document.getElementById("interval")?.value;
     const chart = d?.chart, bars = d?.rows || d?.getRows?.() || [];
-    button.title = tf === "15m" ? "Rango de Asia y extremos anteriores a Asia, en horario de Nueva York" : "Abrir la gráfica de 15 minutos y mostrar los niveles";
-    button.setAttribute("aria-pressed", String(on && tf === "15m"));
+    const plan = Boolean(window.CryptolexuzApp?.getComparisonSettings()?.sweepPlan);
+    button.title = plan ? "Plan de barrido demo activo" : on && tf === "15m" ? "Niveles de Asia activos" : "Elegir niveles de Asia o plan de barrido demo";
+    button.setAttribute("aria-pressed", String(plan || (on && tf === "15m")));
     if (owner !== chart) { clear(); owner = chart; }
     if (!on || !chart || tf !== "15m" || !bars.length) { clear(); return; }
     const end = bars.at(-1).time;
@@ -84,18 +85,43 @@
       line.setData([{time:x.pivot,value:x.price},{time:x.end,value:x.price}]);
     }
   }
-  button.addEventListener("click", () => {
-    const interval = document.getElementById("interval");
-    if (interval && interval.value !== "15m") {
-      on = true;
-      interval.value = "15m";
-      interval.dispatchEvent(new Event("change", {bubbles:true}));
-    } else {
-      on = !on;
-      update(window.CryptolexuzChart);
+  const menu=document.createElement("dialog");
+  menu.id="clSweepModes";
+  menu.setAttribute("aria-labelledby","clSweepModesTitle");
+  menu.style.cssText="width:min(92vw,340px);max-width:calc(100% - 20px);padding:15px;border:1px solid #43516b;border-radius:12px;background:#121b2a;color:#edf4ff;box-sizing:border-box";
+  const title=document.createElement("strong");title.id="clSweepModesTitle";title.textContent="Niveles de barrido";
+  menu.append(title);
+  const modeButtons={};
+  for(const [mode,label] of [["asia","Líneas de Asia · quince minutos"],["plan","Plan de barrido · solo demo"],["off","Apagar niveles"]]){
+    const item=document.createElement("button");
+    item.type="button";item.textContent=label;
+    item.style.cssText="display:block;width:100%;min-height:36px;margin-top:8px;border-radius:8px;text-align:left;padding:6px 10px";
+    modeButtons[mode]=item;menu.append(item);
+    item.addEventListener("click",()=>choose(mode));
+  }
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cerrar";cancel.style.marginTop="10px";
+  cancel.addEventListener("click",()=>menu.close());menu.append(cancel);document.body.append(menu);
+  function choose(mode){
+    const api=window.CryptolexuzApp;
+    if(mode==="plan"&&!api?.setIndicator)return;
+    on=mode==="asia";
+    api?.setIndicator?.("sweepplan",mode==="plan");
+    const interval=document.getElementById("interval");
+    if(on&&interval&&interval.value!=="15m"){
+      interval.value="15m";
+      interval.dispatchEvent(new Event("change",{bubbles:true}));
     }
+    update(window.CryptolexuzChart);
+    menu.close();
+  }
+  button.addEventListener("click",()=>{
+    const plan=Boolean(window.CryptolexuzApp?.getComparisonSettings()?.sweepPlan);
+    const mode=plan?"plan":on?"asia":"off";
+    for(const [id,item] of Object.entries(modeButtons))item.setAttribute("aria-pressed",String(id===mode));
+    if(!menu.open)menu.showModal();
   });
-  for (const name of ["cryptolexuz:chart-ready","cryptolexuz:candles-updated"])
+  for(const name of ["cryptolexuz:chart-ready","cryptolexuz:candles-updated"])
     window.addEventListener(name,e=>update(e.detail));
+  window.addEventListener("cryptolexuz:indicator-state-updated",()=>update(window.CryptolexuzChart));
   update(window.CryptolexuzChart);
 })();
