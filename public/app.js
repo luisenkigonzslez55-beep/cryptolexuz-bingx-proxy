@@ -97,6 +97,28 @@
     });
   }
 
+  function analysisInWords(value){
+    const ones=['cero','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve','veinte','veintiuno','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis','veintisiete','veintiocho','veintinueve'];
+    const tens=['','','','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa'];
+    const hundreds=['','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos'];
+    const apocope=s=>s.replace(/veintiuno$/,'veintiún').replace(/uno$/,'un');
+    function integer(n){
+      if(n<30)return ones[n];
+      if(n<100)return tens[Math.floor(n/10)]+(n%10?' y '+integer(n%10):'');
+      if(n===100)return 'cien';
+      if(n<1000)return hundreds[Math.floor(n/100)]+(n%100?' '+integer(n%100):'');
+      if(n<1e6){const q=Math.floor(n/1000);return (q===1?'mil':apocope(integer(q))+' mil')+(n%1000?' '+integer(n%1000):'');}
+      if(n<=1e12){const q=Math.floor(n/1e6);return (q===1?'un millón':apocope(integer(q))+' millones')+(n%1e6?' '+integer(n%1e6):'');}
+      return String(n).split('').map(d=>ones[+d]).join(' ');
+    }
+    return expandTimeframes(value).replace(/\bBTC\b/g,'bitcóin').replace(/\bETH\b/g,'etéreo').replace(/\/?\bUSDT\b/g,' u ese de te')
+      .replace(/(^|[^A-Za-z\d])([−+\-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?=\s|[.,%:;·)]|$)/g,(_all,left,n)=>{
+        const sign=/^[−-]/.test(n)?'menos ':n[0]==='+'?'más ':'';
+        const [a,b]=n.replace(/[−+,\-]/g,'').split('.');
+        const tail=(b||'').replace(/0+$/,'');
+        return left+sign+integer(Number(a))+(tail?' punto '+tail.split('').map(d=>ones[+d]).join(' '):'');
+      }).replace(/%/g,' por ciento').replace(/×/g,' veces');
+  }
   function voiceButton(getText,label='Escuchar explicación'){
     const button=document.createElement('button');
     button.type='button';
@@ -1878,7 +1900,7 @@
     const closePa=()=>{paPanel.hidden=true;++paSeq;paOpen.setAttribute('aria-expanded','false');if(activeSpeech&&paPanel.contains(activeSpeech.button)){activeSpeech.button.textContent='🔊';activeSpeech=null;window.speechSynthesis?.cancel();}paOpen.focus();};
     paOpen?.addEventListener('click',()=>{if(!paPanel.hidden){closePa();return;}paPanel.hidden=false;setPaDetails(false);paOpen.setAttribute('aria-expanded','true');paClose.focus();void updateMultiTfAnalysis();});
     paClose?.addEventListener('click',closePa);
-    paPanel?.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closePa();}});const voiceHost=$('clAnalysisVoice');if(voiceHost&&!voiceHost.dataset.voiceAdded){voiceHost.dataset.voiceAdded='true';voiceHost.append(voiceButton(()=>`${$('clMultiTfStatus')?.textContent||''}. ${Array.from($('clMultiTfCards')?.querySelectorAll('h4,strong,p,small')||[],n=>n.textContent).join('. ')}`,'Escuchar análisis multitemporal'));}const exchange=$('exchange');if(exchange&&!Array.from(exchange.options).some(option=>option.value==='combined'))exchange.add(new Option('Combinado · 4 exchanges','combined'));populateTimeframes();syncCommodity();scannerUI();renderHistory();explanationVoices();events();applySavedIndicators();if(!createCharts())return;chartLabelControls();if(!window.CryptolexuzSignalsEngine?.evaluateSignal){put('clScanStatus','Error: falta signals-engine.js');console.error('CRYPTOLEXUZ: carga signals-engine.js antes de app.js');}window.CryptolexuzApp={version:'V64',refresh,refreshTicker,scan,monitor,resize,resetView,setTimeframe,setIndicator,toggleIndicator,getRows:()=>rows,getSelection:selection,comparisonStudies,getComparisonSettings:()=>({...prefs.indicators}),loadComparisonCandles:(symbol,tf,source)=>{const base=source||selection();const special=BINGX_PERPETUALS.has(symbol);const exchange=special?'bingx':base.exchange,market=special?'perpetual':base.market;return loadCandles({symbol,tf,exchange,market},100).then(candles=>({candles,exchange,market}));}};connect();refresh();refreshTicker();monitor(true);scan(true);for(const [ms,fn] of (window.CLComparisonPanel?[[20000,refresh],[20000,refreshTicker]]:[[8000,refresh],[5000,refreshTicker],[60000,monitor],[60000,scan],[60000,verifySignals]]))timers.push(setInterval(()=>{if(!document.hidden)Promise.resolve(fn()).catch(console.warn);},ms));window.addEventListener('beforeunload',()=>{disconnect();for(const t of timers)clearInterval(t);});console.info('CRYPTOLEXUZ — APP.JS V64 iniciado');}
+    paPanel?.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closePa();}});const voiceHost=$('clAnalysisVoice');if(voiceHost&&!voiceHost.dataset.voiceAdded){voiceHost.dataset.voiceAdded='true';voiceHost.append(voiceButton(()=>analysisInWords(`${$('clMultiTfStatus')?.textContent||''}. ${Array.from($('clMultiTfCards')?.querySelectorAll('h4,strong,p,small')||[],n=>n.textContent).join('. ')}`),'Escuchar análisis multitemporal'));}const exchange=$('exchange');if(exchange&&!Array.from(exchange.options).some(option=>option.value==='combined'))exchange.add(new Option('Combinado · 4 exchanges','combined'));populateTimeframes();syncCommodity();scannerUI();renderHistory();explanationVoices();events();applySavedIndicators();if(!createCharts())return;chartLabelControls();if(!window.CryptolexuzSignalsEngine?.evaluateSignal){put('clScanStatus','Error: falta signals-engine.js');console.error('CRYPTOLEXUZ: carga signals-engine.js antes de app.js');}window.CryptolexuzApp={version:'V64',refresh,refreshTicker,scan,monitor,resize,resetView,setTimeframe,setIndicator,toggleIndicator,getRows:()=>rows,getSelection:selection,comparisonStudies,getComparisonSettings:()=>({...prefs.indicators}),loadComparisonCandles:(symbol,tf,source)=>{const base=source||selection();const special=BINGX_PERPETUALS.has(symbol);const exchange=special?'bingx':base.exchange,market=special?'perpetual':base.market;return loadCandles({symbol,tf,exchange,market},100).then(candles=>({candles,exchange,market}));}};connect();refresh();refreshTicker();monitor(true);scan(true);for(const [ms,fn] of (window.CLComparisonPanel?[[20000,refresh],[20000,refreshTicker]]:[[8000,refresh],[5000,refreshTicker],[60000,monitor],[60000,scan],[60000,verifySignals]]))timers.push(setInterval(()=>{if(!document.hidden)Promise.resolve(fn()).catch(console.warn);},ms));window.addEventListener('beforeunload',()=>{disconnect();for(const t of timers)clearInterval(t);});console.info('CRYPTOLEXUZ — APP.JS V64 iniciado');}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 
