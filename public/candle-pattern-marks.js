@@ -110,8 +110,10 @@
       stack.set(slot,layer);
       const y=yy+x.dir*(5+layer*8),r=4;
       ctx.beginPath();ctx.moveTo(xx,y-r);ctx.lineTo(xx+r,y);ctx.lineTo(xx,y+r);ctx.lineTo(xx-r,y);ctx.closePath();
-      ctx.fillStyle=colors[x.family];ctx.strokeStyle=colors[x.family];ctx.lineWidth=1.5;
-      if(x.state==='confirmed')ctx.fill();else ctx.stroke();
+      ctx.fillStyle=colors[x.family];
+      ctx.globalAlpha=x.state==='confirmed'?.62:.34;
+      ctx.fill();
+      ctx.globalAlpha=1;
     }
     ctx.restore();
   }
