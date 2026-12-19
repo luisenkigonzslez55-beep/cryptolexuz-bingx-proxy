@@ -290,6 +290,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="fibonacci.js?v=20261215.panel1"></script>
 <script defer src="patterns.js?v=20261219.rsi1"></script>
 <script defer src="patterns-bridge.js?v=1"></script>
+<script defer src="candle-pattern-marks.js?v=10"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
 <script defer src="app.js?v=20261219.zones2"></script>
@@ -403,6 +404,15 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <style>
 html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen>.chart-heading{display:none!important}
 html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLeft>#clFullscreenPanelJump{position:static;min-width:0;margin:0;font-size:10px}
+</style>
+<style>
+html #clCandlePatternMenu{position:fixed;inset:auto;width:min(340px,calc(100vw - 16px));max-width:calc(100vw - 16px);margin:0;padding:10px;overflow-y:auto;overscroll-behavior:contain;background:rgba(17,24,39,.85)!important;backdrop-filter:blur(7px);box-shadow:0 8px 24px #03061155}
+html[data-cl-appearance=light] #clCandlePatternMenu{background:rgba(255,255,255,.86)!important}
+html #clCandlePatternMenu::backdrop{background:transparent}
+html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px;background:rgba(27,34,50,.55)!important}
+html[data-cl-appearance=light] #clCandlePatternMenu>button{background:rgba(237,241,249,.60)!important}
+html #clCandlePatternMenu>button[aria-pressed=true]{background:rgba(104,57,152,.62)!important;color:#fff!important}
+html[data-cl-appearance=light] #clCandlePatternMenu>button[aria-pressed=true]{background:rgba(219,192,246,.73)!important;color:#432168!important}
 </style>
 </head>
 <body>
@@ -548,6 +558,21 @@ html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLef
 <button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button><button type="button" data-indicator="vol">Volumen</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
 </div>
 <div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
+<button id="clCandlePatterns" type="button" class="cl-chart-layer-toggle" aria-haspopup="dialog" aria-controls="clCandlePatternMenu" aria-expanded="false" aria-pressed="false">Patrones de velas</button>
+<dialog id="clCandlePatternMenu" class="cl-selector-dialog" aria-labelledby="clCandlePatternTitle">
+  <strong id="clCandlePatternTitle">Patrones de velas</strong>
+  <p>Se resaltan solo las velas del patrón al cerrar la última. Relleno tenue: potencial. Más visible: confirmado.</p>
+  <button type="button" data-candle-family="harami" aria-pressed="false"><span class="cl-candle-family-swatch" aria-hidden="true" style="display:inline-block;width:.7em;height:.7em;margin:0 .65em 0 .25em;transform:rotate(45deg);border:0;opacity:.62;vertical-align:.08em"></span>Harami</button>
+  <button type="button" data-candle-family="upperWick" aria-pressed="false"><span class="cl-candle-family-swatch" aria-hidden="true" style="display:inline-block;width:.7em;height:.7em;margin:0 .65em 0 .25em;transform:rotate(45deg);border:0;opacity:.62;vertical-align:.08em"></span>Estrella fugaz / martillo invertido</button>
+  <button type="button" data-candle-family="stars" aria-pressed="false"><span class="cl-candle-family-swatch" aria-hidden="true" style="display:inline-block;width:.7em;height:.7em;margin:0 .65em 0 .25em;transform:rotate(45deg);border:0;opacity:.62;vertical-align:.08em"></span>Morning Star / Evening Star</button>
+  <button type="button" data-candle-family="lowerWick" aria-pressed="false"><span class="cl-candle-family-swatch" aria-hidden="true" style="display:inline-block;width:.7em;height:.7em;margin:0 .65em 0 .25em;transform:rotate(45deg);border:0;opacity:.62;vertical-align:.08em"></span>Hombre colgado / martillo</button>
+  <button type="button" data-candle-family="piercing" aria-pressed="false"><span class="cl-candle-family-swatch" aria-hidden="true" style="display:inline-block;width:.7em;height:.7em;margin:0 .65em 0 .25em;transform:rotate(45deg);border:0;opacity:.62;vertical-align:.08em"></span>Línea penetrante / Nube oscura</button>
+  <button type="button" data-candle-family="engulfing" aria-pressed="false"><span class="cl-candle-family-swatch" aria-hidden="true" style="display:inline-block;width:.7em;height:.7em;margin:0 .65em 0 .25em;transform:rotate(45deg);border:0;opacity:.62;vertical-align:.08em"></span>Envolvente</button>
+  <button type="button" data-candle-family="march" aria-pressed="false"><span class="cl-candle-family-swatch" aria-hidden="true" style="display:inline-block;width:.7em;height:.7em;margin:0 .65em 0 .25em;transform:rotate(45deg);border:0;opacity:.62;vertical-align:.08em"></span>Tres soldados / Tres cuervos</button>
+  <button type="button" data-candle-family="tweezers" aria-pressed="false"><span class="cl-candle-family-swatch" aria-hidden="true" style="display:inline-block;width:.7em;height:.7em;margin:0 .65em 0 .25em;transform:rotate(45deg);border:0;opacity:.62;vertical-align:.08em"></span>Pinzas</button>
+  <button type="button" data-candle-family="methods" aria-pressed="false"><span class="cl-candle-family-swatch" aria-hidden="true" style="display:inline-block;width:.7em;height:.7em;margin:0 .65em 0 .25em;transform:rotate(45deg);border:0;opacity:.62;vertical-align:.08em"></span>Tres métodos</button>
+  <button type="button" data-candle-menu-close>Cerrar</button>
+</dialog>
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>Proyección Macumba</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
 </div></div></div>
 <div id="clChartViewport"><div id="clChartPlotStack" aria-label="Gráfica e indicadores"><div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas></div>
