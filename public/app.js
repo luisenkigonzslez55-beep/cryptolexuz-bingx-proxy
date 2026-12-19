@@ -1664,9 +1664,9 @@
     else if(sweepUp)detail='Posible barrido: superó la resistencia y volvió a cerrar abajo.';
     else if(s&&last.low<=s.high&&last.close>s.high)detail='Probó el soporte y cerró arriba.';
     else if(r&&last.high>=r.low&&last.close<r.low)detail='Probó la resistencia y cerró abajo.';
-    if(tf==='1m'&&!cutDown&&!cutUp&&(sweepDown!==sweepUp)&&Boolean(sweepDown||sweepUp)){
-      detail+=(sweepDown?' Posible giro al alza':' Posible giro a la baja')+' de muy corto plazo; falta que el precio sostenga la zona recuperada. No es una orden de entrada.';
-    }
+    const turn=tf==='1m'&&!cutDown&&!cutUp&&Boolean(sweepDown)!==Boolean(sweepUp)
+      ?{direction:sweepDown?'bullish':'bearish',extreme:sweepDown?last.low:last.high,close:last.close,tolerance:(last.high-last.low)*.25}
+      :null;
     // Keep the old reference for explaining a break, but report current zones relative to the latest close.
     const current=cutDown||cutUp?deriveKeyLevels(past,last.close,{support:true,resistance:true}):zones;
     const lower=current.filter(z=>z.control==='support'),upper=current.filter(z=>z.control==='resistance');
@@ -1675,7 +1675,7 @@
     if(lower[1])metrics.push('Siguiente soporte: '+ztext(lower[1]));
     if(upper[1])metrics.push('Siguiente resistencia: '+ztext(upper[1]));
     if(nearR&&nearS)metrics.push('Si sostiene el soporte, vigilar '+ztext(nearR)+'; si rechaza la resistencia, vigilar '+ztext(nearS));
-    return {state,direction,detail,metrics:metrics.join('. ')+'.'};
+    return {state,direction,detail,metrics:metrics.join('. ')+'.',turn,nearS,nearR};
   }
   function describeTimeframe(data,tf){
     const m=metric(data,tf);if(!m)return {state:'SIN DATOS',direction:'neutral',detail:'Historial insuficiente: se necesitan al menos 60 velas cerradas.',metrics:'—'};
@@ -1706,6 +1706,19 @@
       if(id===dailyCloseRequest&&key(s)===key({...selection(),tf:'1d'}))put('clDailyCloseDate','Cierre diario no disponible.');
     }
   }
+  function explainLocalTurn(turn,contexts){
+    const up=turn.direction==='bullish';
+    if(contexts.some(c=>c.direction===(up?'bearish':'bullish')))return ' El barrido va contra una estructura mayor; no hay una entrada clara.';
+    const nearby=contexts.find(c=>{
+      if(c.direction!==turn.direction)return false;
+      const zone=up?c.nearS:c.nearR;
+      if(!zone)return false;
+      return Math.min(turn.extreme,turn.close)<=zone.high+turn.tolerance&&Math.max(turn.extreme,turn.close)>=zone.low-turn.tolerance;
+    });
+    return nearby
+      ?' Posible giro '+(up?'al alza':'a la baja')+' cerca de la zona de '+nearby.label+'. Falta que sostenga esa recuperación; no es una orden de entrada.'
+      :' Barrido aislado de un minuto; no coincide con el contexto de una escala mayor. No hay una entrada clara.';
+  }
   let paSeq=0;
   async function updateMultiTfAnalysis(){
     if($('clPriceActionPanel')?.hidden)return;
@@ -1715,9 +1728,12 @@
     const s=selection(),requestKey=key(s);status.textContent='Cargando velas cerradas de ocho temporalidades…';host.replaceChildren();
     const outcomes=await Promise.allSettled(SUMMARY_TF.map(tf=>loadCandles({...s,tf})));
     if(run!==paSeq||requestKey!==key(selection())||$('clPriceActionPanel')?.hidden)return;
+    const readings=outcomes.map((item,i)=>item.status==='fulfilled'?priceActionReading(item.value,SUMMARY_TF[i]):{state:'SIN CONEXIÓN',direction:'neutral',detail:'No se pudieron obtener velas para esta temporalidad.',metrics:'—'});
+    const fasterContext=['15m','5m'].map(tf=>{const i=SUMMARY_TF.indexOf(tf);return {...readings[i],label:PA_LABELS[i].toLowerCase()};});
     let available=0;const directions=[];
     for(let i=0;i<SUMMARY_TF.length;i++){
-      const tf=SUMMARY_TF[i],item=outcomes[i],result=item.status==='fulfilled'?priceActionReading(item.value,tf):{state:'SIN CONEXIÓN',direction:'neutral',detail:'No se pudieron obtener velas para esta temporalidad.',metrics:'—'};
+      const tf=SUMMARY_TF[i],result=readings[i];
+      if(result.turn)result.detail+=explainLocalTurn(result.turn,fasterContext);
       const card=document.createElement('article');card.className='cl-mtf-card '+result.direction;
       const title=document.createElement('h4');title.textContent=PA_LABELS[i]||tf;
       const state=document.createElement('strong');state.textContent=result.state;
