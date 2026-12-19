@@ -290,6 +290,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="fibonacci.js?v=20261215.panel1"></script>
 <script defer src="patterns.js?v=20261219.rsi1"></script>
 <script defer src="patterns-bridge.js?v=1"></script>
+<script defer src="candle-pattern-marks.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
 <script defer src="app.js?v=20261219.zones2"></script>
@@ -548,6 +549,16 @@ html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLef
 <button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button><button type="button" data-indicator="vol">Volumen</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
 </div>
 <div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
+<button id="clCandlePatterns" type="button" class="cl-chart-layer-toggle" aria-haspopup="dialog" aria-controls="clCandlePatternMenu" aria-pressed="false">Patrones de velas</button>
+<dialog id="clCandlePatternMenu" class="cl-selector-dialog" aria-labelledby="clCandlePatternTitle">
+  <strong id="clCandlePatternTitle">Patrones de velas</strong>
+  <p>Debajo: alcista. Arriba: bajista. Contorno: potencial. Relleno: confirmado.</p>
+  <button type="button" data-candle-family="harami" aria-pressed="false">◈ Harami · turquesa</button>
+  <button type="button" data-candle-family="upperWick" aria-pressed="false">◈ Estrella fugaz / martillo invertido · azul</button>
+  <button type="button" data-candle-family="stars" aria-pressed="false">◈ Morning Star / Evening Star · melón</button>
+  <button type="button" data-candle-family="lowerWick" aria-pressed="false">◈ Hombre colgado / martillo · violeta</button>
+  <button type="button" data-candle-menu-close>Cerrar</button>
+</dialog>
 <select id="clWedgeMode" style="color:#e6e9ff;background:#171a25;border:1px solid #34364c;border-radius:8px;padding:7px 10px" aria-label="Cuñas" disabled><option value="">Cuñas</option><option value="fallingwedge">Descendentes</option><option value="risingwedge">Ascendentes</option><option value="both">Ambas</option></select><button type="button" data-pattern="divergences" disabled>Divergencias RSI</button><button type="button" data-pattern="squeeze" disabled>Squeeze</button><button type="button" data-pattern="orderblocks" disabled>Order Blocks</button><button type="button" data-pattern="impulses" disabled>Ondas 1-2-3</button><button type="button" data-pattern="abc" disabled>ABC</button><button type="button" data-pattern="abcde" disabled>Proyección Macumba</button><button type="button" data-pattern="zigzag" disabled>Zig-Zag</button><button type="button" data-pattern="flat" disabled>Flat</button><button type="button" data-pattern="diagonal" disabled>Diagonal</button><button type="button" data-pattern="doubletop" disabled>Doble techo</button><button type="button" data-pattern="doublebottom" disabled>Doble suelo</button><button type="button" data-pattern="headshoulders" disabled>HCH</button><button type="button" data-pattern="inversehs" disabled>HCH invertido</button><button type="button" data-pattern="triple" disabled>Triple techo/suelo</button><button type="button" data-pattern="accumulation" disabled>Zonas de acumulación</button>
 </div></div></div>
 <div id="clChartViewport"><div id="clChartPlotStack" aria-label="Gráfica e indicadores"><div id="priceChartArea" class="chart-area"><div id="chart"></div><canvas id="zonesCanvas" aria-hidden="true"></canvas></div>
