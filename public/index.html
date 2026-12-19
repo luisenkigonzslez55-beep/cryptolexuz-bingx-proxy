@@ -292,7 +292,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="patterns-bridge.js?v=1"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=20261219.sweep2"></script>
+<script defer src="app.js?v=20261219.prev1"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
 <script defer src="multichart.js?v=20261215.panel2"></script>
 <script defer src="demo-trading.js?v=20261215.panel1"></script>
@@ -374,9 +374,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clRangeQuickChoices #clRangeControls .clrb-heading{display:none}
 </style>
 <style>
-#chartSection,#settingsSection{color-scheme:only dark}
 #chartSection :is(#clTfMenu,#clTradingControlRows,.cl-settings-sheet){background-color:#080808;color:#f5edff}
-:is(#chartSection,#settingsSection) :is(select,select option,select optgroup){background-color:#090909!important;color:#f5edff!important;color-scheme:only dark}
 </style>
 <style>
 #clTrendChoices .cl-trend-options{display:flex;flex-wrap:wrap;gap:5px;padding-top:4px}
@@ -399,8 +397,8 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clTrendLimitGroup button:disabled{opacity:.45}
 #clTrendLimit{width:48px;font-size:13px}
 </style>
-<link rel="stylesheet" href="appearance.css?v=20261215.panel1">
-<script defer src="appearance.js?v=20261215.panel1"></script>
+<link rel="stylesheet" href="appearance.css?v=20261219.prev1">
+<script defer src="appearance.js?v=20261219.prev1"></script>
 <link rel="stylesheet" href="pane-preview.css?v=20261215.panel1">
 <style>
 html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen>.chart-heading{display:none!important}
@@ -408,10 +406,10 @@ html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLef
 </style>
 </head>
 <body>
-<header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><button id="clAppearanceQuick" type="button" aria-label="Cambiar a modo claro">☀</button><span id="connection" class="connection" role="status">● Conectando...</span></header>
+<header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><button id="clAppearanceQuick" type="button" aria-label="Cambiar a modo día">☀</button><span id="connection" class="connection" role="status">● Conectando...</span></header>
 <aside id="sidebar" class="sidebar" aria-label="Herramientas">
 <div class="sidebar-head"><strong>Herramientas</strong><button id="menuClose" type="button" aria-label="Cerrar menú">✕</button></div>
-<div class="cl-appearance-choice" role="group" aria-label="Modo de la página"><span>Modo de la página</span><button type="button" data-cl-appearance-choice="dark" aria-pressed="true">Oscuro</button><button type="button" data-cl-appearance-choice="light" aria-pressed="false">Claro</button></div>
+<div class="cl-appearance-choice" role="group" aria-label="Modo de la página"><span>Modo de la página</span><button type="button" data-cl-appearance-choice="dark" aria-pressed="true">Modo noche</button><button type="button" data-cl-appearance-choice="light" aria-pressed="false">Modo día</button></div>
 <nav class="side-nav">
 <a href="#clScreenMarkets" data-screen="markets">📋 Mercados</a>
 <a href="#chartSection" data-screen="charts">📈 Gráficas</a>
@@ -498,7 +496,17 @@ html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLef
     <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
     <button id="clRangeBoxesIndicator" class="cl-chart-layer-toggle" type="button" aria-expanded="false" aria-controls="clRangeQuickChoices" aria-pressed="false" disabled>Cajas de rangos</button>
 <button id="clVolumeProfileIndicator" class="cl-chart-layer-toggle" type="button" aria-pressed="false" disabled>Perfil de volumen</button>
-    <button id="clSweepLevels" class="cl-chart-layer-toggle" type="button" aria-pressed="false" aria-haspopup="dialog" aria-controls="clSweepModes">Niveles de barrido</button><button id="clPreviousDay" class="cl-chart-layer-toggle" type="button" data-indicator="prevday" aria-pressed="false" title="Marcar la última vela diaria cerrada">Día anterior</button>
+    <button id="clSweepLevels" class="cl-chart-layer-toggle" type="button" aria-pressed="false" aria-haspopup="dialog" aria-controls="clSweepModes">Niveles de barrido</button><button id="clPreviousDay" class="cl-chart-layer-toggle" type="button" aria-pressed="false" aria-haspopup="dialog" aria-controls="clPreviousCandleMenu">Vela anterior</button>
+    <dialog id="clPreviousCandleMenu" class="cl-selector-dialog" aria-labelledby="clPreviousCandleTitle">
+      <strong id="clPreviousCandleTitle">Vela anterior</strong>
+      <p>Marca la última vela cerrada del periodo elegido.</p>
+      <button type="button" data-reference-candle="4h">Cuatro horas</button>
+      <button type="button" data-reference-candle="1d" autofocus>Diaria</button>
+      <button type="button" data-reference-candle="1w">Semanal</button>
+      <button type="button" data-reference-candle="1M">Mensual</button>
+      <button type="button" data-reference-candle="off">Quitar líneas</button>
+      <button type="button" data-close-reference>Cerrar</button>
+    </dialog>
   </div>
   <div class="cl-chart-action-right"><button id="clMultiChartOpen" class="cl-chart-layer-toggle" type="button" aria-haspopup="dialog" aria-controls="clMultiChart" aria-expanded="false">Multigráfico</button><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button></div>
 </div>
