@@ -16,7 +16,8 @@
   const ALL_TF=['1m','3m','5m','15m','30m','1h','2h','4h','6h','8h','12h','1d','3d','1w','1M'];
   const SCAN_TF=['5m','15m','1h','1m'];
   const SIGNAL_TF=['5m','15m'];
-  const SUMMARY_TF=['5m','15m','30m','1h','4h'];
+  const SUMMARY_TF=['1d','4h','1h','15m','5m'];
+  const PA_LABELS=['Diario','Cuatro horas','Una hora','Quince minutos','Cinco minutos'];
   const SEC={'1m':60,'3m':180,'5m':300,'15m':900,'30m':1800,'1h':3600,'2h':7200,'4h':14400,'6h':21600,'8h':28800,'12h':43200,'1d':86400,'3d':259200,'1w':604800,'1M':2592000};
   const SETTINGS_KEY='cryptolexuz-chart-settings-v1', HISTORY_KEY='cryptolexuz-v31-history', LEGACY_HISTORY_KEY='cryptolexuz-v16-history';
   const MA_DEFAULT=[{period:55,color:C.orange,width:2,enabled:true},{period:100,color:C.red,width:3,enabled:false},{period:200,color:C.blue,width:2,enabled:false}];
@@ -1618,6 +1619,33 @@
     for(const [id,value] of Object.entries(values))put(id,value);
     const changeEl=$('clCoinChange');if(changeEl)changeEl.classList.toggle('negative',Number.isFinite(change)&&change<0);
   }
+  function priceActionReading(data,tf){
+    const bars=closed(data,tf).slice(-160),last=bars.at(-1),step=SEC[tf]||60;
+    if(bars.length<20||!last||now()-last.time-step>step*1.5)return {state:'SIN DATOS',direction:'neutral',detail:'No hay suficientes velas cerradas recientes.',metrics:'—'};
+    const past=bars.slice(0,-1),prev=past.at(-1),pivots=detectPivots(past,40);
+    const pick=type=>pivots.filter(x=>x.type===type).sort((a,b)=>a.index-b.index).slice(-2);
+    const highs=pick('high'),lows=pick('low');let direction='neutral',state='Estructura mixta o no definida';
+    if(highs.length===2&&lows.length===2){
+      if(highs[1].price>highs[0].price&&lows[1].price>lows[0].price){state='Máximos y mínimos ascendentes';direction='bullish';}
+      if(highs[1].price<highs[0].price&&lows[1].price<lows[0].price){state='Máximos y mínimos descendentes';direction='bearish';}
+    }
+    const zones=deriveKeyLevels(past,prev.close,{support:true,resistance:true});
+    const s=zones.find(z=>z.control==='support'),r=zones.find(z=>z.control==='resistance');
+    const ztext=z=>z.low===z.high?fmt(z.low):fmt(z.low)+' a '+fmt(z.high);
+    const cutDown=s&&last.close<s.low,cutUp=r&&last.close>r.high;
+    const sweepDown=s&&last.low<s.low&&last.close>s.high,sweepUp=r&&last.high>r.high&&last.close<r.low;
+    let detail='Sin ruptura ni barrido en la última vela cerrada.';
+    if(sweepDown&&sweepUp)detail='Barrió ambos lados; lectura ambigua.';
+    else if(cutDown)detail='Cerró bajo el soporte. Falta ver si lo rechaza al regresar.';
+    else if(cutUp)detail='Cerró sobre la resistencia. Falta ver si aguanta como soporte al regresar.';
+    else if(sweepDown)detail='Posible barrido: perforó el soporte y volvió a cerrar arriba.';
+    else if(sweepUp)detail='Posible barrido: superó la resistencia y volvió a cerrar abajo.';
+    else if(s&&last.low<=s.high&&last.close>s.high)detail='Probó el soporte y cerró arriba.';
+    else if(r&&last.high>=r.low&&last.close<r.low)detail='Probó la resistencia y cerró abajo.';
+    const metrics=[s?'Soporte: '+ztext(s):'Sin soporte cercano confirmado',r?'Resistencia: '+ztext(r):'Sin resistencia cercana confirmada'];
+    if(s&&r&&!cutDown&&!cutUp)metrics.push('Si sostiene el piso, vigilar el techo; si rechaza el techo, vigilar el piso');
+    return {state,direction,detail,metrics:metrics.join('. ')+'.'};
+  }
   function describeTimeframe(data,tf){
     const m=metric(data,tf);if(!m)return {state:'SIN DATOS',direction:'neutral',detail:'Historial insuficiente: se necesitan al menos 60 velas cerradas.',metrics:'—'};
     const bullish=m.bull>=3&&m.bull>m.bear,bearish=m.bear>=3&&m.bear>m.bull;
@@ -1647,17 +1675,20 @@
       if(id===dailyCloseRequest&&key(s)===key({...selection(),tf:'1d'}))put('clDailyCloseDate','Cierre diario no disponible.');
     }
   }
+  let paSeq=0;
   async function updateMultiTfAnalysis(){
+    if($('clPriceActionPanel')?.hidden)return;
+    const run=++paSeq;
     const host=$('clMultiTfCards'),status=$('clMultiTfStatus');if(!host||!status)return;
     void updateDailyClose();
     const s=selection(),requestKey=key(s);status.textContent='Cargando velas cerradas de cinco temporalidades…';host.replaceChildren();
     const outcomes=await Promise.allSettled(SUMMARY_TF.map(tf=>loadCandles({...s,tf})));
-    if(requestKey!==key(selection())||$('clInfoContent')?.hidden)return;
+    if(run!==paSeq||requestKey!==key(selection())||$('clPriceActionPanel')?.hidden)return;
     let available=0;const directions=[];
     for(let i=0;i<SUMMARY_TF.length;i++){
-      const tf=SUMMARY_TF[i],item=outcomes[i],result=item.status==='fulfilled'?describeTimeframe(item.value,tf):{state:'SIN CONEXIÓN',direction:'neutral',detail:'No se pudieron obtener velas para esta temporalidad.',metrics:'—'};
+      const tf=SUMMARY_TF[i],item=outcomes[i],result=item.status==='fulfilled'?priceActionReading(item.value,tf):{state:'SIN CONEXIÓN',direction:'neutral',detail:'No se pudieron obtener velas para esta temporalidad.',metrics:'—'};
       const card=document.createElement('article');card.className='cl-mtf-card '+result.direction;
-      const title=document.createElement('h4');title.textContent=tf;
+      const title=document.createElement('h4');title.textContent=PA_LABELS[i]||tf;
       const state=document.createElement('strong');state.textContent=result.state;
       const detail=document.createElement('p');detail.textContent=result.detail;
       const metrics=document.createElement('small');metrics.textContent=result.metrics;
@@ -1837,10 +1868,15 @@
       const audio=voiceButton(()=>name.textContent+'. '+state+'. '+why.textContent+' '+desc.textContent,'Escuchar '+name.textContent);
       box.append(top,dir,levels,score,p1,p2,why,audio,detail);body.append(box);}if(!results.length)body.textContent='Sin resultados disponibles.';}put('clScanErrors',errors.length?'Sin datos: '+errors.join(' · '):'');put('clScanStatus',(selection().exchange==='combined'?'Escáner BingX · ':'V53 · ')+'Última revisión: '+new Date().toLocaleTimeString('es-MX')+' · '+new Set(results.filter(r=>r.state!=='SIN DATOS').map(r=>r.market.symbol)).size+'/'+items.length+' activos');scanLast=Date.now();await verifySignals();if(id!==scanRequest)return;for(const r of results)if(addSignal(r))notifySignal(r);}catch(e){put('clScanStatus','Error del escáner: '+e.message);console.warn('Escáner:',e);}finally{scanBusy=false;if(scanAgain){scanAgain=false;queueMicrotask(()=>scan(true));}}}
   function clearMarket(){chartRequest++;tickerRequest++;monitorRequest++;scanRequest++;scanLast=0;monitorLast=0;currentKey='';olderExhausted=false;rows=[];updateSweepPlan();rsiValues=[];displayedRsiDivergence=null;updateRsiDivergence();drawSkdjDivergence(null);zones=[];pivots=[];lastWS=0;levelSignature='';keyLevels=[];markerSignature='';for(const [name,list] of Object.entries(extraSeries))if(name!=='LSR')for(const target of list)setSeries(target,[],true);series.price?.setData([]);series.volume?.setData([]);if(series.volume)seriesCache.delete(series.volume);for(const line of moving.values()){line.setData([]);seriesCache.delete(line);}for(const name of ['rsi','adx','plus','minus','ao']){series[name]?.setData([]);if(series[name])seriesCache.delete(series[name]);}for(const line of levelLines)try{series.price?.removePriceLine(line);}catch{}levelLines.length=0;series.price?.setMarkers([]);for(const id of ['ema21Value','ma55Value','rsiValue','adxValue','rsiChartValue','adxChartValue','aoValue'])put(id,'—');lastProfileRows=null;updateLevels();updateModules(true);put('price','—');put('message','Cargando nuevo mercado...');scheduleOverlay();}
-  function marketChanged(){syncCommodity();syncTimeframes();updateCoinIdentity();clearMarket();for(const field of ['change','high','low','open','volume','bid','ask','updated'])put(field,'—');lsrRequest='';void updateLongShort();if(!$('clInfoContent')?.hidden)void updateMultiTfAnalysis();connect();refresh();refreshTicker();monitor(true);scan(true);scheduleResize();}
-  function events(){initPreviousCandleMenu();document.addEventListener('click',event=>{const target=event.target instanceof Element?event.target:event.target?.parentElement;if(!target)return;const tf=target.closest('[data-tf],[data-cl-tf]');if(tf){setTimeframe(tf.dataset.tf||tf.dataset.clTf);return;}const indicator=target.closest('[data-indicator]');if(indicator){toggleIndicator(indicator.dataset.indicator);return;}const osc=target.closest('[data-osc]');if(osc){const name=osc.dataset.osc;if(indicatorMap[String(name).toLowerCase()]||namedLines[String(name).toLowerCase()])toggleIndicator(name);}},false);$('refresh')?.addEventListener('click',()=>{refresh();refreshTicker();monitor(true);});$('chartReset')?.addEventListener('click',resetView);document.addEventListener('click',event=>{const tab=event.target.closest?.('[data-chart-view]');if(tab?.dataset.chartView==='info')void updateMultiTfAnalysis();});$('rsiSpeak')?.addEventListener('click',()=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(lastRSI);utterance.lang='es-MX';speechSynthesis.speak(utterance);});if($('rsiSpeak')&&'speechSynthesis'in window)$('rsiSpeak').disabled=false;for(const id of ['symbol','interval','exchange','market'])$(id)?.addEventListener('change',marketChanged);document.addEventListener('visibilitychange',()=>{if(document.hidden)disconnect();else{connect();refresh();refreshTicker();monitor(true);scan(true);}});window.addEventListener('cryptolexuz:screen-change',e=>{if(e.detail?.screen==='charts')setTimeout(()=>{scheduleResize();if(!rows.length)refresh();},120);if(e.detail?.screen==='results')renderHistory();});window.addEventListener('cryptolexuz:indicator-settings-change',applySavedIndicators);window.addEventListener('cryptolexuz:patterns-updated',e=>{displayedRsiDivergence=e.detail?.displayedDivergence??null;updateRsiDivergence();});window.addEventListener('cryptolexuz:volume-profile-ready',()=>{profileAttached=null;attachProfile();updateModules(true);});syncTimeframes();updateButtons();}
+  function marketChanged(){syncCommodity();syncTimeframes();updateCoinIdentity();clearMarket();for(const field of ['change','high','low','open','volume','bid','ask','updated'])put(field,'—');lsrRequest='';void updateLongShort();if(!$('clPriceActionPanel')?.hidden)void updateMultiTfAnalysis();else if(!$('clInfoContent')?.hidden)void updateDailyClose();connect();refresh();refreshTicker();monitor(true);scan(true);scheduleResize();}
+  function events(){initPreviousCandleMenu();document.addEventListener('click',event=>{const target=event.target instanceof Element?event.target:event.target?.parentElement;if(!target)return;const tf=target.closest('[data-tf],[data-cl-tf]');if(tf){setTimeframe(tf.dataset.tf||tf.dataset.clTf);return;}const indicator=target.closest('[data-indicator]');if(indicator){toggleIndicator(indicator.dataset.indicator);return;}const osc=target.closest('[data-osc]');if(osc){const name=osc.dataset.osc;if(indicatorMap[String(name).toLowerCase()]||namedLines[String(name).toLowerCase()])toggleIndicator(name);}},false);$('refresh')?.addEventListener('click',()=>{refresh();refreshTicker();monitor(true);});$('chartReset')?.addEventListener('click',resetView);document.addEventListener('click',event=>{const tab=event.target.closest?.('[data-chart-view]');if(tab?.dataset.chartView==='info')void updateDailyClose();});$('rsiSpeak')?.addEventListener('click',()=>{if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(lastRSI);utterance.lang='es-MX';speechSynthesis.speak(utterance);});if($('rsiSpeak')&&'speechSynthesis'in window)$('rsiSpeak').disabled=false;for(const id of ['symbol','interval','exchange','market'])$(id)?.addEventListener('change',marketChanged);document.addEventListener('visibilitychange',()=>{if(document.hidden)disconnect();else{connect();refresh();refreshTicker();monitor(true);scan(true);}});window.addEventListener('cryptolexuz:screen-change',e=>{if(e.detail?.screen==='charts')setTimeout(()=>{scheduleResize();if(!rows.length)refresh();},120);if(e.detail?.screen==='results')renderHistory();});window.addEventListener('cryptolexuz:indicator-settings-change',applySavedIndicators);window.addEventListener('cryptolexuz:patterns-updated',e=>{displayedRsiDivergence=e.detail?.displayedDivergence??null;updateRsiDivergence();});window.addEventListener('cryptolexuz:volume-profile-ready',()=>{profileAttached=null;attachProfile();updateModules(true);});syncTimeframes();updateButtons();}
   window.CryptolexuzIndicators={getSettings:()=>readSettings(),getEnabled:()=>Object.keys(prefs.indicators).filter(k=>prefs.indicators[k]),isEnabled:indicatorActive,setIndicator,toggleIndicator,refresh:()=>{applySavedIndicators();refresh();},awesomeOscillator,sma,ema,rsi,adx};
-  function init(){updateCoinIdentity();const voiceHost=$('clAnalysisVoice');if(voiceHost&&!voiceHost.dataset.voiceAdded){voiceHost.dataset.voiceAdded='true';voiceHost.append(voiceButton(()=>`${$('clMultiTfStatus')?.textContent||''}. ${$('clMultiTfCards')?.innerText||''}`,'Escuchar análisis multitemporal'));}const exchange=$('exchange');if(exchange&&!Array.from(exchange.options).some(option=>option.value==='combined'))exchange.add(new Option('Combinado · 4 exchanges','combined'));populateTimeframes();syncCommodity();scannerUI();renderHistory();explanationVoices();events();applySavedIndicators();if(!createCharts())return;chartLabelControls();if(!window.CryptolexuzSignalsEngine?.evaluateSignal){put('clScanStatus','Error: falta signals-engine.js');console.error('CRYPTOLEXUZ: carga signals-engine.js antes de app.js');}window.CryptolexuzApp={version:'V64',refresh,refreshTicker,scan,monitor,resize,resetView,setTimeframe,setIndicator,toggleIndicator,getRows:()=>rows,getSelection:selection,comparisonStudies,getComparisonSettings:()=>({...prefs.indicators}),loadComparisonCandles:(symbol,tf,source)=>{const base=source||selection();const special=BINGX_PERPETUALS.has(symbol);const exchange=special?'bingx':base.exchange,market=special?'perpetual':base.market;return loadCandles({symbol,tf,exchange,market},100).then(candles=>({candles,exchange,market}));}};connect();refresh();refreshTicker();monitor(true);scan(true);for(const [ms,fn] of (window.CLComparisonPanel?[[20000,refresh],[20000,refreshTicker]]:[[8000,refresh],[5000,refreshTicker],[60000,monitor],[60000,scan],[60000,verifySignals]]))timers.push(setInterval(()=>{if(!document.hidden)Promise.resolve(fn()).catch(console.warn);},ms));window.addEventListener('beforeunload',()=>{disconnect();for(const t of timers)clearInterval(t);});console.info('CRYPTOLEXUZ — APP.JS V64 iniciado');}
+  function init(){updateCoinIdentity();
+    const paPanel=$('clPriceActionPanel'),paOpen=$('clPriceActionOpen'),paClose=$('clPriceActionClose');
+    const closePa=()=>{paPanel.hidden=true;++paSeq;paOpen.setAttribute('aria-expanded','false');window.speechSynthesis?.cancel();paOpen.focus();};
+    paOpen?.addEventListener('click',()=>{if(!paPanel.hidden){closePa();return;}paPanel.hidden=false;paOpen.setAttribute('aria-expanded','true');paClose.focus();void updateMultiTfAnalysis();});
+    paClose?.addEventListener('click',closePa);
+    paPanel?.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closePa();}});const voiceHost=$('clAnalysisVoice');if(voiceHost&&!voiceHost.dataset.voiceAdded){voiceHost.dataset.voiceAdded='true';voiceHost.append(voiceButton(()=>`${$('clMultiTfStatus')?.textContent||''}. ${$('clMultiTfCards')?.innerText||''}`,'Escuchar análisis multitemporal'));}const exchange=$('exchange');if(exchange&&!Array.from(exchange.options).some(option=>option.value==='combined'))exchange.add(new Option('Combinado · 4 exchanges','combined'));populateTimeframes();syncCommodity();scannerUI();renderHistory();explanationVoices();events();applySavedIndicators();if(!createCharts())return;chartLabelControls();if(!window.CryptolexuzSignalsEngine?.evaluateSignal){put('clScanStatus','Error: falta signals-engine.js');console.error('CRYPTOLEXUZ: carga signals-engine.js antes de app.js');}window.CryptolexuzApp={version:'V64',refresh,refreshTicker,scan,monitor,resize,resetView,setTimeframe,setIndicator,toggleIndicator,getRows:()=>rows,getSelection:selection,comparisonStudies,getComparisonSettings:()=>({...prefs.indicators}),loadComparisonCandles:(symbol,tf,source)=>{const base=source||selection();const special=BINGX_PERPETUALS.has(symbol);const exchange=special?'bingx':base.exchange,market=special?'perpetual':base.market;return loadCandles({symbol,tf,exchange,market},100).then(candles=>({candles,exchange,market}));}};connect();refresh();refreshTicker();monitor(true);scan(true);for(const [ms,fn] of (window.CLComparisonPanel?[[20000,refresh],[20000,refreshTicker]]:[[8000,refresh],[5000,refreshTicker],[60000,monitor],[60000,scan],[60000,verifySignals]]))timers.push(setInterval(()=>{if(!document.hidden)Promise.resolve(fn()).catch(console.warn);},ms));window.addEventListener('beforeunload',()=>{disconnect();for(const t of timers)clearInterval(t);});console.info('CRYPTOLEXUZ — APP.JS V64 iniciado');}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 
