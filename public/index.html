@@ -290,7 +290,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="fibonacci.js?v=20261215.panel1"></script>
 <script defer src="patterns.js?v=20261219.rsi1"></script>
 <script defer src="patterns-bridge.js?v=1"></script>
-<script defer src="candle-pattern-marks.js?v=9"></script>
+<script defer src="candle-pattern-marks.js?v=10"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
 <script defer src="app.js?v=20261219.zones2"></script>
@@ -404,6 +404,15 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <style>
 html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen>.chart-heading{display:none!important}
 html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLeft>#clFullscreenPanelJump{position:static;min-width:0;margin:0;font-size:10px}
+</style>
+<style>
+html #clCandlePatternMenu{position:fixed;inset:auto;width:min(340px,calc(100vw - 16px));max-width:calc(100vw - 16px);margin:0;padding:10px;overflow-y:auto;overscroll-behavior:contain;background:rgba(17,24,39,.85)!important;backdrop-filter:blur(7px);box-shadow:0 8px 24px #03061155}
+html[data-cl-appearance=light] #clCandlePatternMenu{background:rgba(255,255,255,.86)!important}
+html #clCandlePatternMenu::backdrop{background:transparent}
+html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px;background:rgba(27,34,50,.55)!important}
+html[data-cl-appearance=light] #clCandlePatternMenu>button{background:rgba(237,241,249,.60)!important}
+html #clCandlePatternMenu>button[aria-pressed=true]{background:rgba(104,57,152,.62)!important;color:#fff!important}
+html[data-cl-appearance=light] #clCandlePatternMenu>button[aria-pressed=true]{background:rgba(219,192,246,.73)!important;color:#432168!important}
 </style>
 </head>
 <body>
@@ -549,7 +558,7 @@ html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLef
 <button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button><button type="button" data-indicator="vol">Volumen</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
 </div>
 <div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
-<button id="clCandlePatterns" type="button" class="cl-chart-layer-toggle" aria-haspopup="dialog" aria-controls="clCandlePatternMenu" aria-pressed="false">Patrones de velas</button>
+<button id="clCandlePatterns" type="button" class="cl-chart-layer-toggle" aria-haspopup="dialog" aria-controls="clCandlePatternMenu" aria-expanded="false" aria-pressed="false">Patrones de velas</button>
 <dialog id="clCandlePatternMenu" class="cl-selector-dialog" aria-labelledby="clCandlePatternTitle">
   <strong id="clCandlePatternTitle">Patrones de velas</strong>
   <p>Se resaltan solo las velas del patrón al cerrar la última. Relleno tenue: potencial. Más visible: confirmado.</p>
