@@ -1023,7 +1023,7 @@
       const plan=history.at(-1);
       const waiting=latest.state==='pending'?'Barrido en vela abierta. Falta que cierre.':latest.state==='ambiguous'?'La vela abierta cruzó ambos extremos. Sin entrada nueva.':latest.state==='waiting'?'No hubo una entrada demo confirmada en la ventana revisada.':'';
       if(plan){
-        for(const [price,color,lineStyle] of [[plan.entry,plan.short?'#ef6778':'#10b981',0],[plan.stop,'#ef6778',2],[plan.objective,'#10b981',1]]){
+        for(const [price,color,lineStyle] of [[plan.entry,plan.short?'#ef6778':'#10b981',0],[plan.stop,'#facc15',2],[plan.objective,'#10b981',1]]){
           if(Number.isFinite(price))priceLines.push(candles.createPriceLine({price,color,title:'',lineStyle,lineWidth:1,axisLabelVisible:true}));
         }
       }
