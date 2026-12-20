@@ -35,7 +35,7 @@
   let activeSpeech=null;
   let zoneMemoryInput=null,zoneMemoryMarket='',zoneMemoryResult=[],zoneRangeTimer=0;
   const dailyReferenceCache=new Map();
-  const referenceLabels={'4h':'Cuatro horas','1d':'Diaria','1w':'Semanal','1M':'Mensual'};
+  const referenceLabels={'15m':'15m','30m':'30m','4h':'4H','1d':'D','1w':'S','1M':'M'};
   const referenceTf=()=>Object.hasOwn(referenceLabels,prefs.options.previousCandleTf)?prefs.options.previousCandleTf:'1d';
   const referenceKey=(s,tf)=>[s.exchange,s.market,s.symbol,tf].join('|');
   const now=()=>Math.floor(Date.now()/1000);
@@ -1348,7 +1348,7 @@
     if(button){
       button.setAttribute('aria-pressed',String(Boolean(prefs.indicators.prevDay)));
       button.title=prefs.indicators.prevDay?'Vela anterior · '+referenceLabels[tf]:'Elegir la temporalidad de la vela anterior';
-      put('clPreviousDay',prefs.indicators.prevDay?'Vela anterior · '+tf:'Vela anterior');
+      put('clPreviousDay',prefs.indicators.prevDay?'Vela anterior · '+referenceLabels[tf]:'Vela anterior');
     }
     if(!prefs.indicators.prevDay)return;
     const id=referenceKey(s,tf),at=now();
