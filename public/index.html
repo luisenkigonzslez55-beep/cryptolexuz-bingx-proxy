@@ -314,10 +314,10 @@ html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSectio
 <script defer src="candle-pattern-marks.js?v=10"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=20261219.galaxia2"></script>
+<script defer src="app.js?v=20261219.manualresult1"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
 <script defer src="multichart.js?v=20261215.panel2"></script>
-<script defer src="demo-trading.js?v=20261219.docknormal1"></script>
+<script defer src="demo-trading.js?v=20261219.manualresult1"></script>
 
 <script defer src="liquidity.js?v=20261215.panel1"></script>
 <script defer src="trade-plans.js?v=20261215.panel1"></script>
@@ -748,11 +748,18 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 <div id="clScreenScanner" class="cl-screen" data-cl-screen="scanner"><div class="cl-screen-title"><h1>📡 Escáner de mercado</h1><p>Señales LONG y SHORT y análisis multitemporal.</p></div><div id="clScannerHost"></div><section id="clTradePlansHost" class="cl-module"><h2>🎯 Planes LONG y SHORT</h2><div class="cl-trade-pair"><article class="cl-trade-card long"><h3>▲ LONG</h3><p>Entrada: <strong>Esperando análisis</strong></p><p>Stop: —</p><p>Objetivo: —</p></article><article class="cl-trade-card short"><h3>▼ SHORT</h3><p>Entrada: <strong>Esperando análisis</strong></p><p>Stop: —</p><p>Objetivo: —</p></article></div></section><section id="clQuickScalp" class="cl-module"><h2>⚡ Scalping rápido</h2><div id="clQuickScalpHost"><div class="cl-module-placeholder">Cargando scalping...</div></div></section><section id="signalsSection" class="signals-section"><h2>Monitor de señales <span id="engineState">INICIANDO</span></h2><div class="signal-grid"><article class="signal-card"><h3>BTC-USDT / 5m</h3><strong id="state5">Esperando datos</strong><p id="detail5">—</p><small id="metrics5">—</small></article><article class="signal-card"><h3>BTC-USDT / 15m</h3><strong id="state15">Esperando datos</strong><p id="detail15">—</p><small id="metrics15">—</small></article></div></section></div>
 <div id="clScreenResults" class="cl-screen" data-cl-screen="results"><div class="cl-screen-title"><h1>📊 Resultados y efectividad</h1><p>Historial y estadísticas de señales verificadas.</p></div><section id="clSweepResults" class="cl-module" aria-label="Gráfica independiente del plan de barrido demo">
 <style>
-#clSweepResults{scroll-margin-top:12px}#clSweepResultsChart{width:100%;height:clamp(250px,54dvh,520px);overflow:hidden;border-radius:8px;background:#0e111b;touch-action:pan-y pinch-zoom}
+#clSweepResults{scroll-margin-top:12px}#clSweepResultsChart{width:100%;height:clamp(320px,68dvh,620px);position:relative;overflow:hidden;border-radius:8px;background:#0e111b;touch-action:pan-y pinch-zoom}
 #clSweepResults .cl-sweep-selectors{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:8px 0}
 #clSweepResults .cl-sweep-selectors label{display:grid;gap:3px}
 #clSweepResults :is(button,select){min-height:36px;padding:4px 8px}
 #clSweepResults .table-wrap{overflow-x:auto}
+#clManualDemoControls{margin:10px 0;padding:9px;border:1px solid #44405c;border-radius:10px}
+#clManualDemoControls>h3{margin:0 0 4px}
+#clManualDemoControls>p{margin:5px 0}
+#clManualDemoControls>#clTradeDock{position:static;inset:auto;z-index:auto;box-sizing:border-box;width:min(100%,480px);margin:8px 0 4px;padding:0;background:none}
+#clManualDemoControls>#clTradeDock button{min-height:42px}
+#clManualDemoControls>#clManualDemoAccountOpen{min-height:36px;margin-top:6px}
+
 </style>
 <h2>Plan de barrido demo</h2><p>Gráfica independiente con velas públicas de BingX. Las entradas, stops y objetivos son simulados. No envía órdenes.</p>
 <div class="cl-sweep-selectors">
@@ -760,6 +767,12 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 <label>Temporalidad demo<select id="clSweepResultsFrame"><option value="5m">5 min</option><option value="15m" selected>15 min</option><option value="30m">30 min</option><option value="1h">1 hora</option><option value="4h">4 horas</option><option value="1d">1 día</option></select></label>
 <button type="button" id="clSweepResultsRefresh">Actualizar demo</button></div>
 <p id="clSweepResultsStatus" role="status">Esperando velas…</p><div id="clSweepResultsChart" role="img" aria-label="Velas del activo seleccionado y marcas simuladas"></div>
+<section id="clManualDemoControls" aria-label="Prueba manual ficticia">
+<h3>Prueba manual</h3><p id="clManualDemoBalance">Saldo ficticio: —</p>
+<p id="clManualDemoQuote" role="status">Esperando precio del activo demo…</p>
+<button type="button" id="clManualDemoAccountOpen">Ver cuenta ficticia</button>
+<p>Las operaciones manuales usan el activo de esta gráfica. Solo se actualizan en esta vista, con precios observados; no mandan órdenes ni operan con la página cerrada.</p>
+</section>
 <p>Simulación histórica de la ventana reciente. Las líneas de entrada, stop y objetivo muestran solo el último plan. Si un stop y un objetivo coinciden en una vela, no se puede saber cuál llegó primero.</p>
 <div class="table-wrap"><table><thead><tr><th>Hora Tijuana</th><th>Lado</th><th>Entrada</th><th>Stop</th><th>Objetivo</th><th>Estado</th></tr></thead><tbody id="clSweepResultsHistory"></tbody></table></div></section><section id="clResultsStats" class="cl-module"><h2>Resumen de efectividad</h2><div class="cl-stats"><div class="cl-stat"><span>Señales</span><strong id="clTotalSignals">—</strong></div><div class="cl-stat"><span>Objetivos</span><strong id="clTargetsHit">—</strong></div><div class="cl-stat"><span>Stops</span><strong id="clStopsHit">—</strong></div><div class="cl-stat"><span>Efectividad</span><strong id="clWinRate">—</strong></div></div><p class="cl-results-note">Los resultados deben proceder de señales verificadas. No equivalen a operaciones ejecutadas.</p></section><section id="clScalpingResults" class="cl-module"><h2>⚡ Resultados de scalping</h2><div class="table-wrap"><table><thead><tr><th>Activo</th><th>Evaluadas</th><th>TP 50%</th><th>TP 100%</th><th>TP 200%</th><th>Stop</th><th>Aciertos</th></tr></thead><tbody id="clScalpingResultsBody"><tr><td colspan="7">Esperando resultados verificables...</td></tr></tbody></table></div></section><section id="historySection" class="history-section"><h2>Historial de señales</h2><div class="table-wrap"><table><thead><tr><th>Hora</th><th>TF</th><th>Activo</th><th>Señal</th><th>Precio</th><th>Motivo</th><th>Estado</th></tr></thead><tbody id="signalLog"><tr><td colspan="7">Sin señales registradas.</td></tr></tbody></table></div></section></div>
 <footer class="cl-notice">CRYPTOLEXUZ · Simulación ficticia local. No envía órdenes ni usa dinero real.</footer>

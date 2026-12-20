@@ -976,9 +976,27 @@
   function initSweepResults(){
     const host=$('clSweepResultsChart'),symbol=$('clSweepResultsSymbol'),frame=$('clSweepResultsFrame'),refreshButton=$('clSweepResultsRefresh');
     if(!host||!symbol||!frame||!refreshButton||!window.LightweightCharts)return;
-    let graph=null,candles=null,priceLines=[],seq=0,initialized=false;
+    let graph=null,candles=null,priceLines=[],seq=0,initialized=false,demoBars=[],tickerBusyDemo=false,marketSeq=0;
     const timeframes=['5m','15m','30m','1h','4h','1d'];
     const products={'BTC-USDT':'Bitcoin','ETH-USDT':'Ethereum','SOL-USDT':'Solana','NCCOGOLD2USD-USDT':'Oro','NCCO1OILWTI2USD-USDT':'Petróleo WTI'};
+    for(const id of ASSETS){
+      if(!products[id])products[id]=id;
+      if(!Array.from(symbol.options).some(o=>o.value===id))symbol.add(new Option(products[id],id));
+    }
+    const demoSelection=()=>({symbol:symbol.value,tf:frame.value,exchange:'bingx',market:'perpetual'});
+    const emitManual=(details={})=>window.dispatchEvent(new CustomEvent('cryptolexuz:demo-market',{detail:{chart:graph,candle:candles,selection:demoSelection(),rows:demoBars,...details}}));
+    async function fetchManualQuote(){
+      if(tickerBusyDemo||document.hidden||window.CryptolexuzNavigation?.getScreen()!=='results'||!demoBars.length)return;
+      const epoch=marketSeq,sel=demoSelection();tickerBusyDemo=true;
+      try{
+        const d=await loadTicker(sel);
+        if(epoch!==marketSeq||document.hidden||window.CryptolexuzNavigation?.getScreen()!=='results')return;
+        const price=Number(d.lastPrice??d.last??d.price??d.close??d.c);
+        if(!(price>0))throw Error('Precio demo no disponible');
+        emitManual({quote:price,observedAt:Date.now()});
+      }catch(_){if(epoch===marketSeq)emitManual({quote:null});}
+      finally{tickerBusyDemo=false;}
+    }
     const outcomes={reference:'Sin cierre simulado',stopped:'Stop tocado',target:'Objetivo alcanzado',both:'Stop y objetivo en la misma vela; orden indeterminado'};
     const chartTime=(epoch)=>new Intl.DateTimeFormat('es-MX',{timeZone:'America/Tijuana',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(epoch*1000));
     const priceText=(value)=>Number.isFinite(value)?new Intl.NumberFormat('es-MX',{maximumFractionDigits:6}).format(value):'—';
@@ -1022,7 +1040,7 @@
       graph.timeScale().setVisibleLogicalRange({from:Math.max(0,bars.length-65),to:bars.length+1});
     }
     async function load(){
-      const tag=++seq,selected=symbol.value,tf=frame.value;
+      const tag=++seq,selected=symbol.value,tf=frame.value;++marketSeq;demoBars=[];emitManual({quote:null,reset:true});
       if(!products[selected]||!timeframes.includes(tf))return;
       makeChart();clear();
       refreshButton.disabled=true;
@@ -1039,7 +1057,7 @@
         const last=input.at(-1);
         const open=last&&last.time===closed.at(-1).time+duration&&last.time<=currentTime&&sweepCandleEnd(last.time,tf)>currentTime?last:null;
         const history=[];const latest=findSweepPlan(closed,open,history);
-        paint(open?[...closed,open]:closed,latest,history);
+        demoBars=open?[...closed,open]:closed;paint(demoBars,latest,history);emitManual({quote:null});void fetchManualQuote();
       }catch(error){if(tag===seq)put('clSweepResultsStatus','No se pudieron cargar las velas. Vuelve a tocar Actualizar demo.');}
       finally{if(tag===seq)refreshButton.disabled=false;}
     }
@@ -1058,6 +1076,7 @@
     window.addEventListener('cryptolexuz:appearance',()=>graph?.applyOptions(style()));
     for(const control of [symbol,frame])control.addEventListener('change',load);
     refreshButton.addEventListener('click',load);
+    setInterval(fetchManualQuote,12000);
     if(window.CryptolexuzNavigation?.getScreen()==='results')open();
   }
   function deriveKeyLevels(candles,current,enabled){

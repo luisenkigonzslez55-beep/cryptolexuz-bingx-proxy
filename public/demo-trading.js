@@ -32,9 +32,9 @@ if(!window.CLComparisonPanel){
     return { balance: START_BALANCE, realized: 0, positions: [], pending: [], history: [] };
   };
 
-  const source = $('clDemoTrading'), chart = $('chart'), nav = document.querySelector('.cl-bottom-nav');
-  if (!source || !chart || !nav) return;
-  const state = { side: 'LONG', orderPrefs: readOrderPrefs(), action: 'open', uiTab: 'trade', chartApi: null, candle: null, point: null, markMode: false, screen: 'markets', account: loadAccount(), lastBarTime: 0 };
+  const source = $('clDemoTrading'), chart = $('clSweepResultsChart'), manualPanel=$('clManualDemoControls');
+  if (!source || !chart || !manualPanel) return;
+  const state = { side: 'LONG', orderPrefs: readOrderPrefs(), action: 'open', uiTab: 'trade', chartApi: null, candle: null, point: null, markMode: false, screen: 'markets', account: loadAccount(), quote: null, quoteTime: 0, quoteSymbol: '' };
 
   const dock = document.createElement('div');
   dock.id = 'clTradeDock'; dock.className = 'cl-trade-dock'; dock.hidden = true;
@@ -44,8 +44,7 @@ if(!window.CLComparisonPanel){
   sheet.id = 'clTradeSheet'; sheet.className = 'cl-trade-sheet'; sheet.hidden = true;
   sheet.innerHTML = '<section class="cl-trade-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="clTradeSheetTitle"><div class="cl-trade-sheet__handle"></div><header class="cl-trade-sheet__head"><h2 id="clTradeSheetTitle">Trade</h2><button class="cl-trade-sheet__close" type="button" aria-label="Cerrar">×</button></header><nav class="cl-trade-sheet__tabs" role="tablist"><button type="button" role="tab" data-trade-tab="trade" aria-selected="true">Trade</button><button type="button" role="tab" data-trade-tab="positions" data-demo-account-tab="positions" aria-selected="false">Posiciones <b id="clTradePositionCount">0</b></button><button type="button" role="tab" data-trade-tab="orders" data-demo-account-tab="orders" aria-selected="false">Órdenes activas <b id="clTradeOrderCount">0</b></button><button type="button" role="tab" data-trade-tab="history" data-demo-account-tab="history" aria-selected="false">Historial</button></nav><p class="cl-trade-sheet__context" id="clTradeContext">Simulación ficticia local · sin conexión de órdenes.</p><div id="clTradeSheetMount" class="cl-trade-sheet__mount"></div><div id="clLeverageModal" class="cl-leverage-modal" hidden><section class="cl-leverage-modal__panel" role="dialog" aria-modal="true" aria-labelledby="clLeverageTitle"><div class="cl-trade-sheet__handle"></div><h2 id="clLeverageTitle">Ajustar apalancamiento</h2><div class="cl-leverage-control"><button type="button" data-leverage-step="-1" aria-label="Reducir">−</button><strong><span id="clLeverageValue">10</span>×</strong><button type="button" data-leverage-step="1" aria-label="Aumentar">＋</button></div><input id="clLeverageRange" type="range" min="1" max="150" step="1" value="10"><div class="cl-leverage-ticks"><button type="button" data-leverage-preset="1">1×</button><button type="button" data-leverage-preset="30">30×</button><button type="button" data-leverage-preset="60">60×</button><button type="button" data-leverage-preset="90">90×</button><button type="button" data-leverage-preset="100">100×</button><button type="button" data-leverage-preset="120">120×</button><button type="button" data-leverage-preset="150">150×</button></div><p id="clLeverageWarning" class="cl-leverage-warning" hidden>El apalancamiento alto aumenta mucho el riesgo en esta simulación.</p><p id="clLeverageMarginText" class="cl-leverage-margin"></p><label class="cl-leverage-apply"><span>Aplicar a todos los activos</span><input id="clLeverageApplyAll" type="checkbox"></label><button id="clLeverageConfirm" class="cl-leverage-confirm" type="button">OK</button></section></div></section>';
   document.body.append(sheet);
-  const graphPanel=$('clGraphContent');
-  if(graphPanel)graphPanel.append(dock);else nav.before(dock);
+  manualPanel.append(dock);
 
   const mount = $('clTradeSheetMount'), form = $('clDemoOrderForm'), accountPanel = $('clDemoAccountPanel');
   const accountStatus = $('clDemoAccountStatus'), result = $('clDemoResult');
@@ -58,13 +57,9 @@ if(!window.CLComparisonPanel){
   chart.append(chartMark);
 
   function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.account)); } catch { $('clDemoStatus').textContent = 'No se pudo guardar el simulador en este dispositivo.'; } }
-  function currentSymbol() { return $('symbol')?.value || 'BTC-USDT'; }
-  function rows() { return state.chartApi?.getRows?.() || window.CryptolexuzChart?.getRows?.() || []; }
+  function currentSymbol() { return $('clSweepResultsSymbol')?.value || 'BTC-USDT'; }
   function currentPrice() {
-    const value = rows().at(-1)?.close;
-    if (Number.isFinite(value) && value > 0) return value;
-    const text = ($('price')?.textContent || '').replace(/,/g, '');
-    const parsed = Number(text); return parsed > 0 ? parsed : null;
+    return state.quoteSymbol===currentSymbol() && Date.now()-state.quoteTime<=30000 && state.quote>0 ? state.quote : null;
   }
   function priceAt(y) {
     try { const value = state.candle?.coordinateToPrice?.(y); if (Number.isFinite(value) && value > 0) return value; } catch {}
@@ -122,6 +117,7 @@ if(!window.CLComparisonPanel){
     $('clLeverageMarginText').innerHTML = `Margen estimado para ${symbol}:<br>Long: ${money(exposure('LONG'), 4)} USDT · Short: ${money(exposure('SHORT'), 4)} USDT<br>Disponible ficticio: ${money(Math.max(0, availableBalance()), 4)} USDT`;
   }
   function openSheet(side = state.side) {
+    if(state.screen!=='results')return;
     setSide(side);
     const symbol = currentSymbol(), selector = $('clDemoSymbol');
     selector.value = symbol;
@@ -140,6 +136,7 @@ if(!window.CLComparisonPanel){
     updateEstimate(); drawTradeLines();
   }
   dock.addEventListener('click', event => { const button = event.target.closest('[data-trade-side]'); if (button) openSheet(button.dataset.tradeSide); if (event.target.closest('#clTradeDockCost')) { openSheet(); setTimeout(() => $('clDemoCost').focus(), 150); } });
+  $('clManualDemoAccountOpen')?.addEventListener('click',()=>{openSheet();showTab('positions');});
   sheet.querySelector('.cl-trade-sheet__close').addEventListener('click', closeSheet);
   sheet.addEventListener('click', event => { if (event.target === sheet) closeSheet(); });
   const sheetPanel = sheet.querySelector('.cl-trade-sheet__panel'), sheetHandle = sheet.querySelector('.cl-trade-sheet__handle');
@@ -193,9 +190,9 @@ if(!window.CLComparisonPanel){
     $('clDemoAllocation').value = available > 0 ? String(clamp(Number($('clDemoCost').value) / available * 100, 0, 100)) : '0';
     updateEstimate();
   });
-  function updateScreen(screen) { state.screen = screen || 'markets'; dock.hidden = state.screen !== 'charts'; chartMark.hidden = state.screen !== 'charts'; if (dock.hidden) { closeSheet(); state.markMode = false; chartMark.setAttribute('aria-pressed', 'false'); } }
+  function updateScreen(screen) { state.screen = screen || 'markets'; dock.hidden = state.screen !== 'results'; chartMark.hidden = state.screen !== 'results'; if (dock.hidden) { closeSheet(); state.markMode = false; chartMark.setAttribute('aria-pressed', 'false'); } }
   window.addEventListener('cryptolexuz:screen-change', event => updateScreen(event.detail?.screen));
-  updateScreen(document.querySelector('[data-cl-screen].cl-active')?.dataset.clScreen || 'markets');
+  updateScreen(window.CryptolexuzNavigation?.getScreen()||document.querySelector('[data-cl-screen].cl-active')?.dataset.clScreen||'markets');
 
   let crosshair = null, markTimer = 0;
   function ensureCrosshair() {
@@ -372,6 +369,7 @@ if(!window.CLComparisonPanel){
     const balance = $('clDemoBalance'), status = accountStatus, list = $('clDemoAccountList');
     if (!balance || !list) return;
     balance.textContent = `${money(availableBalance(), 4)} USDT disponibles · ${money(usedMargin(), 4)} USDT de margen ficticio`;
+    if($('clManualDemoBalance'))$('clManualDemoBalance').textContent='Saldo ficticio: '+money(availableBalance(),2)+' USDT disponibles';
     const openPnl = state.account.positions.reduce((sum, p) => sum + Number(p.unrealized || 0), 0);
     const totalPnl = openPnl + state.account.realized;
     $('clDemoRealized').textContent = `${totalPnl >= 0 ? '+' : ''}${money(totalPnl, 4)} USDT`;
@@ -423,7 +421,8 @@ if(!window.CLComparisonPanel){
     const close = event.target.closest('[data-paper-close]'), cancel = event.target.closest('[data-paper-cancel]');
     if (close) {
       const position = state.account.positions.find(item => item.id === close.dataset.paperClose); if (!position) return;
-      const exit = Number(position.mark || currentPrice() || position.entry);
+      const exit=position.symbol===currentSymbol()?currentPrice():null;
+      if(!(exit>0)){result.textContent='Selecciona el activo de esta posición y espera su precio antes de cerrarla.';return;}
       finishPosition(position, exit, 'Cierre manual ficticio'); renderAccount();
     }
     if (cancel) {
@@ -433,8 +432,9 @@ if(!window.CLComparisonPanel){
   });
   $('clDemoCloseAll').addEventListener('click', () => {
     const positions = state.account.positions.filter(p => p.symbol === currentSymbol());
+    const exit=currentPrice();if(!(exit>0)){result.textContent='Espera el precio reciente del activo demo.';return;}
     if (!positions.length || !confirm(`¿Cerrar ${positions.length} posición(es) ficticia(s) de ${currentSymbol()}?`)) return;
-    for (const position of [...positions]) finishPosition(position, Number(position.mark || currentPrice() || position.entry), 'Cierre total ficticio');
+    for (const position of [...positions]) finishPosition(position,exit,'Cierre total ficticio');
     renderAccount();
   });
   function finishPosition(position, exit, outcome) {
@@ -447,7 +447,9 @@ if(!window.CLComparisonPanel){
     event.preventDefault();
     const submittedSide = event.submitter?.dataset.demoSide;
     if (submittedSide) setSide(submittedSide);
-    const type = $('clDemoType').value, symbol = $('clDemoSymbol').value;
+    const type = $('clDemoType').value, symbol = currentSymbol();
+    if(state.screen!=='results'||!(currentPrice()>0)){result.textContent='Espera un precio reciente del activo demo.';return;}
+    if($('clDemoSymbol').value!==symbol){result.textContent='Cambió el activo demo. Abre de nuevo la operación para continuar.';return;}
     const entry = Number(type === 'LIMIT' ? $('clDemoPrice').value : currentPrice());
     const cost = Number($('clDemoCost').value), leverage = Number($('clDemoLeverage').value);
     const order = { symbol, side: state.side, type, quantity: entry > 0 ? cost * leverage / entry : 0, leverage, cost,
@@ -470,43 +472,40 @@ if(!window.CLComparisonPanel){
     save(); renderAccount();
   });
 
-  function updateFromCandles(event) {
-    const selection = event.detail?.selection || window.CryptolexuzChart?.getSelection?.();
-    const symbol = selection?.symbol || currentSymbol(), data = event.detail?.rows || rows();
-    const bar = data.at(-1); if (!bar || !(bar.close > 0)) return;
-    for (const order of [...state.account.pending]) {
-      if (order.symbol !== symbol || bar.low > order.entry || bar.high < order.entry) continue;
-      const index = state.account.pending.findIndex(item => item.id === order.id); if (index >= 0) state.account.pending.splice(index, 1);
-      const position = createPosition(order, order.entry, bar.time * 1000); state.account.positions.unshift(position);
-      pushHistory({ symbol: order.symbol, side: order.side, quantity: order.quantity, entry: order.entry, exit: null, pnl: 0, outcome: 'LÍMITE ACTIVADA', leverage: order.leverage });
+  window.addEventListener('cryptolexuz:demo-market',event=>{
+    const data=event.detail||{}, quoteText=$('clManualDemoQuote');
+    if(data.selection?.symbol!==currentSymbol())return;
+    if(data.chart){state.chartApi=data.chart;state.candle=data.candle;}
+    if(data.reset){
+      closeSheet();state.point=null;state.markMode=false;
+      if(crosshair)crosshair.hidden=true;
+      chartMark.textContent='＋ Marcar entrada';chartMark.setAttribute('aria-pressed','false');
     }
-    let changed = false;
-    for (const position of [...state.account.positions]) {
-      if (position.symbol !== symbol) continue;
-      position.mark = bar.close; position.unrealized = position.quantity * (bar.close - position.entry) * sideSign(position.side); changed = true;
-      const hitSL = position.sl && (position.side === 'LONG' ? bar.low <= position.sl : bar.high >= position.sl);
-      const hitTP = position.tp && (position.side === 'LONG' ? bar.high >= position.tp : bar.low <= position.tp);
-      const hitLiquidation = position.side === 'LONG' ? bar.low <= position.liquidation : bar.high >= position.liquidation;
-      if (hitLiquidation) finishPosition(position, position.liquidation, 'LIQUIDACIÓN ficticia estimada');
-      else if (hitSL && hitTP) finishPosition(position, position.sl, 'TP y SL tocaron la misma vela; cierre ficticio conservador por SL');
-      else if (hitSL) finishPosition(position, position.sl, 'STOP ficticio');
-      else if (hitTP) finishPosition(position, position.tp, 'TP ficticio');
+    state.quoteSymbol=data.selection.symbol;
+    state.quoteTime=data.observedAt||0;
+    state.quote=Number(data.quote)||null;
+    const price=currentPrice();
+    if(quoteText)quoteText.textContent=price>0
+      ? currentSymbol()+' · '+formatPrice(price)+' USDT · cotización demo'
+      : 'Esperando precio reciente del activo demo…';
+    if(!(price>0)||state.screen!=='results'){updateEstimate();drawTradeLines();return;}
+    const symbol=currentSymbol();
+    for(const position of [...state.account.positions]){
+      if(position.symbol!==symbol)continue;
+      position.mark=price;position.unrealized=position.quantity*(price-position.entry)*sideSign(position.side);
+      const long=position.side==='LONG';
+      if(long?price<=position.liquidation:price>=position.liquidation)finishPosition(position,price,'LIQUIDACIÓN ficticia estimada');
+      else if(position.sl&&(long?price<=position.sl:price>=position.sl))finishPosition(position,price,'STOP ficticio');
+      else if(position.tp&&(long?price>=position.tp:price<=position.tp))finishPosition(position,price,'TP ficticio');
     }
-    if (changed || state.account.pending.length) renderAccount(); else drawTradeLines();
-  }
-  window.addEventListener('cryptolexuz:chart-ready', event => attachChart(event.detail));
-  window.addEventListener('cryptolexuz:candles-updated', event => { if (event.detail?.chart) attachChart(event.detail); updateFromCandles(event); });
-  function attachChart(api) {
-    state.chartApi = api?.chart || api?.chartApi || window.CryptolexuzChart?.chart;
-    state.candle = api?.candle || api?.candleSeries || window.CryptolexuzChart?.candle;
-    updateEstimate(); drawTradeLines();
-  }
-  if (window.CryptolexuzChart) attachChart(window.CryptolexuzChart);
-  form.addEventListener('change', () => {
-    const symbol = $('clDemoSymbol').value;
-    if ([...$('symbol').options].some(option => option.value === symbol) && $('symbol').value !== symbol) {
-      $('symbol').value = symbol; $('symbol').dispatchEvent(new Event('change', { bubbles: true }));
+    for(const order of [...state.account.pending]){
+      if(order.symbol!==symbol||(order.side==='LONG'?price>order.entry:price<order.entry))continue;
+      const index=state.account.pending.findIndex(item=>item.id===order.id);if(index<0)continue;
+      state.account.pending.splice(index,1);
+      const position=createPosition(order,order.entry,data.observedAt);state.account.positions.unshift(position);
+      pushHistory({symbol:order.symbol,side:order.side,quantity:order.quantity,entry:order.entry,exit:null,pnl:0,outcome:'LÍMITE ACTIVADA',leverage:order.leverage});
     }
+    renderAccount();
   });
   window.addEventListener('resize', drawTradeLines);
   window.CryptolexuzDemoTrading = { open: openSheet, close: closeSheet, getMarkedPrice: () => state.point?.price ?? null, mode: 'local-paper', version: '3.0.0' };
