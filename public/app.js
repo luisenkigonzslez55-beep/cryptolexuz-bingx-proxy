@@ -1371,16 +1371,45 @@
     const button=$('clPreviousDay'),menu=$('clPreviousCandleMenu');
     if(!button||!menu)return;
     const modes=[...menu.querySelectorAll('[data-reference-candle]')];
-    button.addEventListener('click',()=>{
+    const close=(focus=false)=>{
+      if(menu.hidden)return;
+      menu.hidden=true;button.setAttribute('aria-expanded','false');
+      if(focus)button.focus({preventScroll:true});
+    };
+    const place=()=>{
+      if(menu.hidden)return;
+      const anchor=button.getBoundingClientRect(),pad=8,gap=5;
+      const below=innerHeight-anchor.bottom-gap-pad,above=anchor.top-gap-pad;
+      if(!anchor.width||anchor.bottom<pad||anchor.top>innerHeight-pad){close();return;}
+      const opensAbove=below<175&&above>below,maxHeight=Math.max(70,opensAbove?above:below);
+      menu.style.maxHeight=Math.floor(maxHeight)+'px';
+      const left=Math.max(pad,Math.min(anchor.right-menu.offsetWidth,innerWidth-menu.offsetWidth-pad));
+      const top=opensAbove?Math.max(pad,anchor.top-gap-menu.offsetHeight):anchor.bottom+gap;
+      Object.assign(menu.style,{left:Math.floor(left)+'px',top:Math.floor(top)+'px'});
+    };
+    button.addEventListener('click',event=>{
+      if(!menu.hidden){close(true);return;}
       for(const item of modes)item.setAttribute('aria-pressed',String(item.dataset.referenceCandle===(prefs.indicators.prevDay?referenceTf():'off')));
-      if(!menu.open)menu.showModal();
+      menu.hidden=false;button.setAttribute('aria-expanded','true');place();
+      if(event.detail===0&&!menu.hidden)(modes.find(item=>item.getAttribute('aria-pressed')==='true')||modes[0])?.focus({preventScroll:true});
     });
     for(const item of modes)item.addEventListener('click',()=>{
       const tf=item.dataset.referenceCandle;
+      close(true);
       if(Object.hasOwn(referenceLabels,tf))prefs.options.previousCandleTf=tf;
-      setIndicator('prevday',tf!=='off');refreshPreviousDay();scheduleOverlay();menu.close();
+      setIndicator('prevday',tf!=='off');refreshPreviousDay();scheduleOverlay();
     });
-    menu.querySelector('[data-close-reference]')?.addEventListener('click',()=>menu.close());
+    menu.querySelector('[data-close-reference]')?.addEventListener('click',()=>close(true));
+    document.addEventListener('click',event=>{
+      if(!menu.hidden&&!menu.contains(event.target)&&!button.contains(event.target))close();
+    },true);
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&!menu.hidden){event.preventDefault();close(true);}
+    },true);
+    window.addEventListener('resize',place,{passive:true});
+    window.addEventListener('scroll',place,{passive:true});
+    window.addEventListener('cryptolexuz:screen-change',()=>close());
+    document.addEventListener('fullscreenchange',()=>close());
     refreshPreviousDay();
   }
   function drawPreviousDay(ctx,width,height){
