@@ -761,19 +761,19 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 #clManualDemoControls>#clManualDemoAccountOpen{min-height:36px;margin-top:6px}
 
 </style>
-<h2>Plan de barrido demo</h2><p>Gráfica independiente con velas públicas de BingX. Las entradas, stops y objetivos son simulados. No envía órdenes.</p>
+<h2>Plan de barrido demo</h2>
 <div class="cl-sweep-selectors">
-<label>Activo demo<select id="clSweepResultsSymbol"><option value="BTC-USDT">Bitcoin</option><option value="ETH-USDT">Ethereum</option><option value="SOL-USDT">Solana</option><option value="NCCOGOLD2USD-USDT">Oro</option><option value="NCCO1OILWTI2USD-USDT">Petróleo WTI</option></select></label>
-<label>Temporalidad demo<select id="clSweepResultsFrame"><option value="5m">5 min</option><option value="15m" selected>15 min</option><option value="30m">30 min</option><option value="1h">1 hora</option><option value="4h">4 horas</option><option value="1d">1 día</option></select></label>
+<label>Activo<select id="clSweepResultsSymbol"><option value="BTC-USDT">Bitcoin</option><option value="ETH-USDT">Ethereum</option><option value="SOL-USDT">Solana</option><option value="NCCOGOLD2USD-USDT">Oro</option><option value="NCCO1OILWTI2USD-USDT">Petróleo WTI</option></select></label>
+<label>Temporalidad<select id="clSweepResultsFrame"><option value="5m">5 min</option><option value="15m" selected>15 min</option><option value="30m">30 min</option><option value="1h">1 hora</option><option value="4h">4 horas</option><option value="1d">1 día</option></select></label>
 <button type="button" id="clSweepResultsRefresh">Actualizar demo</button></div>
 <p id="clSweepResultsStatus" role="status">Esperando velas…</p><div id="clSweepResultsChart" role="img" aria-label="Velas del activo seleccionado y marcas simuladas"></div>
 <section id="clManualDemoControls" aria-label="Prueba manual ficticia">
 <h3>Prueba manual</h3><p id="clManualDemoBalance">Saldo ficticio: —</p>
 <p id="clManualDemoQuote" role="status">Esperando precio del activo demo…</p>
 <button type="button" id="clManualDemoAccountOpen">Ver cuenta ficticia</button>
-<p>Las operaciones manuales usan el activo de esta gráfica. Solo se actualizan en esta vista, con precios observados; no mandan órdenes ni operan con la página cerrada.</p>
+
 </section>
-<p>Simulación histórica de la ventana reciente. Las líneas de entrada, stop y objetivo muestran solo el último plan. Si un stop y un objetivo coinciden en una vela, no se puede saber cuál llegó primero.</p>
+
 <div class="table-wrap"><table><thead><tr><th>Hora Tijuana</th><th>Lado</th><th>Entrada</th><th>Stop</th><th>Objetivo</th><th>Estado</th></tr></thead><tbody id="clSweepResultsHistory"></tbody></table></div></section><section id="clResultsStats" class="cl-module"><h2>Resumen de efectividad</h2><div class="cl-stats"><div class="cl-stat"><span>Señales</span><strong id="clTotalSignals">—</strong></div><div class="cl-stat"><span>Objetivos</span><strong id="clTargetsHit">—</strong></div><div class="cl-stat"><span>Stops</span><strong id="clStopsHit">—</strong></div><div class="cl-stat"><span>Efectividad</span><strong id="clWinRate">—</strong></div></div><p class="cl-results-note">Los resultados deben proceder de señales verificadas. No equivalen a operaciones ejecutadas.</p></section><section id="clScalpingResults" class="cl-module"><h2>⚡ Resultados de scalping</h2><div class="table-wrap"><table><thead><tr><th>Activo</th><th>Evaluadas</th><th>TP 50%</th><th>TP 100%</th><th>TP 200%</th><th>Stop</th><th>Aciertos</th></tr></thead><tbody id="clScalpingResultsBody"><tr><td colspan="7">Esperando resultados verificables...</td></tr></tbody></table></div></section><section id="historySection" class="history-section"><h2>Historial de señales</h2><div class="table-wrap"><table><thead><tr><th>Hora</th><th>TF</th><th>Activo</th><th>Señal</th><th>Precio</th><th>Motivo</th><th>Estado</th></tr></thead><tbody id="signalLog"><tr><td colspan="7">Sin señales registradas.</td></tr></tbody></table></div></section></div>
 <footer class="cl-notice">CRYPTOLEXUZ · Simulación ficticia local. No envía órdenes ni usa dinero real.</footer>
 </main>
