@@ -730,7 +730,7 @@
     const light=document.documentElement.dataset.clAppearance==='light';
     const glass=!light&&!window.CLComparisonPanel;
     const grid=light?'#e6eaf2':glass?'rgba(195,205,235,0.12)':'#141414',borderColor=light?'#c6cddd':'#343434';
-    return {layout:{attributionLogo:false,background:{type:'solid',color:light?'#ffffff':glass?'rgba(0,0,0,0)':'#000000'},textColor:light?'#364258':'#c9d3ee',fontSize:priceLabelSize()},grid:{vertLines:{color:grid},horzLines:{color:grid}},rightPriceScale:{borderColor,minimumWidth:65},timeScale:{borderColor}};
+    return {layout:{attributionLogo:false,background:{type:'solid',color:window.CLComparisonPanel?(light?'#ffffff':'#000000'):'rgba(0,0,0,0)'},textColor:light?'#364258':'#c9d3ee',fontSize:priceLabelSize()},grid:{vertLines:{color:grid},horzLines:{color:grid}},rightPriceScale:{borderColor,minimumWidth:65},timeScale:{borderColor}};
   }
   const syncChartBackground=()=>{
     for(const chart of Object.values(charts))chart?.applyOptions(chartAppearance());
@@ -1000,7 +1000,7 @@
     const outcomes={reference:'Sin cierre simulado',stopped:'Stop tocado',target:'Objetivo alcanzado',both:'Stop y objetivo en la misma vela; orden indeterminado'};
     const chartTime=(epoch)=>new Intl.DateTimeFormat('es-MX',{timeZone:'America/Tijuana',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(epoch*1000));
     const priceText=(value)=>Number.isFinite(value)?new Intl.NumberFormat('es-MX',{maximumFractionDigits:6}).format(value):'—';
-    const style=()=>{const day=document.documentElement.dataset.clAppearance==='light';return {layout:{background:{color:day?'#f8f9fe':'#0e111b'},textColor:day?'#20243a':'#c7cce0'},grid:{vertLines:{color:day?'#e4e7f0':'#1b2031'},horzLines:{color:day?'#e4e7f0':'#1b2031'}}};};
+    const style=()=>{const day=document.documentElement.dataset.clAppearance==='light';return {layout:{background:{color:'rgba(0,0,0,0)'},textColor:day?'#20243a':'#c7cce0'},grid:{vertLines:{color:day?'#e4e7f0':'#1b2031'},horzLines:{color:day?'#e4e7f0':'#1b2031'}}};};
     function makeChart(){
       if(graph)return;
       graph=LightweightCharts.createChart(host,{...style(),width:host.clientWidth,height:host.clientHeight,handleScroll:{vertTouchDrag:false,horzTouchDrag:true},timeScale:{timeVisible:true,secondsVisible:false},localization:{locale:'es-MX',timeFormatter:chartTime}});
