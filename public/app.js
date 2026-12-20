@@ -1543,14 +1543,6 @@
       ctx.fillStyle=contrast&&level.color!== '#94a3b8'?(level.color===C.green?C.blue:C.orange):level.color;
       ctx.globalAlpha=(level.strong?.62:.43)*Math.max(.15,Math.min(1,Number(prefs.options.bandOpacity)/100||.65));
       ctx.fillRect(0,y,paneWidth,thickness);
-      if(level.memory&&labels.some(box=>box.level===level)){
-        const text=level.title;
-        ctx.font='bold 9px system-ui';ctx.globalAlpha=.93;
-        const textWidth=ctx.measureText(text).width,x=Math.max(2,paneWidth-textWidth-7),yy=Math.max(10,average-2);
-        ctx.fillStyle='#101827';ctx.fillRect(x-2,yy-9,textWidth+4,11);
-        ctx.fillStyle=level.color;ctx.fillText(text,x,yy);
-        ctx.fillStyle=level.color;
-      }
       if(prefs.options.bandAverage!==false){
         ctx.globalAlpha=level.strong?.70:.45;
         ctx.fillRect(0,average,paneWidth,1);
