@@ -494,6 +494,12 @@ html[data-cl-appearance="light"] #clChartCornerTools>button{background:#eef1f9;c
  #chartSection.cl-chart-fullscreen>.chart-heading>#clInlineChartQuote,
  #chartSection.cl-chart-fullscreen>.chart-heading>#clFullscreenPanelJump:not([hidden]){grid-row:4}
 }
+
+@media(min-width:500px){
+ #chartSection:not(.cl-chart-fullscreen)>.chart-heading>#clInlineChartQuote,
+ #chartSection.cl-chart-fullscreen>.chart-heading>#clInlineChartQuote{grid-row:2;grid-column:1;align-self:center;width:max-content;max-width:calc(100% - 8px);overflow:hidden}
+ #chartSection.cl-chart-fullscreen>.chart-heading>#clFullscreenPanelJump:not([hidden]){grid-row:3}
+}
 </style>
 <link rel="stylesheet" href="appearance.css?v=20261219.menus1">
 <script defer src="appearance.js?v=20261219.corner1"></script>
