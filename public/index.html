@@ -751,6 +751,7 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 #clSweepResults{scroll-margin-top:12px}#clSweepResultsChart{width:100%;height:clamp(320px,68dvh,620px);position:relative;overflow:hidden;border-radius:8px;background:#0e111b;touch-action:pan-y pinch-zoom}
 #clSweepResults .cl-sweep-selectors{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:8px 0}
 #clSweepResults .cl-sweep-selectors label{display:grid;gap:3px}
+#clManualDemoBalance{display:inline-flex;align-items:center;min-height:36px;padding:0 8px;border:1px solid #51466d;border-radius:8px;font-variant-numeric:tabular-nums}
 #clSweepResults :is(button,select){min-height:36px;padding:4px 8px}
 #clSweepResults .table-wrap{overflow-x:auto}
 #clManualDemoControls{margin:10px 0;padding:9px;border:1px solid #44405c;border-radius:10px}
@@ -765,10 +766,10 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 <div class="cl-sweep-selectors">
 <label>Activo<select id="clSweepResultsSymbol"><option value="BTC-USDT">Bitcoin</option><option value="ETH-USDT">Ethereum</option><option value="SOL-USDT">Solana</option><option value="NCCOGOLD2USD-USDT">Oro</option><option value="NCCO1OILWTI2USD-USDT">Petróleo WTI</option></select></label>
 <label>Temporalidad<select id="clSweepResultsFrame"><option value="5m">5 min</option><option value="15m" selected>15 min</option><option value="30m">30 min</option><option value="1h">1 hora</option><option value="4h">4 horas</option><option value="1d">1 día</option></select></label>
-<button type="button" id="clSweepResultsRefresh">Actualizar demo</button></div>
+<output id="clManualDemoBalance" aria-label="Saldo disponible de Prueba manual, en USDT ficticios">Saldo ficticio: —</output><button type="button" id="clSweepResultsRefresh">Actualizar demo</button></div>
 <p id="clSweepResultsStatus" role="status">Esperando velas…</p><div id="clSweepResultsChart" role="img" aria-label="Velas del activo seleccionado y marcas simuladas"></div>
 <section id="clManualDemoControls" aria-label="Prueba manual ficticia">
-<h3>Prueba manual</h3><p id="clManualDemoBalance">Saldo ficticio: —</p>
+<h3>Prueba manual</h3>
 <p id="clManualDemoQuote" role="status">Esperando precio del activo demo…</p>
 <button type="button" id="clManualDemoAccountOpen">Ver cuenta ficticia</button>
 
