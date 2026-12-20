@@ -305,7 +305,7 @@ if(!window.CLComparisonPanel){
       const previous = liquidationLines.get(pos.id);
       if (previous?.price === price) continue;
       if (previous) series.removePriceLine(previous.line);
-      const line = series.createPriceLine({price, color:'#ffe15a', lineWidth:2, lineStyle:2,
+      const line = series.createPriceLine({price, color:'#fb923c', lineWidth:2, lineStyle:2,
         axisLabelVisible:true, title:pos.side === 'SHORT' ? 'Short Liq.' : 'Long Liq.'});
       liquidationLines.set(pos.id, {price, line});
     }
