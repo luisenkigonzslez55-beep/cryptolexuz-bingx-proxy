@@ -68,9 +68,8 @@
   function update(d) {
     const tf = (d?.selection || d?.getSelection?.())?.tf || document.getElementById("interval")?.value;
     const chart = d?.chart, bars = d?.rows || d?.getRows?.() || [];
-    const plan = Boolean(window.CryptolexuzApp?.getComparisonSettings()?.sweepPlan);
-    button.title = plan ? "Plan de barrido demo activo" : on && tf === "15m" ? "Niveles de Asia activos" : "Elegir niveles de Asia o plan de barrido demo";
-    button.setAttribute("aria-pressed", String(plan || (on && tf === "15m")));
+    button.title = on && tf === "15m" ? "Niveles de Asia activos" : "Elegir niveles de Asia o plan de barrido demo";
+    button.setAttribute("aria-pressed", String(on && tf === "15m"));
     if (owner !== chart) { clear(); owner = chart; }
     if (!on || !chart || tf !== "15m" || !bars.length) { clear(); return; }
     const end = bars.at(-1).time;
@@ -92,7 +91,7 @@
   const title=document.createElement("strong");title.id="clSweepModesTitle";title.textContent="Niveles de barrido";
   menu.append(title);
   const modeButtons={};
-  for(const [mode,label] of [["asia","Líneas de Asia · quince minutos"],["plan","Plan de barrido · solo demo"],["off","Apagar niveles"]]){
+  for(const [mode,label] of [["asia","Líneas de Asia · quince minutos"],["plan","Ver plan demo en Resultados"],["off","Apagar niveles"]]){
     const item=document.createElement("button");
     item.type="button";item.textContent=label;
     item.style.cssText="display:block;width:100%;min-height:36px;margin-top:8px;border-radius:8px;text-align:left;padding:6px 10px";
@@ -102,10 +101,15 @@
   const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cerrar";cancel.style.marginTop="10px";
   cancel.addEventListener("click",()=>menu.close());menu.append(cancel);document.body.append(menu);
   function choose(mode){
-    const api=window.CryptolexuzApp;
-    if(mode==="plan"&&!api?.setIndicator)return;
+    if(mode==="plan"){
+      menu.close();
+      const fullscreen=document.getElementById("clChartFullscreen");
+      if(fullscreen?.getAttribute("aria-pressed")==="true")fullscreen.click();
+      if(window.CryptolexuzSweepResults)window.CryptolexuzSweepResults.open();
+      else window.CryptolexuzNavigation?.activateTab("results","clSweepResults");
+      return;
+    }
     on=mode==="asia";
-    api?.setIndicator?.("sweepplan",mode==="plan");
     const interval=document.getElementById("interval");
     if(on&&interval&&interval.value!=="15m"){
       interval.value="15m";
@@ -115,8 +119,7 @@
     menu.close();
   }
   button.addEventListener("click",()=>{
-    const plan=Boolean(window.CryptolexuzApp?.getComparisonSettings()?.sweepPlan);
-    const mode=plan?"plan":on?"asia":"off";
+    const mode=on?"asia":"off";
     for(const [id,item] of Object.entries(modeButtons))item.setAttribute("aria-pressed",String(id===mode));
     if(!menu.open)menu.showModal();
   });
