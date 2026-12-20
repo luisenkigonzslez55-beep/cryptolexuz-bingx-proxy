@@ -205,7 +205,7 @@ body.cl-theme-open{overflow:hidden}
 html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-behavior:none}
 #chartSection.cl-chart-fullscreen{position:fixed!important;z-index:2147483000;inset:0;width:100%;height:100vh;height:100dvh;height:var(--cl-chart-viewport,100dvh);box-sizing:border-box;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#000!important;display:flex;flex-direction:column;overflow:hidden}
 #chartSection.cl-chart-fullscreen:fullscreen{width:100%;height:100%}
-#chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clChartTabs):not(#clGraphContent):not(#clSettingsOverlay):not(#clMultiChart):not(#clPriceActionPanel):not(#clInfoContent):not(#clGraphNebula):not(#clPreviousCandleMenu):not(.cl-draw-toolbar),
+#chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clChartTabs):not(#clGraphContent):not(#clSettingsOverlay):not(#clMultiChart):not(#clPriceActionPanel):not(#clInfoContent):not(#clGraphNebula):not(#clPreviousCandleMenu):not(#clSweepModes):not(.cl-draw-toolbar),
 #chartSection.cl-chart-fullscreen #clGraphContent>:not(#clChartViewport):where(:not(#clRangeQuickChoices):not(#clTrendChoices)),
 #chartSection.cl-chart-fullscreen .chart-heading small,
 #chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#refresh):not(#clMultiChartOpen){display:none!important}
@@ -334,7 +334,7 @@ html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSectio
 <script defer src="candle-pattern-marks.js?v=10"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=20261219.vela-menu"></script>
+<script defer src="app.js?v=20261219.vela-tf"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
 <script defer src="multichart.js?v=20261215.panel2"></script>
 <script defer src="demo-trading.js?v=20261219.demo-colores"></script>
@@ -343,7 +343,7 @@ html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSectio
 <script defer src="trade-plans.js?v=20261215.panel1"></script>
 <script defer src="scalping-rapido.js?v=20261215.panel1"></script>
 <script defer src="range-boxes.js?v=20261215.panel1"></script>
-<script defer src="sweep-levels.js?v=20261219.resultadosdemo1"></script>
+<script defer src="sweep-levels.js?v=20261219.ny"></script>
 <script defer src="volume-profile.js?v=20261215.panel1"></script>
 <script defer src="drawing-tools.js?v=20261219.corner1"></script>
 <script defer src="mercado-pro.js?v=20261215.panel1"></script>
@@ -586,8 +586,13 @@ html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen>.chart-heading{dis
 html[data-cl-compare-panel] #chartSection.cl-chart-fullscreen #clChartActionsLeft>#clFullscreenPanelJump{position:static;min-width:0;margin:0;font-size:10px}
 </style>
 <style>
-html #clPreviousCandleMenu{position:fixed;inset:auto;z-index:150;width:min(220px,calc(100vw - 16px));max-width:calc(100vw - 16px);margin:0;overscroll-behavior:contain;touch-action:pan-y}
-html #clPreviousCandleMenu[hidden]{display:none!important}
+html :is(#clPreviousCandleMenu,#clSweepModes){position:fixed;inset:auto;z-index:150;width:min(220px,calc(100vw - 16px));max-width:calc(100vw - 16px);margin:0;overscroll-behavior:contain;touch-action:pan-y}
+html :is(#clPreviousCandleMenu,#clSweepModes)[hidden]{display:none!important}
+html #clPreviousCandleMenu:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:min(198px,calc(100vw - 16px));padding:8px}
+html #clPreviousCandleMenu :is(strong,p,[data-close-reference],[data-reference-candle="off"]){grid-column:1/-1}
+html #clPreviousCandleMenu p{margin:0;font-size:11px}
+html #clPreviousCandleMenu>button{margin:0;padding:3px 4px;min-height:30px;text-align:center}
+
 html #clCandlePatternMenu{position:fixed;inset:auto;width:min(340px,calc(100vw - 16px));max-width:calc(100vw - 16px);margin:0;padding:10px;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 8px 24px #03061155}
 html #clCandlePatternMenu::backdrop{background:transparent}
 html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px}
@@ -668,10 +673,12 @@ html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px}
 <div id="clPreviousCandleMenu" class="cl-selector-dialog" role="group" aria-labelledby="clPreviousCandleTitle" hidden>
       <strong id="clPreviousCandleTitle">Vela anterior</strong>
       <p>Marca la última vela cerrada del periodo elegido.</p>
-      <button type="button" data-reference-candle="4h">Cuatro horas</button>
-      <button type="button" data-reference-candle="1d">Diaria</button>
-      <button type="button" data-reference-candle="1w">Semanal</button>
-      <button type="button" data-reference-candle="1M">Mensual</button>
+      <button type="button" data-reference-candle="15m" aria-label="Quince minutos">15m</button>
+      <button type="button" data-reference-candle="30m" aria-label="Treinta minutos">30m</button>
+      <button type="button" data-reference-candle="4h" aria-label="Cuatro horas">4H</button>
+      <button type="button" data-reference-candle="1d" aria-label="Diaria">D</button>
+      <button type="button" data-reference-candle="1w" aria-label="Semanal">S</button>
+      <button type="button" data-reference-candle="1M" aria-label="Mensual">M</button>
       <button type="button" data-reference-candle="off">Quitar líneas</button>
       <button type="button" data-close-reference>Cerrar</button>
     </div>
@@ -695,7 +702,7 @@ html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px}
     <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
     <button id="clRangeBoxesIndicator" class="cl-chart-layer-toggle" type="button" aria-expanded="false" aria-controls="clRangeQuickChoices" aria-pressed="false" disabled title="Cajas de rangos" aria-label="Cajas de rangos">Rangos</button>
 <button id="clVolumeProfileIndicator" class="cl-chart-layer-toggle" type="button" aria-pressed="false" disabled title="Perfil de volumen" aria-label="Perfil de volumen">Perfil vol.</button>
-    <button id="clSweepLevels" class="cl-chart-layer-toggle" type="button" aria-pressed="false" aria-haspopup="dialog" aria-controls="clSweepModes" title="Niveles de barrido" aria-label="Niveles de barrido">Barridos</button><button id="clPreviousDay" class="cl-chart-layer-toggle" type="button" aria-pressed="false" aria-expanded="false" aria-controls="clPreviousCandleMenu">Vela anterior</button>
+    <button id="clSweepLevels" class="cl-chart-layer-toggle" type="button" aria-pressed="false" aria-expanded="false" aria-controls="clSweepModes" title="Niveles de barrido" aria-label="Niveles de barrido">Barridos</button><button id="clPreviousDay" class="cl-chart-layer-toggle" type="button" aria-pressed="false" aria-expanded="false" aria-controls="clPreviousCandleMenu">Vela anterior</button>
     
   </div>
   <div class="cl-chart-action-right"><button id="clMultiChartOpen" class="cl-chart-layer-toggle" type="button" aria-haspopup="dialog" aria-controls="clMultiChart" aria-expanded="false">Multigráfico</button></div>
@@ -1330,7 +1337,7 @@ function init(){
 function installHorizontalNavigation(){
   const order=VALID_TABS;
   let gesture=null;
-  const interactive="button,a,input,select,textarea,label,summary,[role=slider],[contenteditable],.cl-timeframes,.cl-indicator-strip,.cl-pattern-strip,.table-wrap,#priceChartArea,#chart,#volumeChart,#rsiChart,#adxChart,#aoChart,#squeezeChart,#liquidityMap,#clVpCanvas,#zonesCanvas,#clTfMenu,.cl-theme-wheel,.cl-theme-sv,#clPreviousCandleMenu";
+  const interactive="button,a,input,select,textarea,label,summary,[role=slider],[contenteditable],.cl-timeframes,.cl-indicator-strip,.cl-pattern-strip,.table-wrap,#priceChartArea,#chart,#volumeChart,#rsiChart,#adxChart,#aoChart,#squeezeChart,#liquidityMap,#clVpCanvas,#zonesCanvas,#clTfMenu,.cl-theme-wheel,.cl-theme-sv,#clPreviousCandleMenu,#clSweepModes";
   document.addEventListener("touchstart",event=>{
     gesture=null;
     if(event.touches.length!==1)return;
