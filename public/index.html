@@ -935,6 +935,10 @@ function setOpen(open){$("sidebar")?.classList.toggle("is-open",open);if($("menu
 function activateTab(tab,target,restoring=false){
   if(!VALID_TABS.includes(tab))return;
   const changed=screen!==tab;
+  if(changed){
+    for(const dialog of qa("dialog[open]"))dialog.close();
+    if(overlay&&!overlay.hidden)closeSettings();
+  }
   screen=tab;
   qa("[data-cl-screen]").forEach(e=>e.classList.toggle("cl-active",e.dataset.clScreen===tab));
   document.documentElement.removeAttribute("data-cl-start-screen");
@@ -1327,7 +1331,7 @@ function installHorizontalNavigation(){
   document.addEventListener("touchstart",event=>{
     gesture=null;
     if(event.touches.length!==1)return;
-    if(!$("clSettingsOverlay")?.hidden||!$("clThemeOverlay")?.hidden||$("sidebar")?.classList.contains("is-open"))return;
+    if(document.querySelector("dialog[open]")||!$("clSettingsOverlay")?.hidden||!$("clThemeOverlay")?.hidden||$("sidebar")?.classList.contains("is-open")||$("clTradeSheet")?.hidden===false)return;
     const target=event.target;
     if(!(target instanceof Element)||target.closest(interactive))return;
     const touch=event.touches[0];
@@ -1453,7 +1457,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   }
   if (!root || !button) return;
   const doc = document.documentElement;
-  let active = false, wantedNative = false, queued = false, pendingRange = null;
+  let active = false, wantedNative = false, wasNative = false, queued = false, pendingRange = null;
   let panelOptions = "", panelQueued = false;
   function activePanels() {
     if (!stack) return [];
@@ -1646,7 +1650,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   }
   function leave() {
     const saved = range();
-    active = wantedNative = false;
+    active = wantedNative = wasNative = false;
     panelObserver?.disconnect();
     closeAssetPicker();
     if(jump)jump.hidden=true;
@@ -1779,7 +1783,14 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   const changed = () => { if (active) resize(); };
   window.addEventListener('resize', changed, {passive:true});
   window.visualViewport?.addEventListener('resize', changed, {passive:true});
-  document.addEventListener('fullscreenchange', changed);
+  document.addEventListener('fullscreenchange', () => {
+    if(document.fullscreenElement===root){wasNative=true;changed();return;}
+    if(wasNative&&active){leave();return;}
+    wasNative=false;changed();
+  });
+  window.addEventListener('cryptolexuz:screen-change',event=>{
+    if(active&&event.detail?.screen!=='charts')leave();
+  });
 })();
 </script>
 <script>
