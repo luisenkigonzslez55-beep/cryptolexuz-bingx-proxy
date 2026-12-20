@@ -533,6 +533,14 @@ html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSectio
 html[data-cl-galaxy-still] #clGraphNebula::before{animation:none!important;transform:none}
 @media(prefers-reduced-motion:reduce){#clGraphNebula::before{animation:none!important;transform:none}}
 </style>
+<style>
+#clTradeSheet .cl-trade-sheet__panel{box-sizing:border-box;width:100%;max-width:min(720px,100%);min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-x:none;touch-action:pan-y pinch-zoom}
+#clTradeSheet .cl-trade-sheet__tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));min-width:0;max-width:100%;box-sizing:border-box;overflow:visible;white-space:normal}
+#clTradeSheet .cl-trade-sheet__tabs button{box-sizing:border-box;min-width:0;max-width:100%;padding-inline:4px;white-space:normal;overflow-wrap:anywhere;text-align:center}
+#clTradeSheet :is(.cl-trade-sheet__mount,.cl-demo-account__head>div,.cl-demo-record__head>span){min-width:0;max-width:100%;overflow-wrap:anywhere}
+#clTradeSheet .cl-demo-account__head>button{flex:0 0 auto;width:auto}
+@media(max-width:500px){#clTradeSheet .cl-trade-sheet__tabs{grid-template-columns:repeat(2,minmax(0,1fr));border-radius:12px}}
+</style>
 <link rel="stylesheet" href="appearance.css?v=20261219.menus1">
 <script defer src="appearance.js?v=20261219.corner1"></script>
 <link rel="stylesheet" href="pane-preview.css?v=20261215.panel1">
