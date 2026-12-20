@@ -293,7 +293,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="candle-pattern-marks.js?v=10"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=20261219.voz1"></script>
+<script defer src="app.js?v=20261219.resultadosdemo1"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
 <script defer src="multichart.js?v=20261215.panel2"></script>
 <script defer src="demo-trading.js?v=20261215.panel1"></script>
@@ -302,7 +302,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="trade-plans.js?v=20261215.panel1"></script>
 <script defer src="scalping-rapido.js?v=20261215.panel1"></script>
 <script defer src="range-boxes.js?v=20261215.panel1"></script>
-<script defer src="sweep-levels.js?v=20261219.plan1"></script>
+<script defer src="sweep-levels.js?v=20261219.resultadosdemo1"></script>
 <script defer src="volume-profile.js?v=20261215.panel1"></script>
 <script defer src="drawing-tools.js?v=20261219.corner1"></script>
 <script defer src="mercado-pro.js?v=20261215.panel1"></script>
@@ -362,16 +362,16 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 html[data-cl-compare-panel] #clChartCornerTools{display:none}
 html[data-cl-appearance="light"] #clChartCornerTools>button{background:#eef1f9;color:#252941;border-color:#b4bad0}
 
-#chartSection:not(.cl-chart-fullscreen)>.chart-heading>#clChartTabs{grid-column:1 / -1;margin:0;padding:0}
+#chartSection:not(.cl-chart-fullscreen)>.chart-heading>#clChartTabs{grid-column:1 / -1;box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin:0;padding:0;overflow:visible;overscroll-behavior-x:auto;touch-action:pan-y}
 #clChartTabs{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,max-content);align-items:center;gap:5px}
-@media(max-width:400px){
+@media(max-width:540px){
   #chartSection:not(.cl-chart-fullscreen) #clChartTabs{grid-template-columns:repeat(3,minmax(0,1fr))}
   #chartSection:not(.cl-chart-fullscreen) #clInlineChartQuote{grid-column:1 / -1}
 }
 #chartSection #clChartActionBar :is(#clFullscreenIndicators,#clTrendButton,#clRangeBoxesIndicator,#clVolumeProfileIndicator,#clSweepLevels,#clPreviousDay,#clMultiChartOpen){box-sizing:border-box;min-width:0;max-width:none;width:auto;flex:0 0 auto;padding-inline:6px;font-size:11px;white-space:nowrap}
 #chartSection:not(.cl-chart-fullscreen) #clChartActionBar :is(#clChartActionsLeft,.cl-chart-action-right){column-gap:4px}
 #chartSection #clFullscreenIndicatorRow [data-indicator="vol"]{padding-inline:5px!important}
-#clChartTabs>.cl-chip{padding-left:8px;padding-right:8px;white-space:nowrap}
+#clChartTabs>.cl-chip{box-sizing:border-box;min-width:0;padding-inline:clamp(3px,1.5vw,8px);white-space:nowrap;font-size:clamp(10px,3vw,12px)}
 #clChartCornerTools>#clChartFullscreen{display:grid;place-items:center;width:34px;height:34px;min-width:0;padding:0;border:1px solid #4a455a;border-radius:8px;background:#15131d;color:#fff;touch-action:manipulation;cursor:pointer}
 #clChartTabs #clInlineChartQuote{padding-left:1px;padding-right:1px;overflow:hidden}
 #clChartTabs #price,#clChartTabs #change{max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -557,7 +557,7 @@ html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px}
   }
 </script>
 
-<div id="clGraphContent"><small id="clSweepPlanStatus" role="status" hidden style="color:#a5b8d0;font-size:11px;padding:4px 8px">Plan demo: sin barrido reciente.</small>
+<div id="clGraphContent">
 <div id="clTrendChoices" role="group" aria-label="Directrices y canales" hidden>
   <div class="cl-range-menu-head"><strong>Directrices y canales</strong><button id="clTrendChoicesClose" type="button" aria-label="Cerrar Directrices">×</button></div>
   <div class="cl-trend-options"><button type="button" data-pattern="trendlines" aria-pressed="false" disabled>Líneas de tendencia</button><button type="button" data-pattern="risingchannel" aria-pressed="false" disabled>Canal ascendente</button><button type="button" data-pattern="fallingchannel" aria-pressed="false" disabled>Canal descendente</button></div>
@@ -639,7 +639,22 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 
 </div>
 <div id="clScreenScanner" class="cl-screen" data-cl-screen="scanner"><div class="cl-screen-title"><h1>📡 Escáner de mercado</h1><p>Señales LONG y SHORT y análisis multitemporal.</p></div><div id="clScannerHost"></div><section id="clTradePlansHost" class="cl-module"><h2>🎯 Planes LONG y SHORT</h2><div class="cl-trade-pair"><article class="cl-trade-card long"><h3>▲ LONG</h3><p>Entrada: <strong>Esperando análisis</strong></p><p>Stop: —</p><p>Objetivo: —</p></article><article class="cl-trade-card short"><h3>▼ SHORT</h3><p>Entrada: <strong>Esperando análisis</strong></p><p>Stop: —</p><p>Objetivo: —</p></article></div></section><section id="clQuickScalp" class="cl-module"><h2>⚡ Scalping rápido</h2><div id="clQuickScalpHost"><div class="cl-module-placeholder">Cargando scalping...</div></div></section><section id="signalsSection" class="signals-section"><h2>Monitor de señales <span id="engineState">INICIANDO</span></h2><div class="signal-grid"><article class="signal-card"><h3>BTC-USDT / 5m</h3><strong id="state5">Esperando datos</strong><p id="detail5">—</p><small id="metrics5">—</small></article><article class="signal-card"><h3>BTC-USDT / 15m</h3><strong id="state15">Esperando datos</strong><p id="detail15">—</p><small id="metrics15">—</small></article></div></section></div>
-<div id="clScreenResults" class="cl-screen" data-cl-screen="results"><div class="cl-screen-title"><h1>📊 Resultados y efectividad</h1><p>Historial y estadísticas de señales verificadas.</p></div><section id="clResultsStats" class="cl-module"><h2>Resumen de efectividad</h2><div class="cl-stats"><div class="cl-stat"><span>Señales</span><strong id="clTotalSignals">—</strong></div><div class="cl-stat"><span>Objetivos</span><strong id="clTargetsHit">—</strong></div><div class="cl-stat"><span>Stops</span><strong id="clStopsHit">—</strong></div><div class="cl-stat"><span>Efectividad</span><strong id="clWinRate">—</strong></div></div><p class="cl-results-note">Los resultados deben proceder de señales verificadas. No equivalen a operaciones ejecutadas.</p></section><section id="clScalpingResults" class="cl-module"><h2>⚡ Resultados de scalping</h2><div class="table-wrap"><table><thead><tr><th>Activo</th><th>Evaluadas</th><th>TP 50%</th><th>TP 100%</th><th>TP 200%</th><th>Stop</th><th>Aciertos</th></tr></thead><tbody id="clScalpingResultsBody"><tr><td colspan="7">Esperando resultados verificables...</td></tr></tbody></table></div></section><section id="historySection" class="history-section"><h2>Historial de señales</h2><div class="table-wrap"><table><thead><tr><th>Hora</th><th>TF</th><th>Activo</th><th>Señal</th><th>Precio</th><th>Motivo</th><th>Estado</th></tr></thead><tbody id="signalLog"><tr><td colspan="7">Sin señales registradas.</td></tr></tbody></table></div></section></div>
+<div id="clScreenResults" class="cl-screen" data-cl-screen="results"><div class="cl-screen-title"><h1>📊 Resultados y efectividad</h1><p>Historial y estadísticas de señales verificadas.</p></div><section id="clSweepResults" class="cl-module" aria-label="Gráfica independiente del plan de barrido demo">
+<style>
+#clSweepResults{scroll-margin-top:12px}#clSweepResultsChart{width:100%;height:clamp(250px,54dvh,520px);overflow:hidden;border-radius:8px;background:#0e111b}
+#clSweepResults .cl-sweep-selectors{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:8px 0}
+#clSweepResults .cl-sweep-selectors label{display:grid;gap:3px}
+#clSweepResults :is(button,select){min-height:36px;padding:4px 8px}
+#clSweepResults .table-wrap{overflow-x:auto}
+</style>
+<h2>Plan de barrido demo</h2><p>Gráfica independiente con velas públicas de BingX. Las entradas, stops y objetivos son simulados. No envía órdenes.</p>
+<div class="cl-sweep-selectors">
+<label>Activo demo<select id="clSweepResultsSymbol"><option value="BTC-USDT">Bitcoin</option><option value="ETH-USDT">Ethereum</option><option value="SOL-USDT">Solana</option><option value="NCCOGOLD2USD-USDT">Oro</option><option value="NCCO1OILWTI2USD-USDT">Petróleo WTI</option></select></label>
+<label>Temporalidad demo<select id="clSweepResultsFrame"><option value="5m">5 min</option><option value="15m" selected>15 min</option><option value="30m">30 min</option><option value="1h">1 hora</option><option value="4h">4 horas</option><option value="1d">1 día</option></select></label>
+<button type="button" id="clSweepResultsRefresh">Actualizar demo</button></div>
+<p id="clSweepResultsStatus" role="status">Esperando velas…</p><div id="clSweepResultsChart" role="img" aria-label="Velas del activo seleccionado y marcas simuladas"></div>
+<p>Simulación histórica de la ventana reciente. Las líneas de entrada, stop y objetivo muestran solo el último plan. Si un stop y un objetivo coinciden en una vela, no se puede saber cuál llegó primero.</p>
+<div class="table-wrap"><table><thead><tr><th>Hora Tijuana</th><th>Lado</th><th>Entrada</th><th>Stop</th><th>Objetivo</th><th>Estado</th></tr></thead><tbody id="clSweepResultsHistory"></tbody></table></div></section><section id="clResultsStats" class="cl-module"><h2>Resumen de efectividad</h2><div class="cl-stats"><div class="cl-stat"><span>Señales</span><strong id="clTotalSignals">—</strong></div><div class="cl-stat"><span>Objetivos</span><strong id="clTargetsHit">—</strong></div><div class="cl-stat"><span>Stops</span><strong id="clStopsHit">—</strong></div><div class="cl-stat"><span>Efectividad</span><strong id="clWinRate">—</strong></div></div><p class="cl-results-note">Los resultados deben proceder de señales verificadas. No equivalen a operaciones ejecutadas.</p></section><section id="clScalpingResults" class="cl-module"><h2>⚡ Resultados de scalping</h2><div class="table-wrap"><table><thead><tr><th>Activo</th><th>Evaluadas</th><th>TP 50%</th><th>TP 100%</th><th>TP 200%</th><th>Stop</th><th>Aciertos</th></tr></thead><tbody id="clScalpingResultsBody"><tr><td colspan="7">Esperando resultados verificables...</td></tr></tbody></table></div></section><section id="historySection" class="history-section"><h2>Historial de señales</h2><div class="table-wrap"><table><thead><tr><th>Hora</th><th>TF</th><th>Activo</th><th>Señal</th><th>Precio</th><th>Motivo</th><th>Estado</th></tr></thead><tbody id="signalLog"><tr><td colspan="7">Sin señales registradas.</td></tr></tbody></table></div></section></div>
 <footer class="cl-notice">CRYPTOLEXUZ · Simulación ficticia local. No envía órdenes ni usa dinero real.</footer>
 </main>
 <nav class="cl-bottom-nav" aria-label="Navegación principal"><button class="cl-nav-button active" type="button" data-cl-tab="markets" aria-pressed="true"><span class="cl-nav-icon">📋</span>Mercados</button><button class="cl-nav-button" type="button" data-cl-tab="charts" aria-pressed="false"><span class="cl-nav-icon">📈</span>Gráficas</button><button class="cl-nav-button" type="button" data-cl-tab="scanner" aria-pressed="false"><span class="cl-nav-icon">📡</span>Escáner</button><button class="cl-nav-button" type="button" data-cl-tab="results" aria-pressed="false"><span class="cl-nav-icon">📊</span>Resultados</button></nav>
