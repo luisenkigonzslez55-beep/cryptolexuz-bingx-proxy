@@ -1251,13 +1251,14 @@
     const memory=bars.length?zoneMemoryFor(bars,current,s):[];
     const ordinary=bars.length?deriveKeyLevels(bars,current,prefs.indicators):[];
     const levels=[...memory,...ordinary.filter(z=>!memory.some(m=>Math.max(m.low,z.low)<=Math.min(m.high,z.high)))];
-    const signature=JSON.stringify(levels);
+    const visualLevels=[...memory,...ordinary];
+    const signature=JSON.stringify(visualLevels);
     if(signature!==levelSignature){
       levelSignature=signature;
-      keyLevels=levels;
+      keyLevels=visualLevels;
       for(const line of levelLines)try{series.price.removePriceLine(line);}catch{}
       levelLines.length=0;
-      for(const level of levels)levelLines.push(series.price.createPriceLine({
+      for(const level of visualLevels)levelLines.push(series.price.createPriceLine({
         price:level.price,color:level.color,
         lineVisible:false,lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:false
       }));
@@ -1523,13 +1524,19 @@
       const thickness=Math.max(6,Math.abs(bottom-top)*weight), y=(top+bottom-thickness)/2;
       return {level,index,average,thickness,y};
     }).filter(box=>box&&box.y<height&&box.y+box.thickness>0);
-    visible.sort((a,b)=>Number(Boolean(b.level.memory))-Number(Boolean(a.level.memory))||Number(b.level.strong)-Number(a.level.strong)||
-      b.level.touches-a.level.touches||Number(b.level.rejection)-Number(a.level.rejection)||a.index-b.index);
+    const pending=level=>Boolean(level.memory&&level.state!=='confirmed'&&level.state!=='restored');
+    const role=level=>level.memory&&['broken','tested','confirmed'].includes(level.state)
+      ?(level.control==='support'?'resistance':'support'):level.control;
+    visible.sort((a,b)=>Number(pending(a.level))-Number(pending(b.level))||
+      Number(b.level.strong)-Number(a.level.strong)||b.level.touches-a.level.touches||
+      Number(b.level.rejection)-Number(a.level.rejection)||a.index-b.index);
     const drawn=[], labels=[];
     const labelGap=priceLabelSize()+7;
     for(const box of visible){
       const lo=Math.max(0,box.y),hi=Math.min(height,box.y+box.thickness);
-      if(drawn.some(other=>lo<other.hi+2&&hi>other.lo-2))continue;
+      const nearSameRole=drawn.some(other=>role(other.level)===role(box.level)&&
+        (Math.abs(other.average-box.average)<labelGap||(lo<other.hi+2&&hi>other.lo-2)));
+      if(nearSameRole)continue;
       drawn.push({...box,lo,hi});
       if(box.average>=0&&box.average<height&&labels.every(other=>Math.abs(other.average-box.average)>=labelGap))labels.push(box);
     }
