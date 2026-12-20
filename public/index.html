@@ -789,9 +789,13 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 <style>
 #clSweepResults{scroll-margin-top:12px}#clSweepResultsChart{width:100%;height:clamp(320px,68dvh,620px);position:relative;overflow:hidden;border-radius:8px;background:#0e111b;touch-action:pan-y pinch-zoom}
 #clSweepResults .cl-sweep-selectors{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:0;min-width:0}
-#clSweepResults .cl-sweep-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}
-#clSweepResults .cl-sweep-head h2{margin:0;font-size:16px}
+#clSweepResults .cl-sweep-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;margin-bottom:4px}
+#clSweepResults .cl-sweep-head>.cl-sweep-selectors{grid-area:1 / 1 / 2 / 3}
+#clSweepResultsPrice{grid-area:2 / 1}
+#clSweepResultsFullscreen{grid-area:2 / 2}
+#clSweepResults .cl-sweep-head h2{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #clSweepResultsStatus{margin:4px 0;font-size:12px}
+#clSweepResultsPrice{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 #clSweepResults .cl-sweep-selectors :is(button,summary),#clSweepResultsFullscreen,#clManualDemoBalance{box-sizing:border-box;min-height:30px;padding:3px 7px;border:1px solid #54446d;border-radius:8px;font:inherit;font-size:12px}
 #clSweepResults :is(summary,button.cl-sweep-choice,#clSweepResultsRefresh,#clSweepResultsFullscreen){background:#191625;color:#f5edff;cursor:pointer}
 #clSweepResultsFullscreen{min-width:34px;display:grid;place-items:center;touch-action:manipulation}
@@ -822,11 +826,11 @@ html[data-cl-appearance="light"] #clSweepResults button.cl-sweep-choice[aria-cur
 
 </style>
 <div id="clSweepResultsPlot">
-<div class="cl-sweep-head"><h2>Plan de barrido demo</h2><button type="button" id="clSweepResultsFullscreen" aria-label="Ampliar gráfica demo" aria-pressed="false" title="Ampliar gráfica demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="cl-sweep-expand" d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><path class="cl-sweep-restore" d="M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6"/></svg></button></div>
+<div class="cl-sweep-head"><h2>Plan de barrido demo</h2><output id="clSweepResultsPrice" aria-live="off" aria-label="Precio del activo demo">—</output><button type="button" id="clSweepResultsFullscreen" aria-label="Ampliar gráfica demo" aria-pressed="false" title="Ampliar gráfica demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="cl-sweep-expand" d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><path class="cl-sweep-restore" d="M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6"/></svg></button>
 <div class="cl-sweep-selectors">
 <select id="clSweepResultsSymbol" hidden><option value="BTC-USDT">Bitcoin</option><option value="ETH-USDT">Ethereum</option><option value="SOL-USDT">Solana</option><option value="NCCOGOLD2USD-USDT">Oro</option><option value="NCCO1OILWTI2USD-USDT">Petróleo WTI</option></select><details class="cl-sweep-picker" data-source="clSweepResultsSymbol"><summary aria-label="Activo del demo"><span></span><span aria-hidden="true">⌄</span></summary><div class="cl-sweep-popover" aria-label="Opciones de activo"></div></details>
 <select id="clSweepResultsFrame" hidden><option value="5m">5 min</option><option value="15m" selected>15 min</option><option value="30m">30 min</option><option value="1h">1 hora</option><option value="4h">4 horas</option><option value="1d">1 día</option></select><details class="cl-sweep-picker" data-source="clSweepResultsFrame"><summary aria-label="Temporalidad del demo"><span></span><span aria-hidden="true">⌄</span></summary><div class="cl-sweep-popover" aria-label="Opciones de temporalidad"></div></details>
-<output id="clManualDemoBalance" aria-label="Saldo disponible de Prueba manual, en USDT ficticios">Saldo ficticio: —</output><button type="button" id="clSweepResultsRefresh">Actualizar demo</button></div>
+<output id="clManualDemoBalance" aria-label="Saldo disponible de Prueba manual, en USDT ficticios">Saldo ficticio: —</output><button type="button" id="clSweepResultsRefresh">Actualizar demo</button></div></div>
 <p id="clSweepResultsStatus" role="status">Esperando velas…</p><div id="clSweepResultsChart" role="img" aria-label="Velas del activo seleccionado y marcas simuladas"></div></div>
 <section id="clManualDemoControls" aria-label="Prueba manual ficticia">
 <h3>Prueba manual</h3>
@@ -1803,6 +1807,14 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   const root=document.documentElement;
   const pickers=[...panel.querySelectorAll(".cl-sweep-picker")];
   function closePickers(except){for(const picker of pickers)if(picker!==except)picker.open=false;}
+  const price=document.getElementById("clSweepResultsPrice");
+  const formatPrice=new Intl.NumberFormat("es-MX",{maximumFractionDigits:8});
+  window.addEventListener("cryptolexuz:demo-market",event=>{
+    const {selection,quote}=event.detail||{};
+    if(!price||selection?.symbol!==document.getElementById("clSweepResultsSymbol").value||
+      selection?.tf!==document.getElementById("clSweepResultsFrame").value)return;
+    price.textContent=Number.isFinite(quote)&&quote>0?formatPrice.format(quote)+" USDT":"—";
+  });
   for(const picker of pickers){
     const select=document.getElementById(picker.dataset.source),summary=picker.querySelector("summary"),box=picker.querySelector(".cl-sweep-popover");
     const sync=()=>{
@@ -1811,6 +1823,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       summary.setAttribute("aria-label",(select.id.endsWith("Symbol")?"Activo del demo: ":"Temporalidad del demo: ")+title);
     };
     select.addEventListener("change",sync);
+    window.addEventListener("cryptolexuz:screen-change",event=>{if(event.detail?.screen==="results")queueMicrotask(sync);});
     picker.addEventListener("toggle",()=>{
       if(!picker.open)return;
       closePickers(picker);
