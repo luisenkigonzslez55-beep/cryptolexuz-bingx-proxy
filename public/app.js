@@ -128,7 +128,11 @@
     const status=document.createElement('small');
     status.setAttribute('aria-live','polite');
     wrapper.append(button,status);
+    const isSpanish=v=>/^es(?:[-_]|$)/i.test(v.lang);
+    const isLatin=v=>/^es[-_](?:419|mx|us|ar|bo|cl|co|cr|cu|do|ec|gt|hn|ni|pa|pe|pr|py|sv|uy|ve)(?:$|[-_])/i.test(v.lang);
+    const listVoices=()=>Array.from(window.speechSynthesis?.getVoices?.()||[]).filter(isSpanish);
     let selectedAnalysisVoice=()=>null;
+    let automaticVoiceNote=()=>'';
     if(voiceOptions){
       const ui=document.createElement('details'),menu=document.createElement('summary'),kind=document.createElement('select'),picker=document.createElement('select'),preview=document.createElement('button'),hint=document.createElement('small');
       const key='cryptolexuz-analysis-voice-v1';
@@ -141,18 +145,21 @@
       picker.setAttribute('aria-label','Voz en español disponible');
       preview.type='button';preview.textContent='Probar voz';
       hint.style.display='block';hint.setAttribute('aria-live','polite');
-      const spanishVoices=()=>Array.from(window.speechSynthesis?.getVoices?.()||[]).filter(v=>/^es(?:[-_]|$)/i.test(v.lang));
+      const spanishVoices=listVoices;
       const fallbackPattern=()=>kind.value==='male'?/\b(jorge|diego|pedro|pablo|álvaro|alvaro|alonso|javier|tomas|tomás|male)\b/i:/\b(paulina|mónica|monica|helena|sabina|elvira|dalia|lucía|lucia|female)\b/i;
       selectedAnalysisVoice=()=>spanishVoices().find(v=>(v.voiceURI||v.name)===picker.value)||null;
       const update=()=>{
-        const voices=spanishVoices(),available=voices.find(v=>(v.voiceURI||v.name)===saved[kind.value])||voices.find(v=>fallbackPattern().test(v.name));
+        const voices=spanishVoices(),available=voices.find(v=>(v.voiceURI||v.name)===saved[kind.value])||voices.find(v=>isLatin(v)&&fallbackPattern().test(v.name));
         picker.replaceChildren(new Option('Voz predeterminada del dispositivo',''));
         for(const voice of voices)picker.add(new Option(voice.name+' · '+voice.lang,voice.voiceURI||voice.name));
         picker.value=available?.voiceURI||available?.name||'';
-        hint.textContent=available?'':voices.length?'El dispositivo no identifica esta opción. Elige una voz y escúchala para comprobar.':'El dispositivo no anunció voces en español. Probamos su voz predeterminada.';
+        automaticVoiceNote=()=>!picker.value
+          ? 'El navegador no ofrece una voz '+(kind.value==='male'?'masculina':'femenina')+' latinoamericana identificada. Se usa la voz disponible, que puede sonar distinta.'
+          : '';
+        hint.textContent=automaticVoiceNote();
       };
       kind.addEventListener('change',()=>{saved.mode=kind.value;keep();update();});
-      picker.addEventListener('change',()=>{saved[kind.value]=picker.value;keep();hint.textContent='';});
+      picker.addEventListener('change',()=>{saved[kind.value]=picker.value;keep();hint.textContent=automaticVoiceNote();});
       preview.addEventListener('click',()=>speak('Hola, esta es la voz de análisis de Cripto Lexuz.'));
       window.speechSynthesis?.addEventListener?.('voiceschanged',update);
       ui.append(menu,kind,picker,preview,hint);wrapper.append(ui);update();
@@ -169,38 +176,62 @@
         window.speechSynthesis.cancel();
         if(same)return;
       }
-      const words=String(sample||getText()||'Explicación pendiente.').trim();
-      const utterance=new SpeechSynthesisUtterance(expandTimeframes(words));
-      const item={utterance,button};
-      const voices=window.speechSynthesis.getVoices?.()||[];
-      const spanish=selectedAnalysisVoice()||voices.find(v=>/^es[-_]mx$/i.test(v.lang))||voices.find(v=>/^es(?:[-_]|$)/i.test(v.lang));
-      if(spanish)utterance.voice=spanish;
-      utterance.lang=spanish?.lang||'es-MX';
-      utterance.rate=.95;
+      const raw=String(sample||getText()||'').trim();
+      if(voiceOptions&&!sample&&(!raw||/^Cargando/i.test(raw))){
+        status.textContent=' Espera a que aparezca el análisis antes de tocar la bocina.';
+        return;
+      }
+      const words=expandTimeframes(raw||'Explicación pendiente.').replace(/\s+/g,' ').trim();
+      const chunks=[];
+      for(const token of words.split(' ')){
+        if(token.length>140){
+          for(let i=0;i<token.length;i+=140)chunks.push(token.slice(i,i+140));
+          continue;
+        }
+        const prev=chunks.at(-1);
+        if(prev&&prev.length+token.length+1<=140)chunks[chunks.length-1]=prev+' '+token;
+        else chunks.push(token);
+      }
+      const voices=listVoices();
+      const spanish=selectedAnalysisVoice()||voices.find(v=>/^es[-_]mx$/i.test(v.lang))||voices.find(isLatin)||(!voiceOptions?voices[0]:null);
+      const item={utterance:null,button,index:0};
       activeSpeech=item;
       button.textContent='⏹';
-      status.textContent='';
+      status.textContent=voiceOptions?' '+automaticVoiceNote():'';
       const finish=()=>{
         if(activeSpeech!==item)return;
         button.textContent='🔊';
         activeSpeech=null;
       };
-      utterance.onend=finish;
       const audioError=(error)=>{
         if(activeSpeech!==item)return;
+        const partiallyRead=item.index>0;
         finish();
         if(error==='canceled'||error==='interrupted')return;
         const noVoice=error==='voice-unavailable'||error==='language-unavailable'||error==='synthesis-unavailable';
         status.textContent=noVoice
-          ? ' No se encontró una voz en español. Revisa el texto a voz del dispositivo.'
+          ? ' El navegador no pudo usar esta voz. Prueba otra voz del dispositivo.'
           : error==='not-allowed'
             ? ' El navegador bloqueó el audio. Vuelve a tocar la bocina.'
             : error==='audio-busy'||error==='audio-hardware'
-              ? ' No se pudo usar la salida de audio. Revisa dónde está sonando el dispositivo.'
-              : ' No se pudo leer el análisis. Puedes consultarlo en texto.';
+              ? ' No se pudo usar la salida de audio del dispositivo.'
+              : partiallyRead
+                ? ' La lectura se interrumpió. El análisis completo sigue en texto.'
+                : ' El navegador no pudo iniciar la lectura. Puedes consultar el análisis en texto.';
       };
-      utterance.onerror=event=>audioError(event.error);
-      try{window.speechSynthesis.speak(utterance);}catch(error){audioError(error?.name==='NotAllowedError'?'not-allowed':'synthesis-failed');}
+      const next=()=>{
+        if(activeSpeech!==item)return;
+        if(item.index>=chunks.length){finish();return;}
+        const utterance=new SpeechSynthesisUtterance(chunks[item.index]);
+        item.utterance=utterance;
+        if(spanish)utterance.voice=spanish;
+        utterance.lang=spanish?.lang||'es-MX';
+        utterance.rate=.95;
+        utterance.onend=()=>{if(activeSpeech===item&&item.utterance===utterance){item.index++;next();}};
+        utterance.onerror=event=>{if(item.utterance===utterance)audioError(event.error);};
+        try{window.speechSynthesis.speak(utterance);}catch(error){audioError(error?.name==='NotAllowedError'?'not-allowed':'synthesis-failed');}
+      };
+      next();
     }
     button.addEventListener('click',()=>speak());
     return wrapper;
@@ -1996,7 +2027,7 @@
     const closePa=()=>{paPanel.hidden=true;++paSeq;paOpen.setAttribute('aria-expanded','false');if(activeSpeech&&paPanel.contains(activeSpeech.button)){activeSpeech.button.textContent='🔊';activeSpeech=null;window.speechSynthesis?.cancel();}paOpen.focus();};
     paOpen?.addEventListener('click',()=>{if(!paPanel.hidden){closePa();return;}paPanel.hidden=false;setPaDetails(false);paOpen.setAttribute('aria-expanded','true');paClose.focus();void updateMultiTfAnalysis();});
     paClose?.addEventListener('click',closePa);
-    paPanel?.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closePa();}});const voiceHost=$('clAnalysisVoice');if(voiceHost&&!voiceHost.dataset.voiceAdded){voiceHost.dataset.voiceAdded='true';voiceHost.append(voiceButton(()=>analysisInWords(`${$('clMultiTfStatus')?.textContent||''}. ${Array.from($('clMultiTfCards')?.querySelectorAll('h4,strong,p,small')||[],n=>n.textContent).join('. ')}`),'Escuchar análisis multitemporal',true));}const exchange=$('exchange');if(exchange&&!Array.from(exchange.options).some(option=>option.value==='combined'))exchange.add(new Option('Combinado · 4 exchanges','combined'));populateTimeframes();syncCommodity();scannerUI();renderHistory();explanationVoices();events();applySavedIndicators();if(!createCharts())return;chartLabelControls();initSweepResults();if(!window.CryptolexuzSignalsEngine?.evaluateSignal){put('clScanStatus','Error: falta signals-engine.js');console.error('CRYPTOLEXUZ: carga signals-engine.js antes de app.js');}window.CryptolexuzApp={version:'V64',refresh,refreshTicker,scan,monitor,resize,resetView,setTimeframe,setIndicator,toggleIndicator,getRows:()=>rows,getSelection:selection,comparisonStudies,getComparisonSettings:()=>({...prefs.indicators}),loadComparisonCandles:(symbol,tf,source)=>{const base=source||selection();const special=BINGX_PERPETUALS.has(symbol);const exchange=special?'bingx':base.exchange,market=special?'perpetual':base.market;return loadCandles({symbol,tf,exchange,market},100).then(candles=>({candles,exchange,market}));}};connect();refresh();refreshTicker();monitor(true);scan(true);for(const [ms,fn] of (window.CLComparisonPanel?[[20000,refresh],[20000,refreshTicker]]:[[8000,refresh],[5000,refreshTicker],[60000,monitor],[60000,scan],[60000,verifySignals]]))timers.push(setInterval(()=>{if(!document.hidden)Promise.resolve(fn()).catch(console.warn);},ms));window.addEventListener('beforeunload',()=>{disconnect();for(const t of timers)clearInterval(t);});console.info('CRYPTOLEXUZ — APP.JS V64 iniciado');}
+    paPanel?.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closePa();}});const voiceHost=$('clAnalysisVoice');if(voiceHost&&!voiceHost.dataset.voiceAdded){voiceHost.dataset.voiceAdded='true';voiceHost.append(voiceButton(()=>analysisInWords([$('clMultiTfStatus')?.textContent,...Array.from($('clMultiTfCards')?.querySelectorAll('h4,strong,p,small')||[],n=>n.textContent)].filter(x=>x&&x!=='—').join('. ')),'Escuchar análisis multitemporal',true));}const exchange=$('exchange');if(exchange&&!Array.from(exchange.options).some(option=>option.value==='combined'))exchange.add(new Option('Combinado · 4 exchanges','combined'));populateTimeframes();syncCommodity();scannerUI();renderHistory();explanationVoices();events();applySavedIndicators();if(!createCharts())return;chartLabelControls();initSweepResults();if(!window.CryptolexuzSignalsEngine?.evaluateSignal){put('clScanStatus','Error: falta signals-engine.js');console.error('CRYPTOLEXUZ: carga signals-engine.js antes de app.js');}window.CryptolexuzApp={version:'V64',refresh,refreshTicker,scan,monitor,resize,resetView,setTimeframe,setIndicator,toggleIndicator,getRows:()=>rows,getSelection:selection,comparisonStudies,getComparisonSettings:()=>({...prefs.indicators}),loadComparisonCandles:(symbol,tf,source)=>{const base=source||selection();const special=BINGX_PERPETUALS.has(symbol);const exchange=special?'bingx':base.exchange,market=special?'perpetual':base.market;return loadCandles({symbol,tf,exchange,market},100).then(candles=>({candles,exchange,market}));}};connect();refresh();refreshTicker();monitor(true);scan(true);for(const [ms,fn] of (window.CLComparisonPanel?[[20000,refresh],[20000,refreshTicker]]:[[8000,refresh],[5000,refreshTicker],[60000,monitor],[60000,scan],[60000,verifySignals]]))timers.push(setInterval(()=>{if(!document.hidden)Promise.resolve(fn()).catch(console.warn);},ms));window.addEventListener('beforeunload',()=>{disconnect();for(const t of timers)clearInterval(t);});console.info('CRYPTOLEXUZ — APP.JS V64 iniciado');}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 
