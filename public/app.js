@@ -728,13 +728,16 @@
   }
   function chartAppearance(){
     const light=document.documentElement.dataset.clAppearance==='light';
-    const grid=light?'#e6eaf2':'#141414',borderColor=light?'#c6cddd':'#343434';
-    return {layout:{attributionLogo:false,background:{type:'solid',color:light?'#ffffff':'#000000'},textColor:light?'#364258':'#c9d3ee',fontSize:priceLabelSize()},grid:{vertLines:{color:grid},horzLines:{color:grid}},rightPriceScale:{borderColor,minimumWidth:65},timeScale:{borderColor}};
+    const glass=!light&&!window.CLComparisonPanel&&!fullscreenChartActive();
+    const grid=light?'#e6eaf2':glass?'rgba(195,205,235,0.12)':'#141414',borderColor=light?'#c6cddd':'#343434';
+    return {layout:{attributionLogo:false,background:{type:'solid',color:light?'#ffffff':glass?'rgba(0,0,0,0)':'#000000'},textColor:light?'#364258':'#c9d3ee',fontSize:priceLabelSize()},grid:{vertLines:{color:grid},horzLines:{color:grid}},rightPriceScale:{borderColor,minimumWidth:65},timeScale:{borderColor}};
   }
-  window.addEventListener('cryptolexuz:appearance',()=>{
+  const syncChartBackground=()=>{
     for(const chart of Object.values(charts))chart?.applyOptions(chartAppearance());
     scheduleOverlay();
-  });
+  };
+  window.addEventListener('cryptolexuz:appearance',syncChartBackground);
+  window.addEventListener('cryptolexuz:chart-background-change',syncChartBackground);
   function chartOptions(height){return {width:Math.max(300,$('chart')?.clientWidth||300),height,...chartAppearance(),timeScale:{...chartAppearance().timeScale,visible:false,timeVisible:true,secondsVisible:false,rightOffset:5,barSpacing:9,minBarSpacing:2},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:true}};}
   function range(){try{const r=charts.price?.timeScale().getVisibleLogicalRange();return Number.isFinite(r?.from)&&Number.isFinite(r?.to)?{from:r.from,to:r.to}:null;}catch{return null;}}
   function restore(r){if(!r||!charts.price)return;try{charts.price.timeScale().setVisibleLogicalRange(r);}catch{}}

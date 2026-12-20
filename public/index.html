@@ -228,6 +228,9 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection #clChartActionBar:not(:has(#clChartActionsLeft>button:not([hidden]),.cl-chart-action-right>button:not([hidden]))){display:none}
 #chartSection:not(.cl-chart-fullscreen) #clChartPlotStack{display:flex;flex-direction:column}
 #chartSection:not(.cl-chart-fullscreen) #clChartPlotStack>.volume-section{order:3}
+html:not([data-cl-appearance="light"]) #chartSection:not(.cl-chart-fullscreen):has([data-chart-view="graph"].active){background:rgba(0,0,0,.64)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html:not([data-cl-appearance="light"]) #chartSection:not(.cl-chart-fullscreen):has([data-chart-view="graph"].active) :is(.chart-heading,#clChartActionBar,#clGraphContent,#clChartViewport,#clChartPlotStack,#priceChartArea,#chart,#clIndicatorDeck,.oscillator-section,.volume-section,#clChartTimeStrip,#clChartCredits,#volumeChart,#rsiChart,#adxChart,#aoChart,#squeezeChart,.cl-osc-plot){background:transparent!important;background-image:none!important}
+
 #chartSection:not(.cl-chart-fullscreen) #clGraphContent>#clTradeDock{position:static;inset:auto;z-index:auto;box-sizing:border-box;width:min(100%,480px);margin:8px 0 4px auto;padding:0;background:none}
 #chartSection:not(.cl-chart-fullscreen) #clGraphContent>#clTradeDock button{min-height:42px}
 
@@ -302,7 +305,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="candle-pattern-marks.js?v=10"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=20261219.vozsegmentada1"></script>
+<script defer src="app.js?v=20261219.galaxia1"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
 <script defer src="multichart.js?v=20261215.panel2"></script>
 <script defer src="demo-trading.js?v=20261219.docknormal1"></script>
@@ -1500,6 +1503,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     showTools();
     active = true; wantedNative = allowNative;
     root.classList.add('cl-chart-fullscreen');
+    window.dispatchEvent(new Event('cryptolexuz:chart-background-change'));
     if (stack) {
       stack.scrollTop=0;
       panelObserver?.observe(stack,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
@@ -1536,6 +1540,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       settingsHome.insertBefore(settingsOverlay, settingsNext?.parentNode === settingsHome ? settingsNext : null);
     }
     root.classList.remove('cl-chart-fullscreen');
+    window.dispatchEvent(new Event('cryptolexuz:chart-background-change'));
     doc.classList.remove('cl-chart-expanded');
     showTools();
     closeTimeMenu();
