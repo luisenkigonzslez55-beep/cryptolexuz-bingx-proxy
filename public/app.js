@@ -1000,11 +1000,12 @@
     const outcomes={reference:'Sin cierre simulado',stopped:'Stop tocado',target:'Objetivo alcanzado',both:'Stop y objetivo en la misma vela; orden indeterminado'};
     const chartTime=(epoch)=>new Intl.DateTimeFormat('es-MX',{timeZone:'America/Tijuana',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(epoch*1000));
     const priceText=(value)=>Number.isFinite(value)?new Intl.NumberFormat('es-MX',{maximumFractionDigits:6}).format(value):'—';
-    const style=()=>{const day=document.documentElement.dataset.clAppearance==='light';return {layout:{background:{color:'rgba(0,0,0,0)'},textColor:day?'#20243a':'#c7cce0'},grid:{vertLines:{color:day?'#e4e7f0':'#1b2031'},horzLines:{color:day?'#e4e7f0':'#1b2031'}}};};
+    const style=()=>{const day=document.documentElement.dataset.clAppearance==='light';return {layout:{background:{color:'rgba(0,0,0,0)'},fontSize:10,textColor:day?'#20243a':'#c7cce0'},grid:{vertLines:{color:day?'#e4e7f0':'#1b2031'},horzLines:{color:day?'#e4e7f0':'#1b2031'}}};};
+    const demoPriceLine=()=>document.documentElement.dataset.clAppearance==='light'?'#28354a':'#ffffff';
     function makeChart(){
       if(graph)return;
       graph=LightweightCharts.createChart(host,{...style(),width:host.clientWidth,height:host.clientHeight,handleScroll:{vertTouchDrag:false,horzTouchDrag:true},timeScale:{timeVisible:true,secondsVisible:false},localization:{locale:'es-MX',timeFormatter:chartTime}});
-      candles=graph.addCandlestickSeries({upColor:'#099e74',downColor:'#eb546a',borderVisible:false,wickUpColor:'#099e74',wickDownColor:'#eb546a'});
+      candles=graph.addCandlestickSeries({upColor:'#099e74',downColor:'#eb546a',borderVisible:false,wickUpColor:'#099e74',wickDownColor:'#eb546a',priceLineColor:demoPriceLine()});
       new ResizeObserver(()=>{if(host.clientWidth)graph.resize(host.clientWidth,host.clientHeight);}).observe(host);
     }
     function clear(){
@@ -1015,15 +1016,15 @@
       candles.setData(bars);
       const markers=[];
       for(const x of history){
-        markers.push({time:x.time,position:x.short?'aboveBar':'belowBar',color:x.short?'#ef6778':'#10b981',shape:x.short?'arrowDown':'arrowUp',text:x.short?'SHORT demo':'LONG demo'});
-        if(x.exitTime)markers.push({time:x.exitTime,position:(x.state==='target')===x.short?'belowBar':'aboveBar',color:x.state==='target'?'#10b981':x.state==='stopped'?'#ef6778':'#e9ad3c',shape:'circle',text:x.state==='target'?'Objetivo':x.state==='stopped'?'Stop':'Ambiguo'});
+        markers.push({time:x.time,position:x.short?'aboveBar':'belowBar',color:x.short?'#ef6778':'#10b981',shape:x.short?'arrowDown':'arrowUp'});
+        if(x.exitTime)markers.push({time:x.exitTime,position:(x.state==='target')===x.short?'belowBar':'aboveBar',color:x.state==='target'?'#10b981':x.state==='stopped'?'#ef6778':'#e9ad3c',shape:'circle'});
       }
       candles.setMarkers(markers.sort((a,b)=>a.time-b.time));
       const plan=history.at(-1);
       const waiting=latest.state==='pending'?'Barrido en vela abierta. Falta que cierre.':latest.state==='ambiguous'?'La vela abierta cruzó ambos extremos. Sin entrada nueva.':latest.state==='waiting'?'No hubo una entrada demo confirmada en la ventana revisada.':'';
       if(plan){
-        for(const [price,color,title,lineStyle] of [[plan.entry,plan.short?'#ef6778':'#10b981','Entrada demo',0],[plan.stop,'#ef6778','Stop demo',2],[plan.objective,'#10b981','Objetivo demo',1]]){
-          if(Number.isFinite(price))priceLines.push(candles.createPriceLine({price,color,title,lineStyle,lineWidth:1,axisLabelVisible:true}));
+        for(const [price,color,lineStyle] of [[plan.entry,plan.short?'#ef6778':'#10b981',0],[plan.stop,'#ef6778',2],[plan.objective,'#10b981',1]]){
+          if(Number.isFinite(price))priceLines.push(candles.createPriceLine({price,color,title:'',lineStyle,lineWidth:1,axisLabelVisible:true}));
         }
       }
       const refs=latest.refs??[];for(const r of refs){
@@ -1073,7 +1074,7 @@
     }
     window.CryptolexuzSweepResults={open:()=>open(true)};
     window.addEventListener('cryptolexuz:screen-change',e=>{if(e.detail?.screen==='results')open();});
-    window.addEventListener('cryptolexuz:appearance',()=>graph?.applyOptions(style()));
+    window.addEventListener('cryptolexuz:appearance',()=>{graph?.applyOptions(style());candles?.applyOptions({priceLineColor:demoPriceLine()});});
     for(const control of [symbol,frame])control.addEventListener('change',load);
     refreshButton.addEventListener('click',load);
     setInterval(fetchManualQuote,12000);
