@@ -546,11 +546,11 @@ html[data-cl-appearance="light"] #clChartCornerTools>button{background:#eef1f9;c
 <style>
 #clGalaxyBackgroundSwitch{display:none}
 html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSection:has([data-chart-view="graph"].active)>.chart-heading{position:relative}
-html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSection:has([data-chart-view="graph"].active) #clGalaxyBackgroundSwitch{display:grid;place-items:center;position:absolute;z-index:25;right:0;top:-34px;width:44px;height:24px;appearance:none;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation}
+html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSection:has([data-chart-view="graph"].active) #clGalaxyBackgroundSwitch{display:grid;place-items:center;position:absolute;z-index:25;right:0;top:-30px;width:44px;height:24px;appearance:none;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation}
 html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSection.cl-chart-fullscreen:has([data-chart-view="graph"].active)>.chart-heading{padding-top:26px}
 html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSection.cl-chart-fullscreen:has([data-chart-view="graph"].active) #clGalaxyBackgroundSwitch{top:0;right:10px}
-#clGalaxyBackgroundSwitch>span{position:relative;width:26px;height:12px;box-sizing:border-box;border:1px solid #777387;background:#42464f;border-radius:20px;pointer-events:none}
-#clGalaxyBackgroundSwitch>span::after{content:"";position:absolute;top:1px;left:2px;width:8px;height:8px;border-radius:50%;background:#fff}
+#clGalaxyBackgroundSwitch>span{position:relative;width:24px;height:10px;box-sizing:border-box;border:1px solid #777387;background:#42464f;border-radius:20px;pointer-events:none}
+#clGalaxyBackgroundSwitch>span::after{content:"";position:absolute;top:1px;left:2px;width:6px;height:6px;border-radius:50%;background:#fff}
 #clGalaxyBackgroundSwitch[aria-checked="true"]>span{background:#126342;border-color:#49d995}
 #clGalaxyBackgroundSwitch[aria-checked="true"]>span::after{left:14px;background:#77f5af}
 #clGalaxyBackgroundSwitch:focus-visible{outline:2px solid #fff;outline-offset:-2px;border-radius:8px}
@@ -788,10 +788,30 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 <div id="clScreenResults" class="cl-screen" data-cl-screen="results"><div class="cl-screen-title"><h1>📊 Resultados y efectividad</h1><p>Historial y estadísticas de señales verificadas.</p></div><section id="clSweepResults" class="cl-module" aria-label="Gráfica independiente del plan de barrido demo">
 <style>
 #clSweepResults{scroll-margin-top:12px}#clSweepResultsChart{width:100%;height:clamp(320px,68dvh,620px);position:relative;overflow:hidden;border-radius:8px;background:#0e111b;touch-action:pan-y pinch-zoom}
-#clSweepResults .cl-sweep-selectors{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:8px 0}
-#clSweepResults .cl-sweep-selectors label{display:grid;gap:3px}
-#clManualDemoBalance{display:inline-flex;align-items:center;min-height:36px;padding:0 8px;border:1px solid #51466d;border-radius:8px;font-variant-numeric:tabular-nums}
-#clSweepResults :is(button,select){min-height:36px;padding:4px 8px}
+#clSweepResults .cl-sweep-selectors{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:0;min-width:0}
+#clSweepResults .cl-sweep-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}
+#clSweepResults .cl-sweep-head h2{margin:0;font-size:16px}
+#clSweepResultsStatus{margin:4px 0;font-size:12px}
+#clSweepResults .cl-sweep-selectors :is(button,summary),#clSweepResultsFullscreen,#clManualDemoBalance{box-sizing:border-box;min-height:30px;padding:3px 7px;border:1px solid #54446d;border-radius:8px;font:inherit;font-size:12px}
+#clSweepResults :is(summary,button.cl-sweep-choice,#clSweepResultsRefresh,#clSweepResultsFullscreen){background:#191625;color:#f5edff;cursor:pointer}
+#clSweepResultsFullscreen{min-width:34px;display:grid;place-items:center;touch-action:manipulation}
+#clSweepResultsFullscreen svg{width:16px;height:16px}
+#clSweepResultsFullscreen .cl-sweep-restore,#clSweepResultsFullscreen[aria-pressed="true"] .cl-sweep-expand{display:none}
+#clSweepResultsFullscreen[aria-pressed="true"] .cl-sweep-restore{display:block}
+#clManualDemoBalance{display:inline-flex;align-items:center;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#clSweepResults button.cl-sweep-choice{width:100%;text-align:left;border:0;border-radius:5px}
+#clSweepResults button.cl-sweep-choice[aria-current="true"]{background:#48216c;color:#fff}
+#clSweepResults details.cl-sweep-picker{position:relative;max-width:100%;min-width:0}
+#clSweepResults details.cl-sweep-picker summary{display:flex;align-items:center;gap:5px;list-style:none;white-space:nowrap}
+#clSweepResults details.cl-sweep-picker summary::-webkit-details-marker{display:none}
+#clSweepResults .cl-sweep-popover{position:absolute;top:calc(100% + 3px);left:0;z-index:90;display:grid;gap:3px;width:max-content;min-width:100%;max-width:min(230px,70vw);max-height:min(240px,46dvh);overflow:auto;box-sizing:border-box;padding:4px;border:1px solid #54446d;border-radius:8px;background:#080808}
+#clSweepResults details:not([open]) .cl-sweep-popover{display:none}
+#clSweepResultsPlot:is(:fullscreen,.cl-sweep-full-open){box-sizing:border-box;display:flex;flex-direction:column;position:fixed;z-index:2147483000;inset:0;width:100%;height:100dvh;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#080808;color:#f5edff;overflow:hidden}
+#clSweepResultsPlot:is(:fullscreen,.cl-sweep-full-open) #clSweepResultsChart{height:auto;min-height:0;flex:1 1 auto}
+html.cl-sweep-fallback-open{overflow:hidden}
+html[data-cl-appearance="light"] #clSweepResultsPlot:is(:fullscreen,.cl-sweep-full-open){background:#f8f9fe;color:#20243a}
+html[data-cl-appearance="light"] #clSweepResults :is(summary,button.cl-sweep-choice,#clSweepResultsRefresh,#clSweepResultsFullscreen,.cl-sweep-popover){background:#f8f9fe;color:#20243a;border-color:#b6b2c7}
+html[data-cl-appearance="light"] #clSweepResults button.cl-sweep-choice[aria-current="true"]{background:#e0d2fb;color:#211a30}
 #clSweepResults .table-wrap{overflow-x:auto}
 #clManualDemoControls{margin:10px 0;padding:9px;border:1px solid #44405c;border-radius:10px}
 #clManualDemoControls>h3{margin:0 0 4px}
@@ -801,12 +821,13 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 #clManualDemoControls>#clManualDemoAccountOpen{min-height:36px;margin-top:6px}
 
 </style>
-<h2>Plan de barrido demo</h2>
+<div id="clSweepResultsPlot">
+<div class="cl-sweep-head"><h2>Plan de barrido demo</h2><button type="button" id="clSweepResultsFullscreen" aria-label="Ampliar gráfica demo" aria-pressed="false" title="Ampliar gráfica demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="cl-sweep-expand" d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><path class="cl-sweep-restore" d="M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6"/></svg></button></div>
 <div class="cl-sweep-selectors">
-<label>Activo<select id="clSweepResultsSymbol"><option value="BTC-USDT">Bitcoin</option><option value="ETH-USDT">Ethereum</option><option value="SOL-USDT">Solana</option><option value="NCCOGOLD2USD-USDT">Oro</option><option value="NCCO1OILWTI2USD-USDT">Petróleo WTI</option></select></label>
-<label>Temporalidad<select id="clSweepResultsFrame"><option value="5m">5 min</option><option value="15m" selected>15 min</option><option value="30m">30 min</option><option value="1h">1 hora</option><option value="4h">4 horas</option><option value="1d">1 día</option></select></label>
+<select id="clSweepResultsSymbol" hidden><option value="BTC-USDT">Bitcoin</option><option value="ETH-USDT">Ethereum</option><option value="SOL-USDT">Solana</option><option value="NCCOGOLD2USD-USDT">Oro</option><option value="NCCO1OILWTI2USD-USDT">Petróleo WTI</option></select><details class="cl-sweep-picker" data-source="clSweepResultsSymbol"><summary aria-label="Activo del demo"><span></span><span aria-hidden="true">⌄</span></summary><div class="cl-sweep-popover" aria-label="Opciones de activo"></div></details>
+<select id="clSweepResultsFrame" hidden><option value="5m">5 min</option><option value="15m" selected>15 min</option><option value="30m">30 min</option><option value="1h">1 hora</option><option value="4h">4 horas</option><option value="1d">1 día</option></select><details class="cl-sweep-picker" data-source="clSweepResultsFrame"><summary aria-label="Temporalidad del demo"><span></span><span aria-hidden="true">⌄</span></summary><div class="cl-sweep-popover" aria-label="Opciones de temporalidad"></div></details>
 <output id="clManualDemoBalance" aria-label="Saldo disponible de Prueba manual, en USDT ficticios">Saldo ficticio: —</output><button type="button" id="clSweepResultsRefresh">Actualizar demo</button></div>
-<p id="clSweepResultsStatus" role="status">Esperando velas…</p><div id="clSweepResultsChart" role="img" aria-label="Velas del activo seleccionado y marcas simuladas"></div>
+<p id="clSweepResultsStatus" role="status">Esperando velas…</p><div id="clSweepResultsChart" role="img" aria-label="Velas del activo seleccionado y marcas simuladas"></div></div>
 <section id="clManualDemoControls" aria-label="Prueba manual ficticia">
 <h3>Prueba manual</h3>
 <p id="clManualDemoQuote" role="status">Esperando precio del activo demo…</p>
@@ -1773,6 +1794,75 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   };
   window.addEventListener('cryptolexuz:chart-ready',bindCurrentPriceLabel);
   bindCurrentPriceLabel();
+})();
+</script>
+<script>
+(()=>{
+  const panel=document.getElementById("clSweepResultsPlot"),button=document.getElementById("clSweepResultsFullscreen");
+  if(!panel||!button)return;
+  const root=document.documentElement;
+  const pickers=[...panel.querySelectorAll(".cl-sweep-picker")];
+  function closePickers(except){for(const picker of pickers)if(picker!==except)picker.open=false;}
+  for(const picker of pickers){
+    const select=document.getElementById(picker.dataset.source),summary=picker.querySelector("summary"),box=picker.querySelector(".cl-sweep-popover");
+    const sync=()=>{
+      const title=select.selectedOptions[0]?.textContent||"";
+      summary.firstElementChild.textContent=title;
+      summary.setAttribute("aria-label",(select.id.endsWith("Symbol")?"Activo del demo: ":"Temporalidad del demo: ")+title);
+    };
+    select.addEventListener("change",sync);
+    picker.addEventListener("toggle",()=>{
+      if(!picker.open)return;
+      closePickers(picker);
+      box.replaceChildren(...Array.from(select.options,opt=>{
+        const choice=document.createElement("button");
+        choice.className="cl-sweep-choice";choice.type="button";choice.textContent=opt.textContent;
+        choice.setAttribute("aria-current",String(select.value===opt.value));
+        choice.addEventListener("click",()=>{
+          if(select.value!==opt.value){select.value=opt.value;select.dispatchEvent(new Event("change",{bubbles:true}));}
+          picker.open=false;summary.focus({preventScroll:true});
+        });
+        return choice;
+      }));
+    });
+    sync();
+  }
+  document.addEventListener("pointerdown",event=>{for(const picker of pickers)if(picker.open&&!picker.contains(event.target))picker.open=false;});
+  let pending=false;
+  const isFull=()=>document.fullscreenElement===panel||panel.classList.contains("cl-sweep-full-open");
+  function syncFull(){
+    const enabled=isFull(),label=enabled?"Salir de pantalla completa demo":"Ampliar gráfica demo";
+    button.setAttribute("aria-pressed",String(enabled));
+    button.setAttribute("aria-label",label);button.title=label;
+  }
+  async function exit(){
+    if(document.fullscreenElement===panel){try{await document.exitFullscreen();}catch(_){}}
+    panel.classList.remove("cl-sweep-full-open");
+    root.classList.remove("cl-sweep-fallback-open");
+    syncFull();
+  }
+  button.addEventListener("click",async()=>{
+    if(pending)return;
+    pending=true;closePickers();
+    try{
+      if(isFull()){await exit();return;}
+      try{
+        if(!panel.requestFullscreen)throw Error();
+        await panel.requestFullscreen();
+      }catch(_){
+        panel.classList.add("cl-sweep-full-open");root.classList.add("cl-sweep-fallback-open");
+      }
+      if(window.CryptolexuzNavigation?.getScreen()!=="results")await exit();
+    }finally{pending=false;syncFull();}
+  });
+  document.addEventListener("fullscreenchange",syncFull);
+  document.addEventListener("keydown",event=>{
+    if(event.key!=="Escape")return;
+    const open=pickers.find(picker=>picker.open);
+    if(open){event.preventDefault();open.open=false;open.querySelector("summary").focus({preventScroll:true});}
+    else if(panel.classList.contains("cl-sweep-full-open")){event.preventDefault();exit();}
+  });
+  window.addEventListener("cryptolexuz:screen-change",event=>{if(event.detail?.screen!=="results"){closePickers();if(isFull())exit();}});
 })();
 </script>
 </body>
