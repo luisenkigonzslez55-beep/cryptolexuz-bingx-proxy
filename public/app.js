@@ -738,7 +738,7 @@
   };
   window.addEventListener('cryptolexuz:appearance',syncChartBackground);
   window.addEventListener('cryptolexuz:chart-background-change',syncChartBackground);
-  function chartOptions(height){return {width:Math.max(300,$('chart')?.clientWidth||300),height,...chartAppearance(),timeScale:{...chartAppearance().timeScale,visible:false,timeVisible:true,secondsVisible:false,rightOffset:5,barSpacing:9,minBarSpacing:1},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:true}};}
+  function chartOptions(height){return {width:Math.max(300,$('chart')?.clientWidth||300),height,...chartAppearance(),timeScale:{...chartAppearance().timeScale,visible:false,timeVisible:true,secondsVisible:false,rightOffset:5,barSpacing:9,minBarSpacing:.5},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true},kineticScroll:{touch:true,mouse:true}};}
   function range(){try{const r=charts.price?.timeScale().getVisibleLogicalRange();return Number.isFinite(r?.from)&&Number.isFinite(r?.to)?{from:r.from,to:r.to}:null;}catch{return null;}}
   function restore(r){if(!r||!charts.price)return;try{charts.price.timeScale().setVisibleLogicalRange(r);}catch{}}
   function resetView(){if(!charts.price||!rows.length)return;const visible=window.CLComparisonPanel?Math.max(12,Math.min(32,Math.floor(($('chart')?.clientWidth||300)/13))):50;restore({from:Math.max(0,rows.length-visible),to:rows.length+3});}
@@ -1004,7 +1004,7 @@
     const demoPriceLine=()=>document.documentElement.dataset.clAppearance==='light'?'#28354a':'#ffffff';
     function makeChart(){
       if(graph)return;
-      graph=LightweightCharts.createChart(host,{...style(),width:host.clientWidth,height:host.clientHeight,handleScroll:{vertTouchDrag:false,horzTouchDrag:true},timeScale:{timeVisible:true,secondsVisible:false},localization:{locale:'es-MX',timeFormatter:chartTime}});
+      graph=LightweightCharts.createChart(host,{...style(),width:host.clientWidth,height:host.clientHeight,handleScroll:{vertTouchDrag:false,horzTouchDrag:true},timeScale:{timeVisible:true,secondsVisible:false,minBarSpacing:.5},localization:{locale:'es-MX',timeFormatter:chartTime}});
       candles=graph.addCandlestickSeries({upColor:'#099e74',downColor:'#eb546a',borderVisible:false,wickUpColor:'#099e74',wickDownColor:'#eb546a',priceLineColor:demoPriceLine()});
       new ResizeObserver(()=>{if(host.clientWidth)graph.resize(host.clientWidth,host.clientHeight);}).observe(host);
     }
@@ -1047,7 +1047,10 @@
       refreshButton.disabled=true;
       put('clSweepResultsStatus','Cargando velas públicas de BingX…');
       try{
-        const input=await loadCandles({symbol:selected,tf,exchange:'bingx',market:'perpetual'},300);
+        const request={symbol:selected,tf,exchange:'bingx',market:'perpetual'};
+        let input;
+        try{input=await loadCandles(request,900);}
+        catch(error){if(tag!==seq)return;input=await loadCandles(request,300);}
         if(tag!==seq)return;
         const currentTime=now(),duration=SEC[tf],complete=input.filter(c=>sweepCandleEnd(c.time,tf)<=currentTime-2);
         let start=complete.length-1;while(start>0&&complete[start].time-complete[start-1].time===duration)start--;
@@ -1057,7 +1060,7 @@
         }
         const last=input.at(-1);
         const open=last&&last.time===closed.at(-1).time+duration&&last.time<=currentTime&&sweepCandleEnd(last.time,tf)>currentTime?last:null;
-        const history=[];const latest=findSweepPlan(closed,open,history);
+        const history=[];const latest=findSweepPlan(closed.slice(open?-299:-300),open,history);
         demoBars=open?[...closed,open]:closed;paint(demoBars,latest,history);emitManual({quote:null});void fetchManualQuote();
       }catch(error){if(tag===seq)put('clSweepResultsStatus','No se pudieron cargar las velas. Vuelve a tocar Actualizar demo.');}
       finally{if(tag===seq)refreshButton.disabled=false;}
@@ -1715,7 +1718,7 @@
       put('status','No se pudieron cargar más velas: '+error.message);
     }finally{if(olderOwner===owner)olderOwner=null;}
   }
-  async function refresh(){if(!series.price)return;if(chartBusy){chartAgain=true;return;}chartBusy=true;const id=chartRequest,s=selection();try{put('status','Cargando '+s.symbol+' · '+s.tf);let data=await loadCandles(s);if(id!==chartRequest||key(s)!==key(selection()))return;if(!data.length)throw Error('Sin velas válidas: revisar formato del proxy');if(currentKey===key(s)&&rows.length>data.length){const latestTime=data[0]?.time;data=[...rows.filter(candle=>candle.time<latestTime),...data];}applyCandles(data,s);put('status','Velas actualizadas · '+rows.length.toLocaleString('es-MX')+' velas cargadas');if(s.exchange==='combined'){
+  async function refresh(){if(!series.price)return;if(chartBusy){chartAgain=true;return;}chartBusy=true;const id=chartRequest,s=selection();try{put('status','Cargando '+s.symbol+' · '+s.tf);let data;if(s.exchange==='bingx'&&currentKey!==key(s)){try{data=await loadCandles(s,700);}catch(error){if(id!==chartRequest||key(s)!==key(selection()))return;data=await loadCandles(s);}}else data=await loadCandles(s);if(id!==chartRequest||key(s)!==key(selection()))return;if(!data.length)throw Error('Sin velas válidas: revisar formato del proxy');if(currentKey===key(s)&&rows.length>data.length){const latestTime=data[0]?.time;data=[...rows.filter(candle=>candle.time<latestTime),...data];}applyCandles(data,s);put('status','Velas actualizadas · '+rows.length.toLocaleString('es-MX')+' velas cargadas');if(s.exchange==='combined'){
       const recent=data.at(-1), missing=combinedExchanges.filter(exchange=>!recent.sources.includes(exchange));
       put('chartTitle',s.symbol+' · '+s.tf+' · Combinado');
       put('price',fmt(recent.close));
