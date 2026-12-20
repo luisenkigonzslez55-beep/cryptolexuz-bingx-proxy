@@ -50,8 +50,8 @@
 .cl-chart-line-pnl,.cl-chart-line-qty{padding:2px 4px;background:#15171b;color:#fff}.cl-chart-line-pnl.positive{background:#087d54}.cl-chart-line-pnl.negative{background:#b4314c}
 .cl-chart-line-qty--long{background:#19a96f}.cl-chart-line-qty--short{background:#d9445d}
 .cl-chart-trade-line--long{--line-color:#19c784}.cl-chart-trade-line--short{--line-color:#fa5269}
-.cl-chart-trade-line--liquidation{--line-color:#ffe15a;border-top-style:dashed}
-.cl-chart-trade-line--tp{--line-color:#19c784}.cl-chart-trade-line--sl{--line-color:#fa5269}
+.cl-chart-trade-line--liquidation{--line-color:#fb923c;border-top-style:dashed}
+.cl-chart-trade-line--tp{--line-color:#19c784}.cl-chart-trade-line--sl{--line-color:#facc15}
 .cl-chart-current-price{--line-color:#fff;border-top-style:dotted;z-index:5}
 .cl-chart-current-price span{position:absolute;right:2px;top:-12px;padding:3px 5px;border-radius:4px;background:transparent;color:#f5f7fb;text-shadow:0 1px 2px #000,0 0 3px #000;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
 body.cl-trade-sheet-open{overflow:hidden}
@@ -123,4 +123,4 @@ body.cl-trade-sheet-open{overflow:hidden}
 
 .cl-trade-sheet [hidden]{display:none!important}
 
-.cl-fit-liquidation{position:absolute;z-index:89;top:8px;right:76px;padding:6px 9px;border-radius:15px;background:#15140e;color:#ffe15a;border:1px solid #9f8d32;font-size:12px;touch-action:manipulation}.cl-fit-liquidation[hidden]{display:none!important}
+.cl-fit-liquidation{position:absolute;z-index:89;top:8px;right:76px;padding:6px 9px;border-radius:15px;background:#15140e;color:#fb923c;border:1px solid #985326;font-size:12px;touch-action:manipulation}.cl-fit-liquidation[hidden]{display:none!important}
