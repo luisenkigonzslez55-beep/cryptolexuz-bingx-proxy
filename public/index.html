@@ -177,7 +177,7 @@ body.cl-theme-open{overflow:hidden}
 html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-behavior:none}
 #chartSection.cl-chart-fullscreen{position:fixed!important;z-index:2147483000;inset:0;width:100%;height:100vh;height:100dvh;height:var(--cl-chart-viewport,100dvh);box-sizing:border-box;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#000!important;display:flex;flex-direction:column;overflow:hidden}
 #chartSection.cl-chart-fullscreen:fullscreen{width:100%;height:100%}
-#chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clChartTabs):not(#clGraphContent):not(#clSettingsOverlay):not(#clMultiChart):not(#clPriceActionPanel):not(#clInfoContent):not(.cl-draw-toolbar),
+#chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clChartTabs):not(#clGraphContent):not(#clSettingsOverlay):not(#clMultiChart):not(#clPriceActionPanel):not(#clInfoContent):not(#clGraphNebula):not(.cl-draw-toolbar),
 #chartSection.cl-chart-fullscreen #clGraphContent>:not(#clChartViewport):where(:not(#clRangeQuickChoices):not(#clTrendChoices)),
 #chartSection.cl-chart-fullscreen .chart-heading small,
 #chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#refresh):not(#clMultiChartOpen){display:none!important}
@@ -229,7 +229,8 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #chartSection:not(.cl-chart-fullscreen) #clChartPlotStack{display:flex;flex-direction:column}
 #chartSection:not(.cl-chart-fullscreen) #clChartPlotStack>.volume-section{order:3}
 html:not([data-cl-appearance="light"]) #chartSection:not(.cl-chart-fullscreen):has([data-chart-view="graph"].active){background:rgba(0,0,0,.64)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-html:not([data-cl-appearance="light"]) #chartSection:not(.cl-chart-fullscreen):has([data-chart-view="graph"].active) :is(.chart-heading,#clChartActionBar,#clGraphContent,#clChartViewport,#clChartPlotStack,#priceChartArea,#chart,#clIndicatorDeck,.oscillator-section,.volume-section,#clChartTimeStrip,#clChartCredits,#volumeChart,#rsiChart,#adxChart,#aoChart,#squeezeChart,.cl-osc-plot){background:transparent!important;background-image:none!important}
+html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSection.cl-chart-fullscreen{background:#000 linear-gradient(rgba(0,0,0,.64),rgba(0,0,0,.64)) center / cover no-repeat!important;background-image:linear-gradient(rgba(0,0,0,.64),rgba(0,0,0,.64)),url("universo.jpg")!important}
+html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSection:is(.cl-chart-fullscreen,:has([data-chart-view="graph"].active)) :is(.chart-heading,#clChartActionBar,#clGraphContent,#clChartViewport,#clChartPlotStack,#priceChartArea,#chart,#clIndicatorDeck,.oscillator-section,.volume-section,#clChartTimeStrip,#clChartCredits,#volumeChart,#rsiChart,#adxChart,#aoChart,#squeezeChart,.cl-osc-plot){background:transparent!important;background-image:none!important}
 
 #chartSection:not(.cl-chart-fullscreen) #clGraphContent>#clTradeDock{position:static;inset:auto;z-index:auto;box-sizing:border-box;width:min(100%,480px);margin:8px 0 4px auto;padding:0;background:none}
 #chartSection:not(.cl-chart-fullscreen) #clGraphContent>#clTradeDock button{min-height:42px}
@@ -305,7 +306,7 @@ html:not([data-cl-appearance="light"]) #chartSection:not(.cl-chart-fullscreen):h
 <script defer src="candle-pattern-marks.js?v=10"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=20261219.galaxia1"></script>
+<script defer src="app.js?v=20261219.galaxia2"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
 <script defer src="multichart.js?v=20261215.panel2"></script>
 <script defer src="demo-trading.js?v=20261219.docknormal1"></script>
@@ -514,6 +515,15 @@ html[data-cl-appearance="light"] #clChartCornerTools>button{background:#eef1f9;c
  #chartSection.cl-chart-fullscreen>.chart-heading>#clFullscreenPanelJump:not([hidden]){grid-row:3}
 }
 </style>
+
+<style>
+#clGraphNebula{display:none}
+html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSection:has([data-chart-view="graph"].active){isolation:isolate}
+html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSection:has([data-chart-view="graph"].active)>#clGraphNebula{display:block;position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
+#clGraphNebula::before{content:"";position:absolute;inset:-7%;background:#050716 linear-gradient(rgba(0,0,0,.64),rgba(0,0,0,.64)) center / cover no-repeat;background-image:linear-gradient(rgba(0,0,0,.64),rgba(0,0,0,.64)),url("universo.jpg");transform:translate3d(0,0,0) scale(1);animation:clGalaxyDrift 84s ease-in-out infinite alternate}
+@keyframes clGalaxyDrift{0%{transform:translate3d(-2%,-1%,0) scale(1)}50%{transform:translate3d(1%,2%,0) scale(1.025)}100%{transform:translate3d(3%,-2%,0) scale(1.065)}}
+@media(prefers-reduced-motion:reduce){#clGraphNebula::before{animation:none!important;transform:none}}
+</style>
 <link rel="stylesheet" href="appearance.css?v=20261219.menus1">
 <script defer src="appearance.js?v=20261219.corner1"></script>
 <link rel="stylesheet" href="pane-preview.css?v=20261215.panel1">
@@ -598,6 +608,7 @@ html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px}
   <p id="clDemoResult" role="status" aria-live="polite"></p>
 </section>
 <section id="chartSection" class="chart-card">
+<div id="clGraphNebula" aria-hidden="true"></div>
 <div class="chart-heading"><div><div id="clChartHeadingTitle"><h2 id="chartTitle">BTC-USDT · 15m</h2></div></div><select id="clFullscreenPanelJump" aria-label="Ir a un panel de indicador" hidden></select><div id="clInlineChartQuote" aria-label="Precio actual y variación"><strong id="price">—</strong><span id="change">—</span></div><div id="clChartTopPrimary" aria-label="Activo, temporalidad y herramientas de gráfica"></div><div id="clChartCornerTools"><button id="refresh" type="button" aria-label="Actualizar velas y precio" title="Actualizar velas y precio sin recargar">↻</button><button id="chartReset" type="button" aria-label="Restablecer gráfica" title="Restablecer">⟲</button><button id="clChartAppearanceQuick" type="button" aria-label="Cambiar a modo día">☀</button><button id="clChartSettings" class="cl-chart-gear" type="button" aria-label="Ajustes del gráfico">⚙</button><button id="clChartFullscreen" type="button" aria-label="Ampliar gráfica" aria-pressed="false" title="Ampliar gráfica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="cl-expand-on" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="cl-expand-off" d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg></button></div><div id="clChartTabs" class="cl-chart-tabs"><button class="cl-chip active" type="button" data-chart-view="graph">Gráfico</button><button class="cl-chip" type="button" data-chart-view="info">Información</button><button id="clPriceActionOpen" class="cl-chip" type="button" aria-expanded="false" aria-controls="clPriceActionPanel">Análisis</button></div></div>
 <div id="clChartActionBar" class="cl-chart-actionbar" aria-label="Controles de gráfica">
   <div id="clChartActionsLeft" class="cl-chart-action-left">

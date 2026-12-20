@@ -728,7 +728,7 @@
   }
   function chartAppearance(){
     const light=document.documentElement.dataset.clAppearance==='light';
-    const glass=!light&&!window.CLComparisonPanel&&!fullscreenChartActive();
+    const glass=!light&&!window.CLComparisonPanel;
     const grid=light?'#e6eaf2':glass?'rgba(195,205,235,0.12)':'#141414',borderColor=light?'#c6cddd':'#343434';
     return {layout:{attributionLogo:false,background:{type:'solid',color:light?'#ffffff':glass?'rgba(0,0,0,0)':'#000000'},textColor:light?'#364258':'#c9d3ee',fontSize:priceLabelSize()},grid:{vertLines:{color:grid},horzLines:{color:grid}},rightPriceScale:{borderColor,minimumWidth:65},timeScale:{borderColor}};
   }
