@@ -225,6 +225,13 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 #clChartPlotStack{min-width:0;overflow-y:auto;overflow-x:hidden;max-height:max(380px,72vh);max-height:max(380px,72dvh);touch-action:pan-y}
 #chartSection:not(.cl-chart-fullscreen) #clChartPlotStack{max-height:none;overflow:visible;touch-action:pan-y pinch-zoom}
 #chartSection:not(.cl-chart-fullscreen) #clChartViewport{overflow:visible}
+#chartSection #clChartActionBar:not(:has(#clChartActionsLeft>button:not([hidden]),.cl-chart-action-right>button:not([hidden]))){display:none}
+#chartSection:not(.cl-chart-fullscreen) #clChartPlotStack{display:flex;flex-direction:column}
+#chartSection:not(.cl-chart-fullscreen) #clChartPlotStack>.volume-section{order:3}
+#chartSection:not(.cl-chart-fullscreen) #clGraphContent>#clTradeDock{position:static;inset:auto;z-index:auto;box-sizing:border-box;width:min(100%,480px);margin:8px 0 4px auto;padding:0;background:none}
+#chartSection:not(.cl-chart-fullscreen) #clGraphContent>#clTradeDock button{min-height:42px}
+
+
 #chartSection:not(.cl-chart-fullscreen) #priceChartArea{min-height:360px}
 #chartSection:not(.cl-chart-fullscreen) #chart{min-height:360px}
 @media(orientation:landscape) and (max-height:800px){
@@ -298,7 +305,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="app.js?v=20261219.vozsegmentada1"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
 <script defer src="multichart.js?v=20261215.panel2"></script>
-<script defer src="demo-trading.js?v=20261215.panel1"></script>
+<script defer src="demo-trading.js?v=20261219.docknormal1"></script>
 
 <script defer src="liquidity.js?v=20261215.panel1"></script>
 <script defer src="trade-plans.js?v=20261215.panel1"></script>
