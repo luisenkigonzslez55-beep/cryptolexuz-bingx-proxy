@@ -84,12 +84,13 @@
   function buildUI() {
     if (pencil || !$("chartSection")) return;
     styles();
-    const actions = $("clChartActionsLeft");
+    const actions = (!window.CLComparisonPanel && $("clChartCornerTools")) || $("clChartActionsLeft");
     const settingsButton = $("clChartSettings");
     if (!actions || !settingsButton) return;
 
     pencil = button("✎", "Abrir herramientas de dibujo", toggleMenu, "cl-chart-gear cl-draw-pencil");
     pencil.setAttribute("aria-expanded", "false");
+    pencil.setAttribute("aria-label", "Herramientas de dibujo");
     actions.append(pencil);
 
     toolbar = document.createElement("div");
@@ -134,7 +135,7 @@
 
     const graphContent = $("clGraphContent");
     const chartTabs = $("chartSection").querySelector(".cl-chart-tabs");
-    if (graphContent && chartTabs) chartTabs.after(toolbar);
+    if (graphContent && chartTabs) ($("clChartActionBar") || chartTabs).after(toolbar);
     else $("chartSection").prepend(toolbar);
 
     canvas = document.createElement("canvas");
