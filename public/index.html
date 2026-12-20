@@ -293,7 +293,7 @@ html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-be
 <script defer src="candle-pattern-marks.js?v=10"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=20261219.precio3"></script>
+<script defer src="app.js?v=20261219.voz1"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
 <script defer src="multichart.js?v=20261215.panel2"></script>
 <script defer src="demo-trading.js?v=20261215.panel1"></script>
@@ -617,6 +617,15 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 <style>#chartSection:not(.cl-chart-fullscreen){position:relative}#clPriceActionPanel[hidden]{display:none!important}
 #clPriceActionPanel{position:absolute;z-index:30;top:54px;right:8px;width:min(470px,calc(100% - 16px));max-height:min(65vh,480px);overflow:auto;box-sizing:border-box;padding:10px 12px;border:1px solid #8992ad66;border-radius:12px;background:rgba(17,22,36,.86);color:#f0f4ff;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 #clPriceActionPanel header{position:sticky;top:0;display:flex;gap:8px;align-items:center;z-index:1;background:inherit}#clPriceActionPanel h3{margin:0}#clPriceActionPanel .cl-pa-spacer{flex:1}#clPriceActionDetails[hidden]{display:none!important}#clPriceActionPanel:not(:has(#clPriceActionMore[aria-expanded=true])){width:min(320px,calc(100% - 16px))}#clPriceActionPanel button{white-space:nowrap}#clPriceActionPanel button{cursor:pointer;min-height:38px;min-width:38px;color:inherit;background:transparent;border:1px solid #8992ad66;border-radius:8px}#clPriceActionPanel .cl-mtf-grid{grid-template-columns:1fr}#clPriceActionPanel .cl-mtf-card{background:transparent}html[data-cl-appearance=light] #clPriceActionPanel{background:rgba(255,255,255,.86);color:#12192b}html[data-cl-appearance=light] #clPriceActionPanel .cl-mtf-card{color:#12192b}html[data-cl-appearance=light] #clPriceActionPanel .cl-mtf-card :is(p,small){color:#29354d}</style>
+<style>
+#clAnalysisVoice details{display:inline-block;vertical-align:middle;margin-inline-start:5px}
+#clAnalysisVoice summary{cursor:pointer;padding:6px 3px}
+#clPriceActionPanel:has(#clAnalysisVoice details[open]) header{flex-wrap:wrap}
+#clPriceActionPanel:has(#clAnalysisVoice details[open]) #clAnalysisVoice{order:2;flex:1 0 100%}
+#clAnalysisVoice details[open]{display:block;margin:0}
+#clAnalysisVoice details :is(select,button){margin:2px;max-width:100%;min-height:36px}
+#clAnalysisVoice details small{line-height:1.2}
+</style>
 <div id="clInfoContent" hidden><section class="cl-module" aria-label="Datos de mercado"><h3>Datos de mercado</h3><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura 24 h</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div><div><span>Cierre diario</span><strong id="clDailyClose">—</strong><small id="clDailyCloseDate" role="status"></small></div></div></section>
 <details id="clPatternsPanel" class="cl-module cl-tool-panel"><summary>🧩 Patrones detectados</summary><div id="clPatternsReadout"><p id="clPatternPlaceholder">Esperando patrones…</p></div></details>
 <details id="clMercadoProHost" class="cl-module cl-tool-panel"><summary>📊 Análisis de mercado</summary><div id="clMercadoProStatus">Cargando mercado…</div></details>
