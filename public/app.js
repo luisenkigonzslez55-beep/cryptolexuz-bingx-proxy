@@ -951,7 +951,7 @@
     const style=()=>{const day=document.documentElement.dataset.clAppearance==='light';return {layout:{background:{color:day?'#f8f9fe':'#0e111b'},textColor:day?'#20243a':'#c7cce0'},grid:{vertLines:{color:day?'#e4e7f0':'#1b2031'},horzLines:{color:day?'#e4e7f0':'#1b2031'}}};};
     function makeChart(){
       if(graph)return;
-      graph=LightweightCharts.createChart(host,{...style(),width:host.clientWidth,height:host.clientHeight,timeScale:{timeVisible:true,secondsVisible:false},localization:{locale:'es-MX',timeFormatter:chartTime}});
+      graph=LightweightCharts.createChart(host,{...style(),width:host.clientWidth,height:host.clientHeight,handleScroll:{vertTouchDrag:false,horzTouchDrag:true},timeScale:{timeVisible:true,secondsVisible:false},localization:{locale:'es-MX',timeFormatter:chartTime}});
       candles=graph.addCandlestickSeries({upColor:'#099e74',downColor:'#eb546a',borderVisible:false,wickUpColor:'#099e74',wickDownColor:'#eb546a'});
       new ResizeObserver(()=>{if(host.clientWidth)graph.resize(host.clientWidth,host.clientHeight);}).observe(host);
     }
