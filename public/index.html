@@ -19,6 +19,14 @@
 <script src="pane-preview-context.js?v=20261215.panel1"></script>
 <script>
   try { if(CLPanelPrefs.getItem("cryptolexuz-appearance-v1")==="light") document.documentElement.dataset.clAppearance="light"; } catch (_) {}
+  const clGalaxyMotionKey="cryptolexuz-galaxy-motion-v1";
+  function clSetGalaxyMotion(enabled,save=false){
+    document.documentElement.toggleAttribute("data-cl-galaxy-still",!enabled);
+    if(save)try{CLPanelPrefs.setItem(clGalaxyMotionKey,enabled?"on":"off");}catch(_){}
+  }
+  try{clSetGalaxyMotion(CLPanelPrefs.getItem(clGalaxyMotionKey)!=="off");}catch(_){}
+  window.addEventListener("storage",event=>{if(event.key===clGalaxyMotionKey)clSetGalaxyMotion(event.newValue!=="off");});
+
   // Restore the saved panel before the first paint of the page.
   try {
     const screen = JSON.parse(CLPanelSession.getItem("cryptolexuz-nav-v38") || "null")?.screen;
@@ -522,6 +530,7 @@ html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSectio
 html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSection:has([data-chart-view="graph"].active)>#clGraphNebula{display:block;position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
 #clGraphNebula::before{content:"";position:absolute;inset:-7%;background:#050716 linear-gradient(rgba(0,0,0,.64),rgba(0,0,0,.64)) center / cover no-repeat;background-image:linear-gradient(rgba(0,0,0,.64),rgba(0,0,0,.64)),url("universo.jpg");transform:translate3d(0,0,0) scale(1);animation:clGalaxyDrift 84s ease-in-out infinite alternate}
 @keyframes clGalaxyDrift{0%{transform:translate3d(-2%,-1%,0) scale(1)}50%{transform:translate3d(1%,2%,0) scale(1.025)}100%{transform:translate3d(3%,-2%,0) scale(1.065)}}
+html[data-cl-galaxy-still] #clGraphNebula::before{animation:none!important;transform:none}
 @media(prefers-reduced-motion:reduce){#clGraphNebula::before{animation:none!important;transform:none}}
 </style>
 <link rel="stylesheet" href="appearance.css?v=20261219.menus1">
@@ -1079,7 +1088,7 @@ if(explanation&&voice){
   target.append(el("p",explanation(name)),voice(()=>explanation(name),"Escuchar "+name));
 }
 if(target===content)target.append(button("Guardar",closeSettings,"cl-settings-save"));}
-function settingsOther(){const names={drawing:"Herramientas de dibujo",interface:"Interfaz",guide:"Guía de velas japonesas"};content.append(el("h2",names[settingsPage]||"Configuración"));if(settingsPage==="drawing"){content.append(button("Cajas de rangos",()=>{closeSettings();document.querySelector("[data-chart-view=graph]")?.click();const trigger=$("clRangeBoxesIndicator");if(trigger?.getAttribute("aria-expanded")!=="true")trigger?.click();trigger?.focus();}));}else content.append(el("p",settingsPage==="interface"?"La interfaz conserva el fondo oscuro y los colores de velas verde y rojo.":"Guía de velas japonesas pendiente de completar."));content.append(button("Volver",()=>openSettings("main"),"cl-settings-save"));}
+function settingsOther(){const names={drawing:"Herramientas de dibujo",interface:"Interfaz",guide:"Guía de velas japonesas"};content.append(el("h2",names[settingsPage]||"Configuración"));if(settingsPage==="interface")content.append(checkbox("Movimiento de galaxia",!document.documentElement.hasAttribute("data-cl-galaxy-still"),value=>clSetGalaxyMotion(value,true)));if(settingsPage==="drawing"){content.append(button("Cajas de rangos",()=>{closeSettings();document.querySelector("[data-chart-view=graph]")?.click();const trigger=$("clRangeBoxesIndicator");if(trigger?.getAttribute("aria-expanded")!=="true")trigger?.click();trigger?.focus();}));}else content.append(el("p",settingsPage==="interface"?"La interfaz conserva el fondo oscuro y los colores de velas verde y rojo.":"Guía de velas japonesas pendiente de completar."));content.append(button("Volver",()=>openSettings("main"),"cl-settings-save"));}
 $("clChartSettings")?.addEventListener("click",()=>openSettings("main"));$("clSettingsClose")?.addEventListener("click",closeSettings);$("clSettingsBack")?.addEventListener("click",()=>{if(backToIndicatorList){backToIndicatorList();return;}openSettings(["edit","fibonacci"].includes(settingsPage)?"indicators":"main");});overlay?.addEventListener("click",e=>{if(e.target===overlay)closeSettings();});
 overlay?.addEventListener("keydown",event=>{if(event.key!=="Tab")return;const focusable=qa('#clSettingsOverlay button:not([disabled]):not([hidden]),#clSettingsOverlay input:not([disabled]):not([hidden]),#clSettingsOverlay select:not([disabled]):not([hidden])').filter(x=>x.getClientRects().length);if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
 window.addEventListener("cryptolexuz:indicator-state-updated",event=>{
