@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "CRYPTOLEXUZ",
+  "short_name": "CRYPTOLEXUZ",
+  "description": "Gráficas, indicadores y herramientas para aprender y analizar el mercado.",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#050716",
+  "theme_color": "#050716",
+  "icons": [
+    {
+      "src": "/cl-app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/cl-app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
