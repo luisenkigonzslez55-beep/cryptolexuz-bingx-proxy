@@ -56,7 +56,10 @@ test('touch + instantly creates an editable and removable risk box',()=>{
  grip.events.pointermove(event(244));grip.events.pointerup(event(242));
  assert.equal(grip.capture,undefined);
  assert.equal(writes.length,0);assert.equal(plus.hidden,false);assert.equal(canvas.capture,undefined);plus.events.click();
- assert.equal(grip.hidden,true);assert.equal(currentMode,0);
+ assert.equal(grip.hidden,true);assert.equal(currentMode,2);
+ normalChart.events.pointermove({pointerType:"mouse"});assert.equal(currentMode,2);
+ time+=1000;
+ normalChart.events.pointermove({pointerType:"mouse"});assert.equal(currentMode,0);
  assert.equal(plus.hidden,true);
  let box=writes.at(-1).at(-1);
  assert.deepEqual([box.type,box.a.price,box.b.price,box.stop.price],['risk',100,102,99]);
