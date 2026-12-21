@@ -61,6 +61,7 @@
   let drawings = readDrawings();
   let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, aimBadge, aimPrice, aimPercent, pendingAim=null, directAim=null, directTouch=null, directTimer=0, directGrip, gripId=null, gripStart=null, managedCrosshair=null, riskControls, riskText, riskId=null, riskBoxDrag=null;
   const riskGrips={};
+  let touchCursor=window.matchMedia?.("(pointer: coarse)")?.matches===true,lastTouchInput=-Infinity;
 
   function readDrawings() {
     try {
@@ -342,10 +343,11 @@
     if (!nextChart || !nextCandle) return;
     const changed = chart !== nextChart;
     if (chart && changed) {
-      restoreChartCursor();
+      restoreChartCursor(true);
       try { chart.timeScale().unsubscribeVisibleLogicalRangeChange(onChartRange); } catch {}
     }
     chart = nextChart; candle = nextCandle;
+    if(touchCursor)hideChartCursor();
     rows = api.getRows?.() || api.getCandles?.() || [];
     if (changed) try { chart.timeScale().subscribeVisibleLogicalRangeChange(onChartRange); } catch {}
     lastSelection = scopeKey();
@@ -652,8 +654,8 @@
     chart.clearCrosshairPosition?.();
     chart.applyOptions({crosshair:{mode:window.LightweightCharts?.CrosshairMode?.Hidden??2}});
   }
-  function restoreChartCursor(){
-    if(!managedCrosshair||directAim||placementId!==null||pendingAim)return;
+  function restoreChartCursor(force=false){
+    if(!managedCrosshair||(!force&&(touchCursor||directAim||placementId!==null||pendingAim)))return;
     const saved=managedCrosshair;managedCrosshair=null;
     saved.chart.clearCrosshairPosition?.();
     saved.chart.applyOptions({crosshair:{mode:saved.mode}});
@@ -709,7 +711,16 @@
   function bindDirectAim(host){
     if(!host)return;
     const passive={capture:true,passive:true};
+    function noteInput(event){
+      if(event.pointerType==="touch"||event.pointerType==="pen"){
+        touchCursor=true;lastTouchInput=performance.now();hideChartCursor();
+      }else if(event.pointerType==="mouse"&&touchCursor&&performance.now()-lastTouchInput>900){
+        touchCursor=false;clearDirectAim();restoreChartCursor();
+      }
+    }
+    host.addEventListener("pointermove",noteInput,passive);
     host.addEventListener("pointerdown",event=>{
+      noteInput(event);
       if(drawingMode||event.pointerType!=="touch")return;
       clearDirectAim();
       if(event.isPrimary===false){directTouch=null;return;}
@@ -821,7 +832,7 @@
     if(event.pointerType==="touch"||event.pointerType==="pen"){
       hideAim();
       placementId=event.pointerId;
-      hideChartCursor();
+      touchCursor=true;lastTouchInput=performance.now();hideChartCursor();
       pointer=aim(p.x,p.y,paneWidth(),canvas.clientHeight,true);
       try{canvas.setPointerCapture(event.pointerId);}catch{}
       redraw();return;
