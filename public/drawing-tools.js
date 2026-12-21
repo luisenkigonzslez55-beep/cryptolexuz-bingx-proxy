@@ -4,6 +4,17 @@
 */
 "use strict";
 (() => {
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  function aim(x,y,width,height,touch) {
+    return {x:clamp(x,0,width),y:clamp(y-(touch?42:0),0,height)};
+  }
+  function riskReward(entry,target,stop) {
+    if (![entry,target,stop].every(p=>Number.isFinite(p)&&p>0))return null;
+    const move=target-entry, adverse=stop-entry;
+    if(!move||!adverse||Math.sign(move)===Math.sign(adverse))return null;
+    return {side:move>0?'Long':'Short',reward:Math.abs(move/entry)*100,risk:Math.abs(adverse/entry)*100};
+  }
+  if(typeof module==='object'&&module.exports){module.exports={aim,riskReward};return;}
   if (window.__CL_DRAWING_TOOLS_V6__) return;
   window.__CL_DRAWING_TOOLS_V6__ = true;
 
@@ -21,10 +32,10 @@
   };
 
   let chart = null, candle = null, rows = [], canvas = null, ctx = null;
-  let active = false, drawingMode = false, tool = "select", selectedId = null, draft = null, pointer = null, editDrag = null;
+  let active = false, drawingMode = false, tool = "select", selectedId = null, draft = null, pointer = null, editDrag = null, placementId = null;
   let observer = null, frame = 0, lastSelection = "";
   let drawings = readDrawings();
-  let toolbar, pencil, priceInput, priceStatus, deleteButton;
+  let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, pendingAim=null;
 
   function readDrawings() {
     try {
@@ -59,6 +70,8 @@
       ".cl-draw-status{flex:1 1 100%;margin:0;color:#c6cce0;font:12px/1.4 system-ui}",
       "#clDrawingCanvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:18;pointer-events:none;touch-action:none}",
       "#priceChartArea.cl-drawing-active #clDrawingCanvas{pointer-events:auto;cursor:default}",
+      "#clDrawAimPlus[hidden]{display:none!important}",
+      "#clDrawAimPlus{position:absolute;z-index:19;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;border:1px solid #fff;background:#181628;color:#fff;font:700 23px system-ui;touch-action:manipulation;line-height:1}",
       "@media(max-width:430px){.cl-draw-toolbar{gap:5px;padding:7px}.cl-draw-toolbar button{min-height:36px;padding:6px 8px;font-size:11px}.cl-draw-price{flex-basis:100%}}"
     ].join("\n");
     document.head.append(style);
@@ -73,12 +86,13 @@
   }
   function chooseTool(name, buttonEl) {
     if (draft && name !== "select" && name !== draft.tool) draft = null;
+    releasePlacement();hideAim();
     tool = name;
     pointer = null;
     drawingMode = name !== "select";
     $("priceChartArea")?.classList.toggle("cl-drawing-active", drawingMode);
     toolbar.querySelectorAll("[data-draw-tool]").forEach(el => el.classList.toggle("active", el === buttonEl));
-    if (priceStatus) priceStatus.textContent = name === "select" ? (draft ? "Desliza la gráfica; el punto inicial queda guardado. Luego vuelve a tocar la herramienta y marca el final." : "Desliza la gráfica para moverla y usa dos dedos para el zoom.") : name === "erase" ? "Toca la línea o el rectángulo que quieras borrar." : name === "edit" ? "Arrastra dentro de un dibujo para moverlo; arrastra una esquina para cambiar su tamaño." : name === "horizontal" ? "Toca una vez la gráfica para poner la línea horizontal. Después podrás mover la gráfica." : draft&&draft.tool===name ? "Inicio guardado. Toca ahora el punto final." : "Toca el punto inicial. Luego podrás mover la gráfica y volver a tocar esta herramienta para marcar el punto final.";
+    if (priceStatus) priceStatus.textContent = name === "select" ? (draft ? "Desliza la gráfica; el punto inicial queda guardado. Luego vuelve a tocar la herramienta y marca el final." : "Desliza la gráfica para moverla y usa dos dedos para el zoom.") : name === "erase" ? "Toca la línea o el rectángulo que quieras borrar." : name === "risk" ? "Arrastra la mira y suelta en la entrada." : name === "edit" ? "Arrastra dentro de un dibujo para moverlo; arrastra una esquina para cambiar su tamaño." : name === "horizontal" ? "Toca una vez la gráfica para poner la línea horizontal. Después podrás mover la gráfica." : draft&&draft.tool===name ? "Inicio guardado. Toca ahora el punto final." : "Toca el punto inicial. Luego podrás mover la gráfica y volver a tocar esta herramienta para marcar el punto final.";
     redraw();
   }
   function buildUI() {
@@ -101,6 +115,7 @@
       ["trend", "／", "Tendencia"],
       ["ray", "↗", "Rayo"],
       ["horizontal", "━", "Horizontal"],
+      ["risk", "▤", "Riesgo/beneficio"],
       ["vertical", "┃", "Vertical"],
       ["rect", "▱", "Rectángulo"],
       ["edit", "✥", "Ajustar"],
@@ -144,13 +159,22 @@
     const area = $("priceChartArea");
     if (area) {
       area.style.position = "relative";
-      area.append(canvas);
+      aimButton=button("+","Confirmar punto",()=>{
+        if(!pendingAim||tool!=="risk"||!drawingMode)return;
+        const p=pendingAim;
+        hideAim();pointer=null;place(p);redraw();
+      });
+      aimButton.id="clDrawAimPlus";aimButton.hidden=true;
+      area.append(canvas,aimButton);
       ctx = canvas.getContext("2d");
     }
     canvas?.addEventListener("pointerdown", onPointerDown);
     canvas?.addEventListener("pointermove", onPointerMove);
     canvas?.addEventListener("pointerup", onPointerUp);
     canvas?.addEventListener("pointercancel", onPointerCancel);
+    canvas?.addEventListener("lostpointercapture", onPointerCancel);
+    window.addEventListener("blur",()=>{if(placementId!==null)cancelPlacement();});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&drawingMode&&(placementId!==null||tool==="risk"))cancelPlacement();});
     if (window.ResizeObserver && area) {
       observer = new ResizeObserver(redraw);
       observer.observe(area);
@@ -167,7 +191,7 @@
     $("priceChartArea")?.classList.toggle("cl-drawing-active", drawingMode);
     pencil.classList.toggle("cl-draw-open", active);
     pencil.setAttribute("aria-expanded", String(active));
-    if (!active) { draft = null; pointer = null; }
+    if (!active) { releasePlacement(); hideAim(); draft = null; pointer = null; }
     redraw();
   }
 
@@ -234,7 +258,7 @@
     const d = event?.detail || {};
     rows = Array.isArray(d.rows) ? d.rows : Array.isArray(d.candles) ? d.candles : $rows();
     const next = scopeKey();
-    if (next !== lastSelection) { selectedId = null; lastSelection = next; updateDeleteButton(); }
+    if (next !== lastSelection) { if(draft||pendingAim||placementId!==null)cancelPlacement(); selectedId = null; lastSelection = next; updateDeleteButton(); }
     if (d.chart && d.candle) attach({chart:d.chart,candle:d.candle,getRows:()=>rows});
     redraw();
   }
@@ -292,8 +316,52 @@
     ctx.lineWidth = selected ? 2.2 : 1.5; ctx.setLineDash(dashed ? [5,5] : []);
     ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); ctx.restore();
   }
+  function riskGeometry(entry,target,stop) {
+    const a=pointCoords(entry), b=pointCoords(target), c=pointCoords(stop);
+    if(!a||![a.x,a.y].every(Number.isFinite)) return null;
+    const width=paneWidth();
+    const end=b&&Number.isFinite(b.x)?b.x:a.x;
+    const stopX=c&&Number.isFinite(c.x)?c.x:a.x;
+    const lo=Math.min(a.x,end,stopX),hi=Math.max(a.x,end,stopX);
+    const grow=Math.max(0,152-(hi-lo));
+    const left=hi+grow<=width?lo:lo-grow;
+    return {a,b,c,left,right:left+(hi-lo)+grow};
+  }
+  function renderRisk(entry,target,stop,preview=false) {
+    const g=riskGeometry(entry,target,stop);
+    if(!g)return;
+    const {a,b,c,left,right}=g, width=paneWidth(), height=canvas.clientHeight;
+    const levels=riskReward(entry?.price,target?.price,stop?.price);
+    const x1=Math.max(0,left),x2=Math.min(width,right);
+    if(x1>=x2)return;
+    ctx.save();ctx.font="600 11px system-ui";ctx.textBaseline="middle";
+    const pct=n=>(n>0&&n<.01?"<0.01":n.toFixed(2))+" %";
+    function band(v,color,fill,label){
+      if(!Number.isFinite(v))return;
+      const top=Math.min(a.y,v), bottom=Math.max(a.y,v);
+      ctx.fillStyle=fill;ctx.fillRect(x1,top,x2-x1,bottom-top);
+      ctx.strokeStyle=color;ctx.lineWidth=1;ctx.strokeRect(x1,top,x2-x1,bottom-top);
+      ctx.fillStyle=color;
+      const labelY=bottom-top>=30?(top+bottom)/2:v+(v<a.y?-8:8);
+      ctx.fillText(label,x1+5,clamp(labelY,7,height-7),Math.max(0,x2-x1-10));
+    }
+    if(b&&target.price!==entry.price) {
+      const n=levels?.reward??Math.abs((target.price-entry.price)/entry.price)*100;
+      band(b.y,"#41e4a5","rgba(30,191,125,.20)",(target.price>entry.price?"Objetivo ↑ ":"Objetivo ↓ ")+pct(n));
+    }
+    if(c&&levels)
+      band(c.y,"#ff7386","rgba(237,70,98,.20)",(stop.price>entry.price?"Stop ↑ ":"Stop ↓ ")+pct(levels.risk));
+    if(preview&&!levels){
+      if(!b)band(a.y-27,"#41e4a5","rgba(30,191,125,.13)","Marca el objetivo");
+      band(a.y+(b&&b.y>a.y?-27:27),"#ff7386","rgba(237,70,98,.13)","Marca el stop");
+    }
+    ctx.strokeStyle="#c2c7d8";ctx.beginPath();ctx.moveTo(x1,a.y);ctx.lineTo(x2,a.y);ctx.stroke();
+    ctx.fillStyle="#e5e8f4";if(!preview||!target)ctx.fillText(levels?levels.side+" · Entrada":"Entrada",x1+5,clamp(a.y-8,7,height-7),Math.max(0,x2-x1-10));
+    ctx.restore();
+  }
   function drawItem(item) {
     const selected = item.id === selectedId, width = paneWidth(), height = canvas.clientHeight;
+    if(item.type==="risk"){renderRisk(item.a,item.b,item.stop);return;}
     const c = coords(item); if (!c) return;
     if (item.type === "horizontal" && Number.isFinite(c.y)) {
       strokeLine({x:0,y:c.y},{x:width,y:c.y},selected,true);
@@ -323,7 +391,21 @@
     strokeLine(c.a,c.b,selected,false);
   }
   function drawPreview() {
-    if (!drawingMode || !draft || !pointer || !ctx) return;
+    if (!drawingMode || !pointer || !ctx) return;
+    if(placementId!==null||pendingAim){
+      const pt=pointAt(pointer.x,pointer.y),cursor=pointCoords(pt);
+      if(cursor&&[cursor.x,cursor.y].every(Number.isFinite)){
+        strokeLine({x:0,y:cursor.y},{x:paneWidth(),y:cursor.y},false,true);
+        strokeLine({x:cursor.x,y:0},{x:cursor.x,y:canvas.clientHeight},false,true);
+        ctx.save();ctx.fillStyle="#142030";ctx.strokeStyle="#fff";ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.arc(cursor.x,cursor.y,4,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+      }
+    }
+    if(!draft)return;
+    if(tool==="risk"){
+      const end=pointAt(pointer.x,pointer.y);
+      renderRisk(draft.point,draft.target||end,draft.target?end:null,true);return;
+    }
     const end=pointAt(pointer.x,pointer.y); if (!end) return;
     const start=pointCoords(draft.point); if (!start) return;
     if (tool === "horizontal") strokeLine({x:0,y:start.y},{x:paneWidth(),y:start.y},false,true);
@@ -341,6 +423,7 @@
       resizeCanvas(); ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
       ctx.save();ctx.beginPath();ctx.rect(0,0,paneWidth(),canvas.clientHeight);ctx.clip();
       for(const item of visibleDrawings())drawItem(item);
+      if(draft?.tool==="risk"&&!pointer)renderRisk(draft.point,draft.target,null,true);
       drawPreview();ctx.restore();updateDeleteButton();
     });
   }
@@ -355,6 +438,11 @@
   function hitTest(p) {
     const list=visibleDrawings().slice().reverse();
     for(const item of list){
+      if(item.type==="risk"){
+        const g=riskGeometry(item.a,item.b,item.stop);
+        if(g?.b&&g?.c&&p.x>=g.left-6&&p.x<=g.right+6&&p.y>=Math.min(g.a.y,g.b.y,g.c.y)-6&&p.y<=Math.max(g.a.y,g.b.y,g.c.y)+6)return item;
+        continue;
+      }
       const c=coords(item); if(!c)continue;
       if(item.type==="horizontal"&&Math.abs(p.y-c.y)<10)return item;
       if(item.type==="vertical"&&Math.abs(p.x-c.x)<10)return item;
@@ -366,6 +454,7 @@
   function onPointerDown(event) {
     if(!drawingMode||!chart||!candle)return;
     event.preventDefault(); event.stopPropagation();
+    if(event.isPrimary===false||event.button!==0||placementId!==null)return;
     const p=pointerXY(event); pointer=p;
     if(p.x<0||p.x>paneWidth()||p.y<0||p.y>canvas.clientHeight)return;
     if(tool==="erase"){
@@ -375,6 +464,7 @@
     }
     if(tool==="edit"){
       const item=hitTest(p); if(!item){priceStatus.textContent="Toca un dibujo existente para seleccionarlo y ajustarlo.";return;}
+      if(item.type==="risk"){priceStatus.textContent="Para cambiar los niveles, borra este recuadro y marca uno nuevo.";return;}
       selectedId=item.id;
       const c=coords(item),start=pointAt(p.x,p.y);
       let mode="move";
@@ -388,7 +478,35 @@
       updateDeleteButton();redraw();return;
     }
     if(tool==="select") {selectedId=hitTest(p)?.id||null; updateDeleteButton(); redraw(); return;}
-    const first=pointAt(p.x,p.y); if(!first)return;
+    if(event.pointerType==="touch"||event.pointerType==="pen"){
+      hideAim();
+      placementId=event.pointerId;
+      pointer=aim(p.x,p.y,paneWidth(),canvas.clientHeight,true);
+      try{canvas.setPointerCapture(event.pointerId);}catch{}
+      redraw();return;
+    }
+    if(tool==="risk"){showAim(p);redraw();return;}
+    place(p);
+  }
+  function place(p){
+    const first=pointAt(p.x,p.y); if(!first)return false;
+    if(tool==="risk"){
+      if(!draft||draft.tool!=="risk"){
+        draft={tool:"risk",point:first};
+        priceStatus.textContent="Entrada "+formatPrice(first.price)+". Ahora marca el objetivo.";
+      } else if(!draft.target){
+        if(first.price===draft.point.price){priceStatus.textContent="Marca un objetivo distinto de la entrada.";return false;}
+        draft.target=first;
+        priceStatus.textContent="Objetivo guardado. Ahora marca el stop del otro lado de la entrada.";
+      } else {
+        const levels=riskReward(draft.point.price,draft.target.price,first.price);
+        if(!levels){priceStatus.textContent="El stop va del lado contrario al objetivo. Marca otro precio.";return false;}
+        const item={id:makeId(),scope:scopeKey(),type:"risk",a:draft.point,b:draft.target,stop:first};
+        drawings.push(item);selectedId=item.id;
+        finishPlace(levels.side+": entrada, objetivo y stop marcados. Ya puedes mover la gráfica.");
+      }
+      redraw();return true;
+    }
     if(tool==="horizontal") {const item={id:makeId(),scope:scopeKey(),type:"horizontal",price:first.price};drawings.push(item);selectedId=item.id;finishPlace("Línea horizontal colocada en "+formatPrice(first.price)+". Ya puedes mover la gráfica.");return;}
     if(tool==="vertical") {const item={id:makeId(),scope:scopeKey(),type:"vertical",time:first.time};drawings.push(item);selectedId=item.id;finishPlace("Línea vertical colocada en la vela seleccionada. Ya puedes mover la gráfica.");return;}
     if(tool==="rect"||tool==="trend"||tool==="ray"){
@@ -403,7 +521,14 @@
   }
   function onPointerMove(event) {
     if(!drawingMode)return;
-    const p=pointerXY(event); pointer=p;
+    const p=pointerXY(event);
+    if(placementId!==null){
+      if(placementId!==event.pointerId)return;
+      event.preventDefault();event.stopPropagation();
+      pointer=aim(p.x,p.y,paneWidth(),canvas.clientHeight,true);redraw();return;
+    }
+    if((event.pointerType==="touch"&&!editDrag)||(tool==="risk"&&pendingAim))return;
+    pointer=p;
     if(editDrag&&editDrag.pointerId===event.pointerId){event.preventDefault();event.stopPropagation();p.x=Math.max(0,Math.min(paneWidth(),p.x));p.y=Math.max(0,Math.min(canvas.clientHeight,p.y));updateEdit(p);}
     redraw();
   }
@@ -427,22 +552,51 @@
     item.a={time:original.a.time+dt,price:original.a.price+dp};
     item.b={time:original.b.time+dt,price:original.b.price+dp};
   }
+  function releasePlacement(){
+    const id=placementId;placementId=null;pointer=null;
+    if(id!==null)try{if(canvas?.hasPointerCapture(id))canvas.releasePointerCapture(id);}catch{}
+  }
+  function hideAim(){pendingAim=null;if(aimButton)aimButton.hidden=true;}
+  function showAim(p){
+    const q=pointCoords(pointAt(p.x,p.y));
+    if(!q||![q.x,q.y].every(Number.isFinite))return;
+    pendingAim=p;pointer=p;
+    const stage=!draft?"entrada":draft.target?"stop":"objetivo";
+    aimButton.setAttribute("aria-label","Confirmar "+stage);
+    aimButton.title="Confirmar "+stage;
+    const width=paneWidth(), beside=q.x+30<width-17?q.x+30:q.x-30;
+    aimButton.style.left=clamp(beside,17,width-17)+"px";
+    aimButton.style.top=clamp(q.y,17,canvas.clientHeight-17)+"px";
+    aimButton.hidden=false;
+    priceStatus.textContent="Pulsa + para confirmar "+stage+", o arrastra para ajustar.";
+  }
+  function cancelPlacement(){
+    releasePlacement();draft=null;
+    chooseTool("select",toolbar.querySelector('[data-draw-tool="select"]'));
+    priceStatus.textContent="Marcado cancelado. Ya puedes mover la gráfica.";
+  }
   function onPointerUp(event){
+    if(placementId===event.pointerId){
+      event.preventDefault();event.stopPropagation();
+      const raw=pointerXY(event),p=aim(raw.x,raw.y,paneWidth(),canvas.clientHeight,true);
+      releasePlacement();if(tool==="risk")showAim(p);else place(p);redraw();return;
+    }
     if(!editDrag||editDrag.pointerId!==event.pointerId)return;
     event.preventDefault();event.stopPropagation();
     editDrag=null;drawingMode=false;$("priceChartArea")?.classList.remove("cl-drawing-active");
     saveDrawings();priceStatus.textContent="Dibujo ajustado. Ya puedes mover la gráfica.";redraw();
   }
-  function onPointerCancel(){
-    if(editDrag){const item=drawings.find(drawing=>drawing.id===editDrag.id);if(item)Object.assign(item,editDrag.original);editDrag=null;}
+  function onPointerCancel(event){
+    if(placementId===event.pointerId){cancelPlacement();return;}
+    if(editDrag?.pointerId===event.pointerId){const item=drawings.find(drawing=>drawing.id===editDrag.id);if(item)Object.assign(item,editDrag.original);editDrag=null;drawingMode=false;pointer=null;$("priceChartArea")?.classList.remove("cl-drawing-active");}
     redraw();
   }
-  function finishPlace(message){draft=null;drawingMode=false;$("priceChartArea")?.classList.remove("cl-drawing-active");saveDrawings();priceStatus.textContent=message;updateDeleteButton();redraw();}
+  function finishPlace(message){releasePlacement();hideAim();draft=null;drawingMode=false;$("priceChartArea")?.classList.remove("cl-drawing-active");saveDrawings();priceStatus.textContent=message;updateDeleteButton();redraw();}
 
   function init() {
     buildUI();
-    for(const id of ["symbol","interval","exchange","market"])$(id)?.addEventListener("change",()=>{selectedId=null;rows=$rows();lastSelection=scopeKey();redraw();});
-    window.addEventListener("cryptolexuz:screen-change",()=>redraw());
+    for(const id of ["symbol","interval","exchange","market"])$(id)?.addEventListener("change",()=>{if(draft||pendingAim||placementId!==null)cancelPlacement();selectedId=null;rows=$rows();lastSelection=scopeKey();redraw();});
+    window.addEventListener("cryptolexuz:screen-change",e=>{if(e.detail?.screen!=="charts"&&(draft||pendingAim||placementId!==null))cancelPlacement();redraw();});
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true}); else init();
   window.CryptolexuzDrawings={version:"6",redraw,open:()=>{if(!active)toggleMenu();},close:()=>{if(active)toggleMenu();},getDrawings:()=>visibleDrawings().map(item=>({...item}))};
