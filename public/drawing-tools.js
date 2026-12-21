@@ -14,10 +14,14 @@
     if(!move||!adverse||Math.sign(move)===Math.sign(adverse))return null;
     return {side:move>0?'Long':'Short',reward:Math.abs(move/entry)*100,risk:Math.abs(adverse/entry)*100};
   }
+  function sampleRisk(entry,side="Long"){
+    const dir=side==="Short"?-1:1;
+    return {a:{...entry},b:{...entry,price:entry.price*(1+.02*dir)},stop:{...entry,price:entry.price*(1-.01*dir)}};
+  }
   function percentChange(start,end){
     return [start,end].every(p=>Number.isFinite(p)&&p>0)?(end-start)*100/start:null;
   }
-  if(typeof module==='object'&&module.exports){module.exports={aim,riskReward,percentChange};return;}
+  if(typeof module==='object'&&module.exports){module.exports={aim,riskReward,percentChange,sampleRisk};return;}
   if (window.__CL_DRAWING_TOOLS_V6__) return;
   window.__CL_DRAWING_TOOLS_V6__ = true;
 
@@ -38,7 +42,7 @@
   let active = false, drawingMode = false, tool = "select", selectedId = null, draft = null, pointer = null, editDrag = null, placementId = null;
   let observer = null, frame = 0, lastSelection = "";
   let drawings = readDrawings();
-  let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, aimBadge, aimPrice, aimPercent, pendingAim=null, directAim=null, directTouch=null, directTimer=0, directGrip, gripId=null, gripStart=null, managedCrosshair=null;
+  let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, aimBadge, aimPrice, aimPercent, pendingAim=null, directAim=null, directTouch=null, directTimer=0, directGrip, gripId=null, gripStart=null, managedCrosshair=null, riskControls, riskText, riskSideButton, riskId=null;
 
   function readDrawings() {
     try {
@@ -70,6 +74,9 @@
       ".cl-draw-toolbar button:disabled{opacity:.4}",
       ".cl-draw-price{display:flex;align-items:center;gap:6px;flex:1 1 260px;min-width:230px}",
       ".cl-draw-price input{width:100%;min-width:100px;height:38px;padding:0 9px;border:1px solid #525c73;border-radius:8px;background:#080b12;color:#fff;font-size:13px}",
+      ".cl-risk-controls[hidden]{display:none!important}",
+      ".cl-risk-controls{width:100%;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 0;color:#edf0f8}",
+      ".cl-risk-controls output{font:600 12px system-ui;margin-right:4px}",
       ".cl-draw-status{flex:1 1 100%;margin:0;color:#c6cce0;font:12px/1.4 system-ui}",
       "#clDrawingCanvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:18;pointer-events:none;touch-action:none}",
       "#priceChartArea.cl-drawing-active #clDrawingCanvas{pointer-events:auto;cursor:default}",
@@ -151,6 +158,14 @@
     deleteButton = button("▤ Borrar", "Borrar el dibujo seleccionado", deleteSelected);
     deleteButton.disabled = true;
     toolbar.append(deleteButton);
+    riskControls=document.createElement("div");riskControls.className="cl-risk-controls";riskControls.hidden=true;
+    riskText=document.createElement("output");riskText.setAttribute("aria-live","polite");
+    riskSideButton=button("Invertir dirección","Cambiar entre Long y Short",flipRisk);
+    riskControls.append(riskText,riskSideButton,
+      button("Objetivo","Ajustar precio objetivo",()=>beginRiskEdit("riskTarget")),
+      button("Stop","Ajustar precio del stop",()=>beginRiskEdit("riskStop")),
+      button("× Quitar recuadro","Quitar este recuadro",removeRisk));
+    toolbar.append(riskControls);
 
     priceStatus = document.createElement("p");
     priceStatus.className = "cl-draw-status";
@@ -174,12 +189,9 @@
           const point=directAim.point;
           clearDirectAim();
           if(!active)toggleMenu();
-          chooseTool("risk",toolbar.querySelector('[data-draw-tool="risk"]'));
-          draft={tool:"risk",point};
-          priceStatus.textContent="Entrada "+formatPrice(point.price)+". Ahora marca el objetivo.";
-          redraw();return;
+          createRisk(point);return;
         }
-        if(!pendingAim||!["risk","measure"].includes(tool)||!drawingMode)return;
+        if(!pendingAim||!["risk","riskTarget","riskStop","measure"].includes(tool)||!drawingMode)return;
         const p=pendingAim;
         hideAim();pointer=null;place(p);redraw();
       });
@@ -203,7 +215,7 @@
     canvas?.addEventListener("pointercancel", onPointerCancel);
     canvas?.addEventListener("lostpointercapture", onPointerCancel);
     window.addEventListener("blur",()=>{if(placementId!==null)cancelPlacement();});
-    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&drawingMode&&(placementId!==null||pendingAim||["risk","measure"].includes(tool)))cancelPlacement();});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&drawingMode&&(placementId!==null||pendingAim||["risk","riskTarget","riskStop","measure"].includes(tool)))cancelPlacement();});
     if (window.ResizeObserver && area) {
       observer = new ResizeObserver(redraw);
       observer.observe(area);
@@ -227,6 +239,43 @@
 
   function updateDeleteButton() {
     if (deleteButton) deleteButton.disabled = !visibleDrawings().length;
+    syncRiskControls();
+  }
+  function currentRisk(){
+    const list=visibleDrawings();
+    return list.find(x=>x.id===riskId&&x.type==="risk")||list.findLast(x=>x.type==="risk")||null;
+  }
+  function syncRiskControls(){
+    if(!riskControls)return;
+    const item=currentRisk();
+    const calc=item&&riskReward(item.a.price,item.b.price,item.stop.price);
+    riskControls.hidden=!calc;
+    if(!calc)return;
+    riskText.textContent=calc.side+" · Objetivo "+calc.reward.toFixed(2)+"% · Stop "+calc.risk.toFixed(2)+"% · B/R "+(calc.reward/calc.risk).toFixed(2)+":1";
+    riskSideButton.textContent=calc.side==="Long"?"Cambiar a Short":"Cambiar a Long";
+  }
+  function createRisk(point){
+    const item={id:makeId(),scope:scopeKey(),type:"risk",...sampleRisk(point)};
+    drawings.push(item);selectedId=riskId=item.id;
+    finishPlace("Niveles de ejemplo: objetivo 2%, stop 1%. Puedes cambiarlos o quitar el recuadro.");
+  }
+  function removeRisk(){
+    const item=currentRisk();if(!item)return;
+    drawings=drawings.filter(x=>x.id!==item.id);
+    if(selectedId===item.id)selectedId=null;
+    riskId=null;chooseTool("select",toolbar.querySelector('[data-draw-tool="select"]'));
+    finishPlace("Recuadro quitado. No se modificó ninguna operación.");
+  }
+  function flipRisk(){
+    const item=currentRisk();if(!item)return;
+    const price=item.a.price,b=2*price-item.b.price,stop=2*price-item.stop.price;
+    if(!riskReward(price,b,stop)){priceStatus.textContent="Primero acerca los niveles a la entrada.";return;}
+    item.b.price=b;item.stop.price=stop;riskId=item.id;saveDrawings();syncRiskControls();redraw();
+  }
+  function beginRiskEdit(name){
+    const item=currentRisk();if(!item)return;
+    chooseTool(name,null);riskId=selectedId=item.id;
+    priceStatus.textContent="Mueve la mira y confirma el nuevo "+(name==="riskTarget"?"objetivo.":"stop.");
   }
   function deleteSelected() {
     const visible = visibleDrawings();
@@ -410,7 +459,13 @@
   }
   function drawItem(item) {
     const selected = item.id === selectedId, width = paneWidth(), height = canvas.clientHeight;
-    if(item.type==="risk"){renderRisk(item.a,item.b,item.stop);return;}
+    if(item.type==="risk"){
+      const pt=drawingMode&&pointer&&riskId===item.id&&["riskTarget","riskStop"].includes(tool)?pointAt(pointer.x,pointer.y):null;
+      const b=tool==="riskTarget"&&pt?pt:item.b,stop=tool==="riskStop"&&pt?pt:item.stop;
+      if(pt&&riskReward(item.a.price,b.price,stop.price))renderRisk(item.a,b,stop);
+      else renderRisk(item.a,item.b,item.stop);
+      return;
+    }
     if(item.type==="measure"){renderMeasure(item.a,item.b);return;}
     const c = coords(item); if (!c) return;
     if (item.type === "horizontal" && Number.isFinite(c.y)) {
@@ -651,7 +706,8 @@
     }
     if(tool==="edit"){
       const item=hitTest(p); if(!item){priceStatus.textContent="Toca un dibujo existente para seleccionarlo y ajustarlo.";return;}
-      if(item.type==="risk"||item.type==="measure"){priceStatus.textContent="Para cambiar los niveles, borra este recuadro y marca uno nuevo.";return;}
+      if(item.type==="risk"){riskId=selectedId=item.id;chooseTool("select",toolbar.querySelector('[data-draw-tool="select"]'));priceStatus.textContent="Usa Objetivo, Stop o Quitar recuadro.";return;}
+      if(item.type==="measure"){priceStatus.textContent="Para cambiar la medición, borra este recuadro y marca uno nuevo.";return;}
       selectedId=item.id;
       const c=coords(item),start=pointAt(p.x,p.y);
       let mode="move";
@@ -673,7 +729,7 @@
       try{canvas.setPointerCapture(event.pointerId);}catch{}
       redraw();return;
     }
-    if(["risk","measure"].includes(tool)){showAim(p);redraw();return;}
+    if(["risk","riskTarget","riskStop","measure"].includes(tool)){showAim(p);redraw();return;}
     place(p);
   }
   function place(p){
@@ -689,22 +745,16 @@
       }
       redraw();return true;
     }
-    if(tool==="risk"){
-      if(!draft||draft.tool!=="risk"){
-        draft={tool:"risk",point:first};
-        priceStatus.textContent="Entrada "+formatPrice(first.price)+". Ahora marca el objetivo.";
-      } else if(!draft.target){
-        if(first.price===draft.point.price){priceStatus.textContent="Marca un objetivo distinto de la entrada.";return false;}
-        draft.target=first;
-        priceStatus.textContent="Objetivo guardado. Ahora marca el stop del otro lado de la entrada.";
-      } else {
-        const levels=riskReward(draft.point.price,draft.target.price,first.price);
-        if(!levels){priceStatus.textContent="El stop va del lado contrario al objetivo. Marca otro precio.";return false;}
-        const item={id:makeId(),scope:scopeKey(),type:"risk",a:draft.point,b:draft.target,stop:first};
-        drawings.push(item);selectedId=item.id;
-        finishPlace(levels.side+": entrada, objetivo y stop marcados. Ya puedes mover la gráfica.");
+    if(tool==="risk"){createRisk(first);return true;}
+    if(tool==="riskTarget"||tool==="riskStop"){
+      const item=currentRisk();if(!item||riskId!==item.id)return false;
+      const b=tool==="riskTarget"?first:item.b,stop=tool==="riskStop"?first:item.stop;
+      if(!riskReward(item.a.price,b.price,stop.price)){
+        priceStatus.textContent="Objetivo y stop deben quedar en lados opuestos de la entrada.";return false;
       }
-      redraw();return true;
+      item.b=b;item.stop=stop;
+      finishPlace("Nivel actualizado. Ya puedes mover la gráfica.");
+      return true;
     }
     if(tool==="horizontal") {const item={id:makeId(),scope:scopeKey(),type:"horizontal",price:first.price};drawings.push(item);selectedId=item.id;finishPlace("Línea horizontal colocada en "+formatPrice(first.price)+". Ya puedes mover la gráfica.");return;}
     if(tool==="vertical") {const item={id:makeId(),scope:scopeKey(),type:"vertical",time:first.time};drawings.push(item);selectedId=item.id;finishPlace("Línea vertical colocada en la vela seleccionada. Ya puedes mover la gráfica.");return;}
@@ -726,7 +776,7 @@
       event.preventDefault();event.stopPropagation();
       pointer=aim(p.x,p.y,paneWidth(),canvas.clientHeight,true);redraw();return;
     }
-    if((event.pointerType==="touch"&&!editDrag)||(["risk","measure"].includes(tool)&&pendingAim))return;
+    if((event.pointerType==="touch"&&!editDrag)||(["risk","riskTarget","riskStop","measure"].includes(tool)&&pendingAim))return;
     pointer=p;
     if(editDrag&&editDrag.pointerId===event.pointerId){event.preventDefault();event.stopPropagation();p.x=Math.max(0,Math.min(paneWidth(),p.x));p.y=Math.max(0,Math.min(canvas.clientHeight,p.y));updateEdit(p);}
     redraw();
@@ -761,7 +811,7 @@
     const q=pointCoords(pointAt(p.x,p.y));
     if(!q||![q.x,q.y].every(Number.isFinite))return;
     pendingAim=p;pointer=p;hideChartCursor();
-    const stage=tool==="measure"?(draft?"final":"inicio"):!draft?"entrada":draft.target?"stop":"objetivo";
+    const stage=tool==="measure"?(draft?"final":"inicio"):tool==="riskTarget"?"objetivo":tool==="riskStop"?"stop":"entrada";
     positionAimButton(q,"Confirmar "+stage);
     priceStatus.textContent="Pulsa + para confirmar "+stage+", o arrastra para ajustar.";
   }
@@ -779,7 +829,7 @@
     if(placementId===event.pointerId){
       event.preventDefault();event.stopPropagation();
       const raw=pointerXY(event),p=aim(raw.x,raw.y,paneWidth(),canvas.clientHeight,true);
-      releasePlacement();if(["risk","measure"].includes(tool))showAim(p);else place(p);redraw();return;
+      releasePlacement();if(["risk","riskTarget","riskStop","measure"].includes(tool))showAim(p);else place(p);redraw();return;
     }
     if(!editDrag||editDrag.pointerId!==event.pointerId)return;
     event.preventDefault();event.stopPropagation();

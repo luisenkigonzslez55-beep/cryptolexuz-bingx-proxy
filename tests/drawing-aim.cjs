@@ -17,7 +17,7 @@ test('measures from the chosen start, for positive and negative moves',()=>{
  assert.equal(percentChange(100,105),5);assert.equal(percentChange(100,94),-6);
  assert.equal(percentChange(0,105),null);assert.equal(percentChange(100,100),0);
 });
-test('three touch marks commit only with plus buttons and unblock the chart',()=>{
+test('touch + instantly creates an editable and removable risk box',()=>{
  const nodes={},events={},queue=[];
  const ctx2d=new Proxy({measureText:()=>({width:50})},{get:(o,k)=>o[k]||(()=>{}),set(o,k,v){o[k]=v;return true}});
  const node=()=>{ const n={children:[],events:{},dataset:{},style:{},classList:{values:new Set(),toggle(k,on){this[on?'add':'remove'](k)},add(k){this.values.add(k)},remove(k){this.values.delete(k);}},clientWidth:500,clientHeight:300,
@@ -58,18 +58,29 @@ test('three touch marks commit only with plus buttons and unblock the chart',()=
  assert.equal(writes.length,0);assert.equal(plus.hidden,false);assert.equal(canvas.capture,undefined);plus.events.click();
  assert.equal(grip.hidden,true);assert.equal(currentMode,0);
  assert.equal(plus.hidden,true);
- canvas.events.pointerdown(event(247));canvas.events.pointerup(event(247));plus.events.click(); // Short target 95
- canvas.events.pointerdown(event(239));canvas.events.pointerup(event(239));plus.events.click(); // stop 103
- const box=writes.at(-1).at(-1);
+ let box=writes.at(-1).at(-1);
+ assert.deepEqual([box.type,box.a.price,box.b.price,box.stop.price],['risk',100,102,99]);
+ const riskBar=toolbar.children.find(n=>n.className==='cl-risk-controls');
+ assert.match(riskBar.children[0].textContent,/Objetivo 2.00% · Stop 1.00% · B\/R 2.00:1/);
+ riskBar.children.find(n=>n.textContent==="Cambiar a Short").events.click();
+ riskBar.children.find(n=>n.textContent==="Objetivo").events.click();
+ canvas.events.pointerdown(event(247));canvas.events.pointerup(event(247));plus.events.click();
+ riskBar.children.find(n=>n.textContent==="Stop").events.click();
+ canvas.events.pointerdown(event(239));canvas.events.pointerup(event(239));plus.events.click();
+ box=writes.at(-1).at(-1);
  assert.deepEqual([box.type,box.a.price,box.b.price,box.stop.price],['risk',100,95,103]);
+ assert.match(riskBar.children[0].textContent,/Short · Objetivo 5.00% · Stop 3.00%/);
  assert.equal(area.classList.values.has('cl-drawing-active'),false);assert.equal(plus.hidden,true);
+ riskBar.children.find(n=>n.textContent==="× Quitar recuadro").events.click();
+ assert.deepEqual(writes.at(-1),[]);assert.equal(riskBar.hidden,true);
+ const before=writes.length;
  selectRisk();
  canvas.events.pointerdown(event(250));canvas.events.pointercancel(event(250));
  assert.equal(area.classList.values.has('cl-drawing-active'),false);
- assert.equal(writes.length,1);assert.equal(canvas.capture,undefined);
+ assert.equal(writes.length,before);assert.equal(canvas.capture,undefined);
  toolbar.children.find(x=>x.dataset.drawTool==='measure').events.click();
  canvas.events.pointerdown(event(242));canvas.events.pointerup(event(242));plus.events.click();
- assert.equal(writes.length,1);
+ assert.equal(writes.length,before);
  canvas.events.pointerdown(event(236));canvas.events.pointerup(event(236));plus.events.click();
  const measured=writes.at(-1).at(-1);
  assert.deepEqual([measured.type,measured.a.price,measured.b.price],['measure',100,106]);
