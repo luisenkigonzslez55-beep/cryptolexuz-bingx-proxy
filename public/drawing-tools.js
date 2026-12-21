@@ -38,7 +38,7 @@
   let active = false, drawingMode = false, tool = "select", selectedId = null, draft = null, pointer = null, editDrag = null, placementId = null;
   let observer = null, frame = 0, lastSelection = "";
   let drawings = readDrawings();
-  let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, pendingAim=null, directAim=null, directTouch=null, directTimer=0, directGrip, gripId=null, gripStart=null, managedCrosshair=null;
+  let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, aimBadge, aimPrice, aimPercent, pendingAim=null, directAim=null, directTouch=null, directTimer=0, directGrip, gripId=null, gripStart=null, managedCrosshair=null;
 
   function readDrawings() {
     try {
@@ -73,9 +73,14 @@
       ".cl-draw-status{flex:1 1 100%;margin:0;color:#c6cce0;font:12px/1.4 system-ui}",
       "#clDrawingCanvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:18;pointer-events:none;touch-action:none}",
       "#priceChartArea.cl-drawing-active #clDrawingCanvas{pointer-events:auto;cursor:default}",
-      "#clDrawAimPlus[hidden],#clDrawAimGrip[hidden]{display:none!important}",
+      "#clDrawAimPlus[hidden],#clDrawAimGrip[hidden],#clDrawAimBadge[hidden],#clDrawAimPercent[hidden]{display:none!important}",
       "#clDrawAimGrip{position:absolute;z-index:19;transform:translate(-50%,-50%);width:48px;height:56px;touch-action:none;background:none;pointer-events:auto}",
-      "#clDrawAimPlus{position:absolute;z-index:19;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;border:0;background:radial-gradient(circle,#181628 0 9px,#fff 9px 10px,transparent 11px);color:#fff;font:700 14px system-ui;touch-action:manipulation;line-height:1;padding:0}",
+      "#clDrawAimBadge{position:absolute;right:3px;z-index:20;transform:translateY(-50%);display:flex;gap:2px;align-items:stretch;pointer-events:none}",
+      "#clDrawAimPlus,#clDrawAimQuote{box-sizing:border-box;background:#f6f7fa;color:#13151c;border:1px solid #d5d8e1;border-radius:4px}",
+      "#clDrawAimPlus{width:30px;min-height:34px;display:grid;place-items:center;pointer-events:auto;touch-action:manipulation;padding:0}",
+      "#clDrawAimPlus .cl-draw-aim-icon{width:18px;height:18px;display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;font:700 14px/1 system-ui}",
+      "#clDrawAimQuote{display:grid;align-content:center;justify-items:end;min-height:34px;min-width:65px;padding:2px 5px;font:500 11px/1.15 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}",
+      "#clDrawAimQuote small{font-size:10px;color:#303540}",
       "@media(max-width:430px){.cl-draw-toolbar{gap:5px;padding:7px}.cl-draw-toolbar button{min-height:36px;padding:6px 8px;font-size:11px}.cl-draw-price{flex-basis:100%}}"
     ].join("\n");
     document.head.append(style);
@@ -179,10 +184,16 @@
         hideAim();pointer=null;place(p);redraw();
       });
       aimButton.id="clDrawAimPlus";aimButton.hidden=true;
-      directGrip=document.createElement("span");
-      directGrip.id="clDrawAimGrip";directGrip.hidden=true;
+      aimButton.textContent="";
+      const aimIcon=document.createElement("span");aimIcon.className="cl-draw-aim-icon";aimIcon.textContent="+";aimIcon.setAttribute("aria-hidden","true");aimButton.append(aimIcon);
+      aimBadge=document.createElement("div");aimBadge.id="clDrawAimBadge";aimBadge.hidden=true;
+      const quote=document.createElement("span");quote.id="clDrawAimQuote";
+      aimPrice=document.createElement("span");aimPrice.id="clDrawAimPrice";
+      aimPercent=document.createElement("small");aimPercent.id="clDrawAimPercent";quote.append(aimPrice,aimPercent);
+      aimBadge.append(aimButton,quote);
+      directGrip=document.createElement("span");directGrip.id="clDrawAimGrip";directGrip.hidden=true;
       directGrip.setAttribute("aria-hidden","true");
-      area.append(canvas,directGrip,aimButton);
+      area.append(canvas,directGrip,aimBadge);
       bindDirectGrip();
       ctx = canvas.getContext("2d");
     }
@@ -433,7 +444,7 @@
     if (!drawingMode || !pointer || !ctx) return;
     if(placementId!==null||pendingAim){
       const pt=pointAt(pointer.x,pointer.y),cursor=pointCoords(pt);
-      if(cursor&&[cursor.x,cursor.y].every(Number.isFinite))drawSmallAim(cursor);
+      if(cursor&&[cursor.x,cursor.y].every(Number.isFinite))drawReferenceAim(cursor,pt);
     }
     if(!draft)return;
     if(tool==="risk"){
@@ -459,19 +470,34 @@
       ctx.save();ctx.beginPath();ctx.rect(0,0,paneWidth(),canvas.clientHeight);ctx.clip();
       for(const item of visibleDrawings())drawItem(item);
       if(directAim&&!drawingMode)drawDirectAim();
+      else if(!pendingAim&&placementId===null&&aimBadge)aimBadge.hidden=true;
       if(draft?.tool==="risk"&&!pointer)renderRisk(draft.point,draft.target,null,true);
       drawPreview();ctx.restore();updateDeleteButton();
     });
   }
-  function drawSmallAim({x,y}){
-    const radius=9;
-    ctx.save();ctx.lineWidth=2.8;ctx.strokeStyle="#151525";ctx.beginPath();
-    ctx.moveTo(x-radius,y);ctx.lineTo(x+radius,y);ctx.moveTo(x,y-radius);ctx.lineTo(x,y+radius);
-    ctx.stroke();ctx.lineWidth=1.2;ctx.strokeStyle="#eaeafa";ctx.stroke();ctx.restore();
+  function drawReferenceAim({x,y},point){
+    if(x<0||x>paneWidth()||y<0||y>canvas.clientHeight){aimBadge.hidden=true;return;}
+    const day=document.documentElement?.dataset?.clAppearance==="light";
+    const color=day?"#444d60":"#f2f3f8";
+    ctx.save();ctx.lineWidth=1;ctx.strokeStyle=day?"rgba(36,46,66,.72)":"rgba(242,243,248,.74)";
+    ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(paneWidth(),y);
+    ctx.moveTo(x,0);ctx.lineTo(x,canvas.clientHeight);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,3.2,0,Math.PI*2);ctx.fill();ctx.restore();
+    updateAimQuote({x,y},point);
+  }
+  function updateAimQuote(q,point){
+    if(!aimBadge||!point)return;
+    aimBadge.style.top=clamp(q.y,17,canvas.clientHeight-17)+"px";
+    aimPrice.textContent=formatPrice(point.price);
+    // This is relative to the current last plotted price, not the candle return.
+    const change=percentChange(Number($rows().at(-1)?.close),point.price);
+    aimPercent.hidden=change===null;
+    if(change!==null)aimPercent.textContent=(change>0?"+":change<0?"−":"")+Math.abs(change).toFixed(2)+"%";
+    aimBadge.hidden=false;
   }
   function drawDirectAim(){
     const q=pointCoords(directAim?.point);
-    if(q&&[q.x,q.y].every(Number.isFinite))drawSmallAim(q);
+    if(q&&[q.x,q.y].every(Number.isFinite))drawReferenceAim(q,directAim.point);
   }
   function hideChartCursor(){
     if(managedCrosshair||!chart?.applyOptions)return;
@@ -490,7 +516,7 @@
   function clearDirectAim(){
     clearTimeout(directTimer);directTimer=0;
     if(!directAim)return;
-    directAim=null;if(aimButton&&!pendingAim)aimButton.hidden=true;
+    directAim=null;if(aimButton&&!pendingAim){aimButton.hidden=true;aimBadge.hidden=true;}
     if(directGrip){
       directGrip.hidden=true;
       const id=gripId;gripId=null;gripStart=null;
@@ -730,7 +756,7 @@
     if(id!==null)try{if(canvas?.hasPointerCapture(id))canvas.releasePointerCapture(id);}catch{}
     restoreChartCursor();
   }
-  function hideAim(){pendingAim=null;if(aimButton)aimButton.hidden=true;restoreChartCursor();}
+  function hideAim(){pendingAim=null;if(aimButton){aimButton.hidden=true;if(!directAim)aimBadge.hidden=true;}restoreChartCursor();}
   function showAim(p){
     const q=pointCoords(pointAt(p.x,p.y));
     if(!q||![q.x,q.y].every(Number.isFinite))return;
@@ -741,9 +767,7 @@
   }
   function positionAimButton(q,label){
     aimButton.setAttribute("aria-label",label);aimButton.title=label;
-    const width=paneWidth(), beside=q.x+30<width-17?q.x+30:q.x-30;
-    aimButton.style.left=clamp(beside,17,width-17)+"px";
-    aimButton.style.top=clamp(q.y,17,canvas.clientHeight-17)+"px";
+    updateAimQuote(q,directAim?.point||(pendingAim&&pointAt(pendingAim.x,pendingAim.y)));
     aimButton.hidden=false;
   }
   function cancelPlacement(){
