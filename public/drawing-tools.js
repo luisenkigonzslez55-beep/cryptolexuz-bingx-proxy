@@ -75,10 +75,36 @@
     if(new Set(candidates.map(c=>c.side)).size!==1)return fallback;
     return candidates.sort((a,b)=>Math.abs(a.level-point.price)-Math.abs(b.level-point.price))[0];
   }
+  function projectPullback(candles,point,side,tf,now){
+    if(!point||!(point.price>0)||!Number.isFinite(point.time)||!["Long","Short"].includes(side))return null;
+    const bars=candles.filter(c=>c.time<=point.time&&closedBy(c.time,tf,now)&&
+      [c.low,c.high,c.close].every(Number.isFinite)).slice(-64);
+    if(bars.length<7)return null;
+    if(frameSeconds[tf]&&bars.some((c,i)=>i&&c.time-bars[i-1].time!==frameSeconds[tf]))return null;
+    const dir=side==="Long"?-1:1,field=dir===-1?"low":"high",n=bars.length;
+    const recent=bars.slice(-14);
+    const range=recent.reduce((sum,b)=>sum+b.high-b.low,0)/recent.length;
+    if(!(range>0))return null;
+    const last=bars.at(-1), levels=[];
+    const margin=Math.max(range*.12,point.price*.0001);
+    for(let i=2;i<n-2;i++){
+      const level=bars[i][field];
+      const gap=(level-point.price)*dir;
+      if(gap<=margin||!([i-2,i-1,i+1,i+2].every(j=>(level-bars[j][field])*dir>0)))continue;
+      // An already-cleared level is not the next reference along the adverse side.
+      if((last.close-level)*dir>margin)continue;
+      levels.push({level,gap});
+    }
+    levels.sort((a,b)=>a.gap-b.gap);
+    const best=levels[0];if(!best)return null;
+    const half=Math.min(margin,best.gap/3);
+    return {level:best.level,lo:best.level-half,hi:best.level+half,
+      percent:best.gap/point.price*100,arrow:dir===-1?"↓":"↑"};
+  }
   function percentChange(start,end){
     return [start,end].every(p=>Number.isFinite(p)&&p>0)?(end-start)*100/start:null;
   }
-  if(typeof module==='object'&&module.exports){module.exports={aim,riskReward,percentChange,sampleRisk,translateRisk,adjustRiskLevel,entryBias};return;}
+  if(typeof module==='object'&&module.exports){module.exports={aim,riskReward,percentChange,sampleRisk,translateRisk,adjustRiskLevel,entryBias,projectPullback};return;}
   if (window.__CL_DRAWING_TOOLS_V6__) return;
   window.__CL_DRAWING_TOOLS_V6__ = true;
 
@@ -100,7 +126,7 @@
   let observer = null, frame = 0, lastSelection = "";
   let drawings = readDrawings();
   let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, aimBadge, aimPrice, aimPercent, pendingAim=null, directAim=null, directTouch=null, directTimer=0, directGrip, gripId=null, gripStart=null, managedCrosshair=null, riskControls, riskText, riskId=null, riskBoxDrag=null;
-  const riskGrips={};
+  const riskGrips={},pullbackCache=new WeakMap();
   let touchCursor=window.matchMedia?.("(pointer: coarse)")?.matches===true,lastTouchInput=-Infinity;
 
   function readDrawings() {
@@ -316,7 +342,9 @@
     const calc=item&&riskReward(item.a.price,item.b.price,item.stop.price);
     riskControls.hidden=!calc;
     if(!calc)return;
-    riskText.textContent="Objetivo "+calc.reward.toFixed(2)+"% · Stop "+calc.risk.toFixed(2)+"% · B/R "+(calc.reward/calc.risk).toFixed(2)+":1";
+    const pullback=riskPullback(item,calc.side);
+    riskText.textContent="Objetivo "+calc.reward.toFixed(2)+"% · Stop "+calc.risk.toFixed(2)+"% · B/R "+(calc.reward/calc.risk).toFixed(2)+":1"+
+      (pullback?" · Zona de retroceso "+pullback.arrow+" "+pullback.percent.toFixed(2)+"%":"");
     riskText.title=item.bias?.reason||"Orientación manual";
 
   }
@@ -471,7 +499,15 @@
     const left=hi+grow<=width?lo:lo-grow;
     return {a,b,c,left,right:left+(hi-lo)+grow};
   }
-  function renderRisk(entry,target,stop,preview=false) {
+  function riskPullback(item,side){
+    const s=$selection(),tf=s.tf||s.interval||"15m",data=$rows(),tail=data.at(-1),now=Math.floor(Date.now()/1000);
+    const key=[scopeKey(),item.a.time,item.a.price,side,data.length,data[0]?.time,tail?.time,tail&&closedBy(tail.time,tf,now)].join("|");
+    const cached=pullbackCache.get(item);if(cached?.key===key&&cached.rows===data)return cached.result;
+    const result=projectPullback(data,item.a,side,tf,now);
+    pullbackCache.set(item,{key,rows:data,result});
+    return result;
+  }
+  function renderRisk(entry,target,stop,preview=false,pullback=null) {
     const g=riskGeometry(entry,target,stop);
     if(!g)return;
     const {a,b,c,left,right}=g, width=paneWidth(), height=canvas.clientHeight;
@@ -493,8 +529,24 @@
       const n=levels?.reward??Math.abs((target.price-entry.price)/entry.price)*100;
       band(b.y,"#41e4a5","rgba(30,191,125,.20)",(target.price>entry.price?"Objetivo ↑ ":"Objetivo ↓ ")+pct(n));
     }
-    if(c&&levels)
-      band(c.y,"#ff7386","rgba(237,70,98,.20)",(stop.price>entry.price?"Stop ↑ ":"Stop ↓ ")+pct(levels.risk));
+    if(c&&levels&&Number.isFinite(c.y)){
+      const top=Math.min(a.y,c.y),bottom=Math.max(a.y,c.y);
+      ctx.fillStyle="rgba(237,70,98,.14)";ctx.fillRect(x1,top,x2-x1,bottom-top);
+      ctx.save();ctx.strokeStyle="rgba(255,126,146,.58)";ctx.lineWidth=1;ctx.setLineDash([4,4]);
+      ctx.beginPath();ctx.moveTo(x1,c.y);ctx.lineTo(x2,c.y);ctx.stroke();ctx.restore();
+      ctx.fillStyle="#ff95a3";
+      const textY=bottom-top>=28?(top+bottom)/2:c.y+(c.y<a.y?-8:8);
+      ctx.fillText((stop.price>entry.price?"Stop ↑ ":"Stop ↓ ")+pct(levels.risk),x1+5,clamp(textY,7,height-7),Math.max(0,x2-x1-10));
+    }
+    if(pullback){
+      const aY=yForPrice(pullback.lo),bY=yForPrice(pullback.hi),y=yForPrice(pullback.level);
+      if([aY,bY,y].every(Number.isFinite)&&y>=0&&y<=height){
+        const top=Math.min(aY,bY),h=Math.max(3,Math.abs(aY-bY));
+        ctx.fillStyle="rgba(255,188,100,.20)";ctx.fillRect(x1,top,x2-x1,h);
+        ctx.fillStyle="#ffc778";
+        ctx.fillText("Retroceso "+pullback.arrow+" "+pct(pullback.percent),x1+5,clamp(y+(pullback.arrow==="↓"?12:-12),7,height-7),Math.max(0,x2-x1-10));
+      }
+    }
     if(preview&&!levels){
       if(!b)band(a.y-27,"#41e4a5","rgba(30,191,125,.13)","Marca el objetivo");
       band(a.y+(b&&b.y>a.y?-27:27),"#ff7386","rgba(237,70,98,.13)","Marca el stop");
@@ -526,7 +578,10 @@
       const pt=drawingMode&&pointer&&riskId===item.id&&["riskTarget","riskStop"].includes(tool)?pointAt(pointer.x,pointer.y):null;
       const preview=pt&&adjustRiskLevel(item,tool==="riskTarget"?"target":"stop",pt.price);
       if(preview)renderRisk(item.a,preview.b,preview.stop);
-      else renderRisk(item.a,item.b,item.stop);
+      else {
+        const side=riskReward(item.a.price,item.b.price,item.stop.price)?.side;
+        renderRisk(item.a,item.b,item.stop,false,side&&riskPullback(item,side));
+      }
       if(selected&&tool==="edit"){
         const g=riskGeometry(item.a,item.b,item.stop);
         if(g){

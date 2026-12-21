@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync(new URL('../public/drawing-tools.js','file://'+__filename),'utf8');
 const ctx={module:{exports:{}}};vm.runInNewContext(source,ctx);
-const {aim,riskReward,percentChange,entryBias}=ctx.module.exports;
+const {aim,riskReward,percentChange,entryBias,projectPullback}=ctx.module.exports;
 const plain=x=>JSON.parse(JSON.stringify(x));
 test('aim is offset above a touch and stays within the chart',()=>{
  assert.deepEqual(plain(aim(120,180,500,300,true)),{x:120,y:138});
@@ -30,6 +30,14 @@ test('retests beat directional fallback, with no look-ahead',()=>{
  const later=entryBias(short,{time:time(13),price:99.8},"1m",time(14)+5);
  assert.match(later.reason,/Rompió soporte/);
  assert.equal(entryBias(base,{time:time(11),price:102},"1m",time(12)+5).side,null);
+});
+test('projected pullback uses a closed support or resistance independent of the stop',()=>{
+ const start=1790000000, time=i=>start+i*60;
+ const bars=Array.from({length:13},(_,i)=>({time:time(i),low:i===4?95:99,high:i===7?106:101,close:100}));
+ const p={time:time(12),price:100};
+ assert.equal(projectPullback(bars,p,"Long","1m",time(13)+5).percent,5);
+ assert.equal(projectPullback(bars,p,"Short","1m",time(13)+5).percent,6);
+ assert.equal(projectPullback(bars,{time:time(5),price:100},"Long","1m",time(13)+5),null);
 });
 test('touch + instantly creates an editable and removable risk box',()=>{
  const nodes={},events={},queue=[];
