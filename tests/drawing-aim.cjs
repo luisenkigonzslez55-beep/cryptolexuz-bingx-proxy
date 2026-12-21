@@ -25,7 +25,7 @@ test('three touch marks commit only with plus buttons and unblock the chart',()=
   querySelectorAll(){return this.children.filter(e=>e.dataset.drawTool)},getContext:()=>ctx2d,getBoundingClientRect:()=>({left:0,top:0}),setPointerCapture(id){this.capture=id},hasPointerCapture(id){return this.capture===id},releasePointerCapture(){delete this.capture}
  };return n;};
  for(const name of ['chartSection','priceChartArea','clChartSettings','clChartCornerTools','chart'])nodes[name]=node();
- const rows=Array.from({length:100},(_,i)=>({time:i}));
+ const rows=Array.from({length:100},(_,i)=>({time:i,close:95}));
  let currentMode=0;
  const chart={options:()=>({crosshair:{mode:currentMode}}),applyOptions(o){currentMode=o.crosshair.mode;},clearCrosshairPosition(){},priceScale:()=>({width:()=>65}),timeScale:()=>({coordinateToLogical:x=>x/3,timeToCoordinate:x=>x*3,subscribeVisibleLogicalRangeChange(){}})};
  const candle={coordinateToPrice:y=>300-y,priceToCoordinate:p=>300-p};
@@ -49,6 +49,9 @@ test('three touch marks commit only with plus buttons and unblock the chart',()=
  normalChart.events.pointerleave();
  const grip=nodes.clDrawAimGrip;
  assert.equal(grip.hidden,false);assert.equal(plus.hidden,false);
+ assert.equal(nodes.clDrawAimBadge.hidden,false);
+ assert.equal(nodes.clDrawAimPrice.textContent,"100");
+ assert.equal(nodes.clDrawAimPercent.textContent,"+5.26%");
  grip.events.pointerdown(event(242));assert.equal(grip.capture,4);
  grip.events.pointermove(event(244));grip.events.pointerup(event(242));
  assert.equal(grip.capture,undefined);
