@@ -35,10 +35,50 @@
     const stopPrice=entry-Math.sign(delta)*Math.abs(item.stop.price-entry);
     return riskReward(entry,price,stopPrice)?{b:{...item.b,price},stop:{...item.stop,price:stopPrice}}:null;
   }
+  const frameSeconds={"1m":60,"3m":180,"5m":300,"15m":900,"30m":1800,"1h":3600,"2h":7200,"4h":14400,"6h":21600,"8h":28800,"12h":43200,"1d":86400,"3d":259200,"1w":604800};
+  function closedBy(time,tf,now){
+    if(tf==="1M"){const d=new Date(time*1000);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)/1000<=now-2;}
+    return Number.isFinite(frameSeconds[tf])&&time+frameSeconds[tf]<=now-2;
+  }
+  function entryBias(candles,point,tf,now){
+    const unknown={side:null,reason:"Sin datos suficientes: recuadro de ejemplo"};
+    if(!point||!(point.price>0)||!Number.isFinite(point.time))return unknown;
+    const bars=candles.filter(c=>c.time<=point.time&&closedBy(c.time,tf,now)&&
+      [c.high,c.low,c.close].every(Number.isFinite)).slice(-30);
+    if(bars.length<12)return unknown;
+    const last=bars.at(-1),prev=bars.at(-2),n=bars.length;
+    // Reject missing/repeated candles in continuous streams rather than inferring a break from a gap.
+    if(frameSeconds[tf]&&bars.some((c,i)=>i&&c.time-bars[i-1].time!==frameSeconds[tf]))return unknown;
+    const ranges=bars.slice(-11,-1).map((c,i,all)=>Math.max(c.high-c.low,i?Math.abs(c.high-all[i-1].close):0,i?Math.abs(c.low-all[i-1].close):0));
+    const atr=ranges.reduce((a,b)=>a+b,0)/ranges.length;
+    if(!(atr>0))return unknown;
+    const near=Math.min(.75*atr,point.price*.006), edge=Math.max(atr*.06,point.price*.00008);
+    const pulse=bars.slice(-4).reduce((sum,b)=>sum+b.close,0)/4-
+      bars.slice(-8,-4).reduce((sum,b)=>sum+b.close,0)/4;
+    const side=Math.abs(pulse)>edge?(pulse>0?"Long":"Short"):null;
+    const fallback=side?{side,reason:"Dirección de los cierres recientes; referencia visual"}:unknown;
+    if(Math.abs(point.price-last.close)>near*1.5)return fallback;
+    const candidates=[];
+    for(let i=2;i<=n-5;i++){
+      const p=bars[i],level=p.low;
+      if(Math.abs(point.price-level)>near||![i-2,i-1,i+1,i+2].every(j=>bars[j].low>level))continue;
+      const swept=prev.close>=level-edge&&last.low<level-edge&&last.close>level+edge;
+      const recovered=n-3>i+2&&bars[n-3].close>=level-edge&&prev.close<level-edge&&last.close>level+edge;
+      if(swept||recovered)candidates.push({side:"Long",level,reason:"Recuperó soporte al cierre"});
+      if(prev.close>=level-edge||last.close>=level-edge||last.high<level-edge||last.high>level+near)continue;
+      for(let j=Math.max(i+3,n-8);j<=n-2;j++){
+        if(bars[j-1].close<level-edge||bars[j].close>=level-edge||
+            bars.slice(j,n-1).some(b=>b.close>=level-edge))continue;
+        candidates.push({side:"Short",level,reason:"Rompió soporte y rechazó al volver"});break;
+      }
+    }
+    if(new Set(candidates.map(c=>c.side)).size!==1)return fallback;
+    return candidates.sort((a,b)=>Math.abs(a.level-point.price)-Math.abs(b.level-point.price))[0];
+  }
   function percentChange(start,end){
     return [start,end].every(p=>Number.isFinite(p)&&p>0)?(end-start)*100/start:null;
   }
-  if(typeof module==='object'&&module.exports){module.exports={aim,riskReward,percentChange,sampleRisk,translateRisk,adjustRiskLevel};return;}
+  if(typeof module==='object'&&module.exports){module.exports={aim,riskReward,percentChange,sampleRisk,translateRisk,adjustRiskLevel,entryBias};return;}
   if (window.__CL_DRAWING_TOOLS_V6__) return;
   window.__CL_DRAWING_TOOLS_V6__ = true;
 
@@ -276,13 +316,16 @@
     const calc=item&&riskReward(item.a.price,item.b.price,item.stop.price);
     riskControls.hidden=!calc;
     if(!calc)return;
-    riskText.textContent=calc.side+" · Objetivo "+calc.reward.toFixed(2)+"% · Stop "+calc.risk.toFixed(2)+"% · B/R "+(calc.reward/calc.risk).toFixed(2)+":1";
+    riskText.textContent="Objetivo "+calc.reward.toFixed(2)+"% · Stop "+calc.risk.toFixed(2)+"% · B/R "+(calc.reward/calc.risk).toFixed(2)+":1";
+    riskText.title=item.bias?.reason||"Orientación manual";
 
   }
   function createRisk(point){
-    const item={id:makeId(),scope:scopeKey(),type:"risk",...sampleRisk(point)};
+    const selected=$selection(),tf=selected.tf||selected.interval||"15m";
+    const bias=entryBias($rows(),point,tf,Math.floor(Date.now()/1000));
+    const item={id:makeId(),scope:scopeKey(),type:"risk",...sampleRisk(point,bias.side||"Long"),bias};
     drawings.push(item);selectedId=riskId=item.id;
-    finishPlace("Ejemplo: objetivo 2%, stop 1%. Jala el verde a otro lado para cambiar de dirección.");
+    finishPlace("Niveles de ejemplo ajustables; no es una señal de entrada.");
   }
   function removeRisk(){
     const item=currentRisk();if(!item)return;
@@ -457,7 +500,7 @@
       band(a.y+(b&&b.y>a.y?-27:27),"#ff7386","rgba(237,70,98,.13)","Marca el stop");
     }
     ctx.strokeStyle="#c2c7d8";ctx.beginPath();ctx.moveTo(x1,a.y);ctx.lineTo(x2,a.y);ctx.stroke();
-    ctx.fillStyle="#e5e8f4";if(!preview||!target)ctx.fillText(levels?levels.side+" · Entrada":"Entrada",x1+5,clamp(a.y-8,7,height-7),Math.max(0,x2-x1-10));
+    ctx.fillStyle="#e5e8f4";if(!preview||!target)ctx.fillText("Entrada",x1+5,clamp(a.y-8,7,height-7),Math.max(0,x2-x1-10));
     ctx.restore();
   }
   function renderMeasure(start,end,preview=false){
@@ -606,7 +649,7 @@
       if(!item||(!drag.changed&&Math.hypot(raw.x-drag.raw.x,raw.y-drag.raw.y)<3))return;
       const next=kind==="move"?translateRisk(original,dt,dp):
         adjustRiskLevel(original,kind,(kind==="stop"?original.stop:original.b).price+dp);
-      if(next){drag.changed=true;Object.assign(item,next);redraw();}
+      if(next){drag.changed=true;Object.assign(item,next);if(kind!=="stop")item.bias={manual:true};redraw();}
     }
     grip.addEventListener("pointerdown",event=>{
       if(riskBoxDrag||event.isPrimary===false||event.button!==0)return;
@@ -614,7 +657,7 @@
       if(!item||!start)return;
       event.preventDefault();event.stopPropagation();clearDirectAim();
       riskId=selectedId=item.id;
-      riskBoxDrag={id:item.id,grip,pointerId:event.pointerId,raw,start,changed:false,original:{a:{...item.a},b:{...item.b},stop:{...item.stop}}};
+      riskBoxDrag={id:item.id,grip,pointerId:event.pointerId,raw,start,changed:false,original:{a:{...item.a},b:{...item.b},stop:{...item.stop},bias:item.bias}};
       try{grip.setPointerCapture(event.pointerId);}catch{}
     });
     grip.addEventListener("pointermove",move);
@@ -859,6 +902,7 @@
       const next=adjustRiskLevel(item,tool==="riskTarget"?"target":"stop",first.price);
       if(!next){priceStatus.textContent="El stop debe quedar del lado contrario al objetivo.";return false;}
       Object.assign(item,next);
+      if(tool==="riskTarget")item.bias={manual:true};
       finishPlace("Nivel actualizado. Ya puedes mover la gráfica.");
       return true;
     }
@@ -894,7 +938,7 @@
     const {original,mode,start}=editDrag;
     if(mode==="riskMove"){
       const moved=translateRisk(original,point.time-start.time,point.price-start.price);
-      if(moved)Object.assign(item,moved);
+      if(moved)Object.assign(item,moved,{bias:{manual:true}});
       return;
     }
     if(item.type==="horizontal"){item.price=point.price;return;}

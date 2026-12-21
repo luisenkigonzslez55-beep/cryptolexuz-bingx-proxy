@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync(new URL('../public/drawing-tools.js','file://'+__filename),'utf8');
 const ctx={module:{exports:{}}};vm.runInNewContext(source,ctx);
-const {aim,riskReward,percentChange}=ctx.module.exports;
+const {aim,riskReward,percentChange,entryBias}=ctx.module.exports;
 const plain=x=>JSON.parse(JSON.stringify(x));
 test('aim is offset above a touch and stays within the chart',()=>{
  assert.deepEqual(plain(aim(120,180,500,300,true)),{x:120,y:138});
@@ -16,6 +16,20 @@ test('long and short percentages both refer to the entry',()=>{
 test('measures from the chosen start, for positive and negative moves',()=>{
  assert.equal(percentChange(100,105),5);assert.equal(percentChange(100,94),-6);
  assert.equal(percentChange(0,105),null);assert.equal(percentChange(100,100),0);
+});
+test('retests beat directional fallback, with no look-ahead',()=>{
+ const start=1790000000, time=i=>start+i*60;
+ const base=Array.from({length:12},(_,i)=>({time:time(i),high:103,low:i===6?100:101,close:102}));
+ const long=[...base,{time:time(12),high:102,low:99.4,close:100.45}];
+ const short=[...base,{time:time(12),high:101.2,low:98.9,close:99.1},{time:time(13),high:100.1,low:98.9,close:99.5}];
+ assert.equal(entryBias(long,{time:time(12),price:100.2},"1m",time(13)+5).side,"Long");
+ assert.equal(entryBias(long,{time:time(12),price:100.2},"1m",time(12)+50).side,null);
+ assert.equal(entryBias(short,{time:time(13),price:99.8},"1m",time(14)+5).side,"Short");
+ const earlier=entryBias(short,{time:time(12),price:99.8},"1m",time(14)+5);
+ assert.equal(earlier.side,"Short");assert.match(earlier.reason,/cierres recientes/);
+ const later=entryBias(short,{time:time(13),price:99.8},"1m",time(14)+5);
+ assert.match(later.reason,/Rompió soporte/);
+ assert.equal(entryBias(base,{time:time(11),price:102},"1m",time(12)+5).side,null);
 });
 test('touch + instantly creates an editable and removable risk box',()=>{
  const nodes={},events={},queue=[];
@@ -64,7 +78,7 @@ test('touch + instantly creates an editable and removable risk box',()=>{
  let box=writes.at(-1).at(-1);
  assert.deepEqual([box.type,box.a.price,box.b.price,box.stop.price],['risk',100,102,99]);
  const riskBar=toolbar.children.find(n=>n.className==='cl-risk-controls');
- assert.match(riskBar.children[0].textContent,/Objetivo 2.00% · Stop 1.00% · B\/R 2.00:1/);
+ assert.match(riskBar.children[0].textContent,/^Objetivo 2.00% · Stop 1.00% · B\/R 2.00:1/);
  assert.equal(riskBar.children.some(n=>n.textContent==="Cambiar a Short"),false);
  for(const f of queue.splice(0))f();
  const targetGrip=nodes["clRiskGrip-target"];assert.equal(targetGrip.hidden,false);
@@ -75,14 +89,14 @@ test('touch + instantly creates an editable and removable risk box',()=>{
  canvas.events.pointerdown(event(239));canvas.events.pointerup(event(239));plus.events.click();
  box=writes.at(-1).at(-1);
  assert.deepEqual([box.type,box.a.price,box.b.price,box.stop.price],['risk',100,95,103]);
- assert.match(riskBar.children[0].textContent,/Short · Objetivo 5.00% · Stop 3.00%/);
+ assert.match(riskBar.children[0].textContent,/^Objetivo 5.00% · Stop 3.00%/);
  for(const f of queue.splice(0))f();
  const moveGrip=nodes["clRiskGrip-move"];
  moveGrip.events.pointerdown(event(200));moveGrip.events.pointermove(event(180));moveGrip.events.pointerup(event(180));
  for (const f of queue.splice(0))f();
  box=writes.at(-1).at(-1);
  assert.deepEqual([box.a.price,box.b.price,box.stop.price].map(x=>Number(x.toFixed(5))),[120,114,123.6]);
- assert.match(riskBar.children[0].textContent,/Short · Objetivo 5.00% · Stop 3.00%/);
+ assert.match(riskBar.children[0].textContent,/^Objetivo 5.00% · Stop 3.00%/);
  assert.equal(area.classList.values.has('cl-drawing-active'),false);assert.equal(plus.hidden,true);
  riskBar.children.find(n=>n.textContent==="× Quitar recuadro").events.click();
  assert.deepEqual(writes.at(-1),[]);assert.equal(riskBar.hidden,true);
