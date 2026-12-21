@@ -38,7 +38,7 @@
   let active = false, drawingMode = false, tool = "select", selectedId = null, draft = null, pointer = null, editDrag = null, placementId = null;
   let observer = null, frame = 0, lastSelection = "";
   let drawings = readDrawings();
-  let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, pendingAim=null, directAim=null, directTouch=null, directTimer=0;
+  let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, pendingAim=null, directAim=null, directTouch=null, directTimer=0, directGrip, gripId=null, gripStart=null, managedCrosshair=null;
 
   function readDrawings() {
     try {
@@ -73,8 +73,9 @@
       ".cl-draw-status{flex:1 1 100%;margin:0;color:#c6cce0;font:12px/1.4 system-ui}",
       "#clDrawingCanvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:18;pointer-events:none;touch-action:none}",
       "#priceChartArea.cl-drawing-active #clDrawingCanvas{pointer-events:auto;cursor:default}",
-      "#clDrawAimPlus[hidden]{display:none!important}",
-      "#clDrawAimPlus{position:absolute;z-index:19;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;border:1px solid #fff;background:#181628;color:#fff;font:700 23px system-ui;touch-action:manipulation;line-height:1}",
+      "#clDrawAimPlus[hidden],#clDrawAimGrip[hidden]{display:none!important}",
+      "#clDrawAimGrip{position:absolute;z-index:19;transform:translate(-50%,-50%);width:48px;height:56px;touch-action:none;background:none;pointer-events:auto}",
+      "#clDrawAimPlus{position:absolute;z-index:19;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;border:0;background:radial-gradient(circle,#181628 0 9px,#fff 9px 10px,transparent 11px);color:#fff;font:700 14px system-ui;touch-action:manipulation;line-height:1;padding:0}",
       "@media(max-width:430px){.cl-draw-toolbar{gap:5px;padding:7px}.cl-draw-toolbar button{min-height:36px;padding:6px 8px;font-size:11px}.cl-draw-price{flex-basis:100%}}"
     ].join("\n");
     document.head.append(style);
@@ -178,7 +179,11 @@
         hideAim();pointer=null;place(p);redraw();
       });
       aimButton.id="clDrawAimPlus";aimButton.hidden=true;
-      area.append(canvas,aimButton);
+      directGrip=document.createElement("span");
+      directGrip.id="clDrawAimGrip";directGrip.hidden=true;
+      directGrip.setAttribute("aria-hidden","true");
+      area.append(canvas,directGrip,aimButton);
+      bindDirectGrip();
       ctx = canvas.getContext("2d");
     }
     canvas?.addEventListener("pointerdown", onPointerDown);
@@ -259,6 +264,7 @@
     if (!nextChart || !nextCandle) return;
     const changed = chart !== nextChart;
     if (chart && changed) {
+      restoreChartCursor();
       try { chart.timeScale().unsubscribeVisibleLogicalRangeChange(onChartRange); } catch {}
     }
     chart = nextChart; candle = nextCandle;
@@ -427,12 +433,7 @@
     if (!drawingMode || !pointer || !ctx) return;
     if(placementId!==null||pendingAim){
       const pt=pointAt(pointer.x,pointer.y),cursor=pointCoords(pt);
-      if(cursor&&[cursor.x,cursor.y].every(Number.isFinite)){
-        strokeLine({x:0,y:cursor.y},{x:paneWidth(),y:cursor.y},false,true);
-        strokeLine({x:cursor.x,y:0},{x:cursor.x,y:canvas.clientHeight},false,true);
-        ctx.save();ctx.fillStyle="#142030";ctx.strokeStyle="#fff";ctx.lineWidth=1.5;
-        ctx.beginPath();ctx.arc(cursor.x,cursor.y,4,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
-      }
+      if(cursor&&[cursor.x,cursor.y].every(Number.isFinite))drawSmallAim(cursor);
     }
     if(!draft)return;
     if(tool==="risk"){
@@ -462,20 +463,77 @@
       drawPreview();ctx.restore();updateDeleteButton();
     });
   }
+  function drawSmallAim({x,y}){
+    const radius=9;
+    ctx.save();ctx.lineWidth=2.8;ctx.strokeStyle="#151525";ctx.beginPath();
+    ctx.moveTo(x-radius,y);ctx.lineTo(x+radius,y);ctx.moveTo(x,y-radius);ctx.lineTo(x,y+radius);
+    ctx.stroke();ctx.lineWidth=1.2;ctx.strokeStyle="#eaeafa";ctx.stroke();ctx.restore();
+  }
   function drawDirectAim(){
     const q=pointCoords(directAim?.point);
-    if(!q||![q.x,q.y].every(Number.isFinite))return;
-    ctx.save();ctx.globalAlpha=.78;
-    strokeLine({x:0,y:q.y},{x:paneWidth(),y:q.y},false,true);
-    strokeLine({x:q.x,y:0},{x:q.x,y:canvas.clientHeight},false,true);
-    ctx.restore();
+    if(q&&[q.x,q.y].every(Number.isFinite))drawSmallAim(q);
+  }
+  function hideChartCursor(){
+    if(managedCrosshair||!chart?.applyOptions)return;
+    const value=chart.options?.()?.crosshair?.mode;
+    if(!Number.isFinite(value))return;
+    managedCrosshair={chart,mode:value};
+    chart.clearCrosshairPosition?.();
+    chart.applyOptions({crosshair:{mode:window.LightweightCharts?.CrosshairMode?.Hidden??2}});
+  }
+  function restoreChartCursor(){
+    if(!managedCrosshair||directAim||placementId!==null||pendingAim)return;
+    const saved=managedCrosshair;managedCrosshair=null;
+    saved.chart.clearCrosshairPosition?.();
+    saved.chart.applyOptions({crosshair:{mode:saved.mode}});
   }
   function clearDirectAim(){
     clearTimeout(directTimer);directTimer=0;
     if(!directAim)return;
     directAim=null;if(aimButton&&!pendingAim)aimButton.hidden=true;
+    if(directGrip){
+      directGrip.hidden=true;
+      const id=gripId;gripId=null;gripStart=null;
+      if(id!==null)try{if(directGrip.hasPointerCapture(id))directGrip.releasePointerCapture(id);}catch{}
+    }
     try{chart?.clearCrosshairPosition?.();}catch{}
-    redraw();
+    restoreChartCursor();redraw();
+  }
+  function leaveDirectControls(){
+    const q=pointCoords(directAim?.point);
+    if(!q||![q.x,q.y].every(Number.isFinite)){clearDirectAim();return;}
+    positionAimButton(q,"Marcar entrada y abrir Riesgo/beneficio");
+    // An invisible, localized handle under the offset cross can be re-grabbed.
+    directGrip.style.left=clamp(q.x,0,paneWidth())+"px";
+    directGrip.style.top=clamp(q.y+42,0,canvas.clientHeight)+"px";
+    directGrip.hidden=false;
+    clearTimeout(directTimer);directTimer=setTimeout(clearDirectAim,4000);
+  }
+  function bindDirectGrip(){
+    function move(event){
+      if(event.pointerId!==gripId||!gripStart)return;
+      event.preventDefault();event.stopPropagation();
+      const raw=pointerXY(event),w=paneWidth(),h=canvas.clientHeight;
+      const p=aim(gripStart.q.x+raw.x-gripStart.raw.x,gripStart.q.y+raw.y-gripStart.raw.y,w,h,false);
+      const point=pointAt(p.x,p.y);if(point){directAim={point};redraw();}
+    }
+    directGrip.addEventListener("pointerdown",event=>{
+      if(drawingMode||!directAim||gripId!==null||event.isPrimary===false)return;
+      const q=pointCoords(directAim.point);
+      if(!q||![q.x,q.y].every(Number.isFinite))return;
+      event.preventDefault();event.stopPropagation();clearTimeout(directTimer);
+      gripId=event.pointerId;gripStart={q,raw:pointerXY(event)};aimButton.hidden=true;
+      try{directGrip.setPointerCapture(gripId);}catch{}
+    });
+    directGrip.addEventListener("pointermove",move);
+    directGrip.addEventListener("pointerup",event=>{
+      if(event.pointerId!==gripId)return;
+      move(event);const id=gripId;gripId=null;gripStart=null;
+      try{if(directGrip.hasPointerCapture(id))directGrip.releasePointerCapture(id);}catch{}
+      leaveDirectControls();
+    });
+    for(const name of ["pointercancel","lostpointercapture"])
+      directGrip.addEventListener(name,event=>{if(event.pointerId===gripId)clearDirectAim();});
   }
   function bindDirectAim(host){
     if(!host)return;
@@ -489,30 +547,41 @@
       const p=aim(raw.x,raw.y,width,height,true),point=pointAt(p.x,p.y);
       if(!point)return;
       const q=pointCoords(point);if(!q||!Number.isFinite(q.x)||!Number.isFinite(q.y))return;
-      directTouch={id:event.pointerId,x:event.clientX,y:event.clientY};
+      directTouch={id:event.pointerId,x:event.clientX,y:event.clientY,startedAt:performance.now(),adjusting:false};
       directAim={point};
-      redraw();
+      hideChartCursor();redraw();
     },passive);
-    host.addEventListener("pointermove",event=>{
-      if(directTouch?.id===event.pointerId&&Math.hypot(event.clientX-directTouch.x,event.clientY-directTouch.y)>8){
-        directTouch=null;clearDirectAim();
+    // Leave fast swipes and pinch zoom to the browser. A vertical move after a short
+    // hold is precise aiming; cancel the native scroll before it takes the gesture.
+    host.addEventListener("touchmove",event=>{
+      if(drawingMode||!directTouch||!directAim)return;
+      if(event.touches.length!==1){directTouch=null;clearDirectAim();return;}
+      const finger=event.touches[0];
+      const dx=finger.clientX-directTouch.x,dy=finger.clientY-directTouch.y;
+      if(!directTouch.adjusting){
+        if(Math.hypot(dx,dy)<=8)return;
+        if(Math.abs(dy)<=Math.abs(dx)||performance.now()-directTouch.startedAt<160||
+            !event.cancelable){directTouch=null;clearDirectAim();return;}
+        directTouch.adjusting=true;
       }
-    },passive);
+      if(!event.cancelable){directTouch=null;clearDirectAim();return;}
+      event.preventDefault();event.stopPropagation();
+      const raw=pointerXY(finger),p=aim(raw.x,raw.y,paneWidth(),canvas.clientHeight,true);
+      const point=pointAt(p.x,p.y);
+      if(point){directAim={point};redraw();}
+    },{capture:true,passive:false});
     host.addEventListener("pointerup",event=>{
       if(!drawingMode&&event.pointerType==="touch")
         requestAnimationFrame(()=>{try{chart?.clearCrosshairPosition?.();}catch{}});
       if(directTouch?.id!==event.pointerId)return;
       directTouch=null;
       if(!directAim)return;
-      const q=pointCoords(directAim.point);
-      if(!q||![q.x,q.y].every(Number.isFinite)){clearDirectAim();return;}
-      positionAimButton(q,"Marcar entrada y abrir Riesgo/beneficio");
-      directTimer=setTimeout(clearDirectAim,2200);
+      leaveDirectControls();
     },passive);
     for(const name of ["pointercancel","wheel"])host.addEventListener(name,()=>{directTouch=null;clearDirectAim();},passive);
     host.addEventListener("pointerleave",()=>{if(directTouch){directTouch=null;clearDirectAim();}},passive);
     document.addEventListener("pointerdown",e=>{
-      if(directAim&&!host.contains(e.target)&&!aimButton.contains(e.target)){directTouch=null;clearDirectAim();}
+      if(directAim&&!host.contains(e.target)&&!aimButton.contains(e.target)&&!directGrip.contains(e.target)){directTouch=null;clearDirectAim();}
     },passive);
     window.addEventListener("blur",()=>{directTouch=null;clearDirectAim();});
   }
@@ -573,6 +642,7 @@
     if(event.pointerType==="touch"||event.pointerType==="pen"){
       hideAim();
       placementId=event.pointerId;
+      hideChartCursor();
       pointer=aim(p.x,p.y,paneWidth(),canvas.clientHeight,true);
       try{canvas.setPointerCapture(event.pointerId);}catch{}
       redraw();return;
@@ -658,12 +728,13 @@
   function releasePlacement(){
     const id=placementId;placementId=null;pointer=null;
     if(id!==null)try{if(canvas?.hasPointerCapture(id))canvas.releasePointerCapture(id);}catch{}
+    restoreChartCursor();
   }
-  function hideAim(){pendingAim=null;if(aimButton)aimButton.hidden=true;}
+  function hideAim(){pendingAim=null;if(aimButton)aimButton.hidden=true;restoreChartCursor();}
   function showAim(p){
     const q=pointCoords(pointAt(p.x,p.y));
     if(!q||![q.x,q.y].every(Number.isFinite))return;
-    pendingAim=p;pointer=p;
+    pendingAim=p;pointer=p;hideChartCursor();
     const stage=tool==="measure"?(draft?"final":"inicio"):!draft?"entrada":draft.target?"stop":"objetivo";
     positionAimButton(q,"Confirmar "+stage);
     priceStatus.textContent="Pulsa + para confirmar "+stage+", o arrastra para ajustar.";
