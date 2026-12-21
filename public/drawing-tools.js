@@ -18,10 +18,27 @@
     const dir=side==="Short"?-1:1;
     return {a:{...entry},b:{...entry,price:entry.price*(1+.02*dir)},stop:{...entry,price:entry.price*(1-.01*dir)}};
   }
+  function translateRisk(item,deltaTime,deltaPrice){
+    const entry=item.a.price+deltaPrice;
+    if(!Number.isFinite(entry)||entry<=0||!Number.isFinite(deltaTime))return null;
+    const ratio=entry/item.a.price;
+    const move=p=>({time:p.time+deltaTime,price:p.price*ratio});
+    return {a:{time:item.a.time+deltaTime,price:entry},b:move(item.b),stop:move(item.stop)};
+  }
+  function adjustRiskLevel(item,field,price){
+    const entry=item.a.price, delta=price-entry;
+    if(!Number.isFinite(price)||price<=0||Math.abs(delta)<entry*.00001)return null;
+    if(field==="stop"){
+      return riskReward(entry,item.b.price,price)?{b:{...item.b},stop:{...item.stop,price}}:null;
+    }
+    if(field!=="target")return null;
+    const stopPrice=entry-Math.sign(delta)*Math.abs(item.stop.price-entry);
+    return riskReward(entry,price,stopPrice)?{b:{...item.b,price},stop:{...item.stop,price:stopPrice}}:null;
+  }
   function percentChange(start,end){
     return [start,end].every(p=>Number.isFinite(p)&&p>0)?(end-start)*100/start:null;
   }
-  if(typeof module==='object'&&module.exports){module.exports={aim,riskReward,percentChange,sampleRisk};return;}
+  if(typeof module==='object'&&module.exports){module.exports={aim,riskReward,percentChange,sampleRisk,translateRisk,adjustRiskLevel};return;}
   if (window.__CL_DRAWING_TOOLS_V6__) return;
   window.__CL_DRAWING_TOOLS_V6__ = true;
 
@@ -42,7 +59,8 @@
   let active = false, drawingMode = false, tool = "select", selectedId = null, draft = null, pointer = null, editDrag = null, placementId = null;
   let observer = null, frame = 0, lastSelection = "";
   let drawings = readDrawings();
-  let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, aimBadge, aimPrice, aimPercent, pendingAim=null, directAim=null, directTouch=null, directTimer=0, directGrip, gripId=null, gripStart=null, managedCrosshair=null, riskControls, riskText, riskSideButton, riskId=null;
+  let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, aimBadge, aimPrice, aimPercent, pendingAim=null, directAim=null, directTouch=null, directTimer=0, directGrip, gripId=null, gripStart=null, managedCrosshair=null, riskControls, riskText, riskId=null, riskBoxDrag=null;
+  const riskGrips={};
 
   function readDrawings() {
     try {
@@ -74,7 +92,9 @@
       ".cl-draw-toolbar button:disabled{opacity:.4}",
       ".cl-draw-price{display:flex;align-items:center;gap:6px;flex:1 1 260px;min-width:230px}",
       ".cl-draw-price input{width:100%;min-width:100px;height:38px;padding:0 9px;border:1px solid #525c73;border-radius:8px;background:#080b12;color:#fff;font-size:13px}",
-      ".cl-risk-controls[hidden]{display:none!important}",
+      ".cl-risk-controls[hidden],.cl-risk-grip[hidden]{display:none!important}",
+      ".cl-risk-grip{position:absolute;z-index:18;touch-action:none;cursor:ns-resize;background:transparent}",
+      ".cl-risk-grip[data-risk-grip=move]{z-index:19;cursor:move}",
       ".cl-risk-controls{width:100%;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 0;color:#edf0f8}",
       ".cl-risk-controls output{font:600 12px system-ui;margin-right:4px}",
       ".cl-draw-status{flex:1 1 100%;margin:0;color:#c6cce0;font:12px/1.4 system-ui}",
@@ -160,8 +180,7 @@
     toolbar.append(deleteButton);
     riskControls=document.createElement("div");riskControls.className="cl-risk-controls";riskControls.hidden=true;
     riskText=document.createElement("output");riskText.setAttribute("aria-live","polite");
-    riskSideButton=button("Invertir dirección","Cambiar entre Long y Short",flipRisk);
-    riskControls.append(riskText,riskSideButton,
+    riskControls.append(riskText,
       button("Objetivo","Ajustar precio objetivo",()=>beginRiskEdit("riskTarget")),
       button("Stop","Ajustar precio del stop",()=>beginRiskEdit("riskStop")),
       button("× Quitar recuadro","Quitar este recuadro",removeRisk));
@@ -207,6 +226,11 @@
       directGrip.setAttribute("aria-hidden","true");
       area.append(canvas,directGrip,aimBadge);
       bindDirectGrip();
+      for(const kind of ["target","stop","move"]){
+        const grip=document.createElement("span");grip.id="clRiskGrip-"+kind;grip.className="cl-risk-grip";
+        grip.dataset.riskGrip=kind;grip.hidden=true;grip.setAttribute("aria-hidden","true");
+        area.append(grip);riskGrips[kind]=grip;bindRiskGrip(grip,kind);
+      }
       ctx = canvas.getContext("2d");
     }
     canvas?.addEventListener("pointerdown", onPointerDown);
@@ -214,7 +238,7 @@
     canvas?.addEventListener("pointerup", onPointerUp);
     canvas?.addEventListener("pointercancel", onPointerCancel);
     canvas?.addEventListener("lostpointercapture", onPointerCancel);
-    window.addEventListener("blur",()=>{if(placementId!==null)cancelPlacement();});
+    window.addEventListener("blur",()=>{if(placementId!==null)cancelPlacement();endRiskGrip(false);});
     document.addEventListener("keydown",e=>{if(e.key==="Escape"&&drawingMode&&(placementId!==null||pendingAim||["risk","riskTarget","riskStop","measure"].includes(tool)))cancelPlacement();});
     if (window.ResizeObserver && area) {
       observer = new ResizeObserver(redraw);
@@ -252,12 +276,12 @@
     riskControls.hidden=!calc;
     if(!calc)return;
     riskText.textContent=calc.side+" · Objetivo "+calc.reward.toFixed(2)+"% · Stop "+calc.risk.toFixed(2)+"% · B/R "+(calc.reward/calc.risk).toFixed(2)+":1";
-    riskSideButton.textContent=calc.side==="Long"?"Cambiar a Short":"Cambiar a Long";
+
   }
   function createRisk(point){
     const item={id:makeId(),scope:scopeKey(),type:"risk",...sampleRisk(point)};
     drawings.push(item);selectedId=riskId=item.id;
-    finishPlace("Niveles de ejemplo: objetivo 2%, stop 1%. Puedes cambiarlos o quitar el recuadro.");
+    finishPlace("Ejemplo: objetivo 2%, stop 1%. Jala el verde a otro lado para cambiar de dirección.");
   }
   function removeRisk(){
     const item=currentRisk();if(!item)return;
@@ -265,12 +289,6 @@
     if(selectedId===item.id)selectedId=null;
     riskId=null;chooseTool("select",toolbar.querySelector('[data-draw-tool="select"]'));
     finishPlace("Recuadro quitado. No se modificó ninguna operación.");
-  }
-  function flipRisk(){
-    const item=currentRisk();if(!item)return;
-    const price=item.a.price,b=2*price-item.b.price,stop=2*price-item.stop.price;
-    if(!riskReward(price,b,stop)){priceStatus.textContent="Primero acerca los niveles a la entrada.";return;}
-    item.b.price=b;item.stop.price=stop;riskId=item.id;saveDrawings();syncRiskControls();redraw();
   }
   function beginRiskEdit(name){
     const item=currentRisk();if(!item)return;
@@ -461,9 +479,21 @@
     const selected = item.id === selectedId, width = paneWidth(), height = canvas.clientHeight;
     if(item.type==="risk"){
       const pt=drawingMode&&pointer&&riskId===item.id&&["riskTarget","riskStop"].includes(tool)?pointAt(pointer.x,pointer.y):null;
-      const b=tool==="riskTarget"&&pt?pt:item.b,stop=tool==="riskStop"&&pt?pt:item.stop;
-      if(pt&&riskReward(item.a.price,b.price,stop.price))renderRisk(item.a,b,stop);
+      const preview=pt&&adjustRiskLevel(item,tool==="riskTarget"?"target":"stop",pt.price);
+      if(preview)renderRisk(item.a,preview.b,preview.stop);
       else renderRisk(item.a,item.b,item.stop);
+      if(selected&&tool==="edit"){
+        const g=riskGeometry(item.a,item.b,item.stop);
+        if(g){
+          const x=clamp(g.right-10,0,width),p=[g.b?.y,g.a?.y,g.c?.y];
+          // In a compact box keep its interior clear for moving the entire drawing.
+          // Per-level editing stays available from the existing Objetivo and Stop controls.
+          if(p.every(Number.isFinite)){
+            ctx.save();ctx.fillStyle="#f2efff";ctx.strokeStyle="#51428a";ctx.lineWidth=1.1;
+            ctx.beginPath();ctx.arc(x,g.a.y,4,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+          }
+        }
+      }
       return;
     }
     if(item.type==="measure"){renderMeasure(item.a,item.b);return;}
@@ -527,8 +557,68 @@
       if(directAim&&!drawingMode)drawDirectAim();
       else if(!pendingAim&&placementId===null&&aimBadge)aimBadge.hidden=true;
       if(draft?.tool==="risk"&&!pointer)renderRisk(draft.point,draft.target,null,true);
-      drawPreview();ctx.restore();updateDeleteButton();
+      drawPreview();ctx.restore();syncRiskGrips();updateDeleteButton();
     });
+  }
+  function syncRiskGrips(){
+    const item=currentRisk(),g=item&&riskGeometry(item.a,item.b,item.stop);
+    const w=paneWidth(),h=canvas.clientHeight,enabled=g?.b&&g?.c&&(!drawingMode||Boolean(riskBoxDrag));
+    if(!enabled){for(const e of Object.values(riskGrips))e.hidden=true;return;}
+    const left=clamp(g.left,0,w),right=clamp(g.right,0,w),y=g.a.y;
+    if(![left,right,y,g.b.y,g.c.y].every(Number.isFinite)||right-left<12){
+      for(const e of Object.values(riskGrips))e.hidden=true;return;
+    }
+    function placeGrip(kind,y1,y2){
+      const e=riskGrips[kind];if(!e)return;
+      const top=clamp(Math.min(y1,y2),0,h),bottom=clamp(Math.max(y1,y2),0,h);
+      e.hidden=bottom-top<5;
+      Object.assign(e.style,{left:left+"px",width:(right-left)+"px",top:top+"px",height:(bottom-top)+"px"});
+    }
+    // Keep different hit areas on each side even at a far zoom or when the bands are thin.
+    const targetSign=Math.sign(g.b.y-y)||-1,stopSign=-targetSign;
+    placeGrip("target",y+7*targetSign,y+Math.max(26,Math.abs(g.b.y-y))*targetSign);
+    placeGrip("stop",y+7*stopSign,y+Math.max(26,Math.abs(g.c.y-y))*stopSign);
+    placeGrip("move",y-7,y+7);
+  }
+  function endRiskGrip(save){
+    if(!riskBoxDrag)return;
+    const {id,pointerId,grip,original,changed}=riskBoxDrag;
+    riskBoxDrag=null;
+    try{if(grip.hasPointerCapture(pointerId))grip.releasePointerCapture(pointerId);}catch{}
+    const item=drawings.find(d=>d.id===id);
+    if(item&&changed){
+      if(save){saveDrawings();priceStatus.textContent="Recuadro ajustado.";}
+      else Object.assign(item,original);
+    }
+    redraw();
+  }
+  function bindRiskGrip(grip,kind){
+    function move(event){
+      const drag=riskBoxDrag;
+      if(!drag||drag.pointerId!==event.pointerId)return;
+      event.preventDefault();event.stopPropagation();
+      const raw=pointerXY(event),point=pointAt(clamp(raw.x,0,paneWidth()),clamp(raw.y,0,canvas.clientHeight));
+      if(!point)return;
+      const {original,start}=drag,dp=point.price-start.price,dt=point.time-start.time;
+      const item=drawings.find(d=>d.id===drag.id);
+      if(!item||(!drag.changed&&Math.hypot(raw.x-drag.raw.x,raw.y-drag.raw.y)<3))return;
+      const next=kind==="move"?translateRisk(original,dt,dp):
+        adjustRiskLevel(original,kind,(kind==="stop"?original.stop:original.b).price+dp);
+      if(next){drag.changed=true;Object.assign(item,next);redraw();}
+    }
+    grip.addEventListener("pointerdown",event=>{
+      if(riskBoxDrag||event.isPrimary===false||event.button!==0)return;
+      const item=currentRisk(),raw=pointerXY(event),start=pointAt(raw.x,raw.y);
+      if(!item||!start)return;
+      event.preventDefault();event.stopPropagation();clearDirectAim();
+      riskId=selectedId=item.id;
+      riskBoxDrag={id:item.id,grip,pointerId:event.pointerId,raw,start,changed:false,original:{a:{...item.a},b:{...item.b},stop:{...item.stop}}};
+      try{grip.setPointerCapture(event.pointerId);}catch{}
+    });
+    grip.addEventListener("pointermove",move);
+    grip.addEventListener("pointerup",event=>{if(riskBoxDrag?.pointerId===event.pointerId){move(event);endRiskGrip(true);}});
+    for(const name of ["pointercancel","lostpointercapture"])
+      grip.addEventListener(name,event=>{if(riskBoxDrag?.pointerId===event.pointerId)endRiskGrip(false);});
   }
   function drawReferenceAim({x,y},point){
     if(x<0||x>paneWidth()||y<0||y>canvas.clientHeight){aimBadge.hidden=true;return;}
@@ -706,7 +796,14 @@
     }
     if(tool==="edit"){
       const item=hitTest(p); if(!item){priceStatus.textContent="Toca un dibujo existente para seleccionarlo y ajustarlo.";return;}
-      if(item.type==="risk"){riskId=selectedId=item.id;chooseTool("select",toolbar.querySelector('[data-draw-tool="select"]'));priceStatus.textContent="Usa Objetivo, Stop o Quitar recuadro.";return;}
+      if(item.type==="risk"){
+        const start=pointAt(p.x,p.y);if(!start)return;
+        riskId=selectedId=item.id;
+        editDrag={id:item.id,mode:"riskMove",start,pointerId:event.pointerId,original:{...item,a:{...item.a},b:{...item.b},stop:{...item.stop}}};
+        try{canvas.setPointerCapture(event.pointerId);}catch{}
+        priceStatus.textContent="Arrastra el recuadro completo; suelta para fijarlo.";
+        redraw();return;
+      }
       if(item.type==="measure"){priceStatus.textContent="Para cambiar la medición, borra este recuadro y marca uno nuevo.";return;}
       selectedId=item.id;
       const c=coords(item),start=pointAt(p.x,p.y);
@@ -748,11 +845,9 @@
     if(tool==="risk"){createRisk(first);return true;}
     if(tool==="riskTarget"||tool==="riskStop"){
       const item=currentRisk();if(!item||riskId!==item.id)return false;
-      const b=tool==="riskTarget"?first:item.b,stop=tool==="riskStop"?first:item.stop;
-      if(!riskReward(item.a.price,b.price,stop.price)){
-        priceStatus.textContent="Objetivo y stop deben quedar en lados opuestos de la entrada.";return false;
-      }
-      item.b=b;item.stop=stop;
+      const next=adjustRiskLevel(item,tool==="riskTarget"?"target":"stop",first.price);
+      if(!next){priceStatus.textContent="El stop debe quedar del lado contrario al objetivo.";return false;}
+      Object.assign(item,next);
       finishPlace("Nivel actualizado. Ya puedes mover la gráfica.");
       return true;
     }
@@ -786,6 +881,11 @@
     const item=drawings.find(drawing=>drawing.id===editDrag.id),point=pointAt(p.x,p.y);
     if(!item||!point)return;
     const {original,mode,start}=editDrag;
+    if(mode==="riskMove"){
+      const moved=translateRisk(original,point.time-start.time,point.price-start.price);
+      if(moved)Object.assign(item,moved);
+      return;
+    }
     if(item.type==="horizontal"){item.price=point.price;return;}
     if(item.type==="vertical"){item.time=point.time;return;}
     if(mode.startsWith("corner:")&&item.type==="rect"){
@@ -833,8 +933,10 @@
     }
     if(!editDrag||editDrag.pointerId!==event.pointerId)return;
     event.preventDefault();event.stopPropagation();
+    const movedRisk=editDrag.mode==="riskMove";
+    if(movedRisk){const raw=pointerXY(event);updateEdit(aim(raw.x,raw.y,paneWidth(),canvas.clientHeight,false));}
     editDrag=null;drawingMode=false;$("priceChartArea")?.classList.remove("cl-drawing-active");
-    saveDrawings();priceStatus.textContent="Dibujo ajustado. Ya puedes mover la gráfica.";redraw();
+    saveDrawings();priceStatus.textContent=movedRisk?"Recuadro movido. Conserva tus porcentajes.":"Dibujo ajustado. Ya puedes mover la gráfica.";redraw();
   }
   function onPointerCancel(event){
     if(placementId===event.pointerId){cancelPlacement();return;}
@@ -846,7 +948,7 @@
   function init() {
     buildUI();
     for(const id of ["symbol","interval","exchange","market"])$(id)?.addEventListener("change",()=>{clearDirectAim();if(draft||pendingAim||placementId!==null)cancelPlacement();selectedId=null;rows=$rows();lastSelection=scopeKey();redraw();});
-    window.addEventListener("cryptolexuz:screen-change",e=>{clearDirectAim();if(e.detail?.screen!=="charts"&&(draft||pendingAim||placementId!==null))cancelPlacement();redraw();});
+    window.addEventListener("cryptolexuz:screen-change",e=>{clearDirectAim();endRiskGrip(false);if(e.detail?.screen!=="charts"&&(draft||pendingAim||placementId!==null))cancelPlacement();redraw();});
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true}); else init();
   window.CryptolexuzDrawings={version:"6",redraw,open:()=>{if(!active)toggleMenu();},close:()=>{if(active)toggleMenu();},getDrawings:()=>visibleDrawings().map(item=>({...item}))};
