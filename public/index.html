@@ -338,7 +338,7 @@ html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSectio
 <script defer src="market-structure.js?v=2"></script>
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
-<script defer src="app.js?v=20261221.nombres-usdt"></script>
+<script defer src="app.js?v=20261222.linea-precio"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
 <script defer src="multichart.js?v=20261215.panel2"></script>
 <script defer src="demo-trading.js?v=20261219.demo-colores"></script>
@@ -1836,7 +1836,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 (() => {
   const bindCurrentPriceLabel=event=>{
     const candle=event?.detail?.candleSeries??window.CryptolexuzChart?.candle;
-    candle?.applyOptions({lastValueVisible:false,priceLineVisible:false});
+    candle?.applyOptions(window.CLComparisonPanel?{lastValueVisible:false,priceLineVisible:false}:{lastValueVisible:false});
   };
   window.addEventListener('cryptolexuz:chart-ready',bindCurrentPriceLabel);
   bindCurrentPriceLabel();
