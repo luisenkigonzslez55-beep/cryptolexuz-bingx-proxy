@@ -125,7 +125,7 @@
   let active = false, drawingMode = false, tool = "select", selectedId = null, draft = null, pointer = null, editDrag = null, placementId = null;
   let observer = null, frame = 0, lastSelection = "";
   let drawings = readDrawings();
-  let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, aimBadge, aimPrice, aimPercent, pendingAim=null, directAim=null, directTouch=null, directTimer=0, directGrip, gripId=null, gripStart=null, managedCrosshair=null, riskControls, riskText, riskId=null, riskBoxDrag=null;
+  let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, aimBadge, aimPrice, aimPercent, pendingAim=null, directAim=null, directTouch=null, directTimer=0, holdTimer=0, managedCrosshair=null, riskControls, riskText, riskId=null, riskBoxDrag=null;
   const riskGrips={},pullbackCache=new WeakMap();
   let touchCursor=window.matchMedia?.("(pointer: coarse)")?.matches===true,lastTouchInput=-Infinity;
 
@@ -167,8 +167,7 @@
       ".cl-draw-status{flex:1 1 100%;margin:0;color:#c6cce0;font:12px/1.4 system-ui}",
       "#clDrawingCanvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:18;pointer-events:none;touch-action:none}",
       "#priceChartArea.cl-drawing-active #clDrawingCanvas{pointer-events:auto;cursor:default}",
-      "#clDrawAimPlus[hidden],#clDrawAimGrip[hidden],#clDrawAimBadge[hidden],#clDrawAimPercent[hidden]{display:none!important}",
-      "#clDrawAimGrip{position:absolute;z-index:19;transform:translate(-50%,-50%);width:48px;height:56px;touch-action:none;background:none;pointer-events:auto}",
+      "#clDrawAimPlus[hidden],#clDrawAimBadge[hidden],#clDrawAimPercent[hidden]{display:none!important}",
       "#clDrawAimBadge{position:absolute;right:3px;z-index:20;transform:translateY(-50%);display:flex;gap:2px;align-items:stretch;pointer-events:none}",
       "#clDrawAimPlus,#clDrawAimQuote{box-sizing:border-box;background:#f6f7fa;color:#13151c;border:1px solid #d5d8e1;border-radius:4px}",
       "#clDrawAimPlus{width:30px;min-height:34px;display:grid;place-items:center;pointer-events:auto;touch-action:manipulation;padding:0}",
@@ -289,10 +288,7 @@
       aimPrice=document.createElement("span");aimPrice.id="clDrawAimPrice";
       aimPercent=document.createElement("small");aimPercent.id="clDrawAimPercent";quote.append(aimPrice,aimPercent);
       aimBadge.append(aimButton,quote);
-      directGrip=document.createElement("span");directGrip.id="clDrawAimGrip";directGrip.hidden=true;
-      directGrip.setAttribute("aria-hidden","true");
-      area.append(canvas,directGrip,aimBadge);
-      bindDirectGrip();
+      area.append(canvas,aimBadge);
       for(const kind of ["target","stop","move"]){
         const grip=document.createElement("span");grip.id="clRiskGrip-"+kind;grip.className="cl-risk-grip";
         grip.dataset.riskGrip=kind;grip.hidden=true;grip.setAttribute("aria-hidden","true");
@@ -762,11 +758,6 @@
     clearTimeout(directTimer);directTimer=0;
     if(!directAim)return;
     directAim=null;if(aimButton&&!pendingAim){aimButton.hidden=true;aimBadge.hidden=true;}
-    if(directGrip){
-      directGrip.hidden=true;
-      const id=gripId;gripId=null;gripStart=null;
-      if(id!==null)try{if(directGrip.hasPointerCapture(id))directGrip.releasePointerCapture(id);}catch{}
-    }
     try{chart?.clearCrosshairPosition?.();}catch{}
     restoreChartCursor();redraw();
   }
@@ -774,37 +765,11 @@
     const q=pointCoords(directAim?.point);
     if(!q||![q.x,q.y].every(Number.isFinite)){clearDirectAim();return;}
     positionAimButton(q,"Marcar entrada y abrir Riesgo/beneficio");
-    // An invisible, localized handle under the offset cross can be re-grabbed.
-    directGrip.style.left=clamp(q.x,0,paneWidth())+"px";
-    directGrip.style.top=clamp(q.y+42,0,canvas.clientHeight)+"px";
-    directGrip.hidden=false;
     clearTimeout(directTimer);directTimer=setTimeout(clearDirectAim,4000);
   }
-  function bindDirectGrip(){
-    function move(event){
-      if(event.pointerId!==gripId||!gripStart)return;
-      event.preventDefault();event.stopPropagation();
-      const raw=pointerXY(event),w=paneWidth(),h=canvas.clientHeight;
-      const p=aim(gripStart.q.x+raw.x-gripStart.raw.x,gripStart.q.y+raw.y-gripStart.raw.y,w,h,false);
-      const point=pointAt(p.x,p.y);if(point){directAim={point};redraw();}
-    }
-    directGrip.addEventListener("pointerdown",event=>{
-      if(drawingMode||!directAim||gripId!==null||event.isPrimary===false)return;
-      const q=pointCoords(directAim.point);
-      if(!q||![q.x,q.y].every(Number.isFinite))return;
-      event.preventDefault();event.stopPropagation();clearTimeout(directTimer);
-      gripId=event.pointerId;gripStart={q,raw:pointerXY(event)};aimButton.hidden=true;
-      try{directGrip.setPointerCapture(gripId);}catch{}
-    });
-    directGrip.addEventListener("pointermove",move);
-    directGrip.addEventListener("pointerup",event=>{
-      if(event.pointerId!==gripId)return;
-      move(event);const id=gripId;gripId=null;gripStart=null;
-      try{if(directGrip.hasPointerCapture(id))directGrip.releasePointerCapture(id);}catch{}
-      leaveDirectControls();
-    });
-    for(const name of ["pointercancel","lostpointercapture"])
-      directGrip.addEventListener(name,event=>{if(event.pointerId===gripId)clearDirectAim();});
+  function cancelDirectTouch(){
+    clearTimeout(holdTimer);holdTimer=0;directTouch=null;
+    clearDirectAim();
   }
   function bindDirectAim(host){
     if(!host)return;
@@ -820,31 +785,31 @@
     host.addEventListener("pointerdown",event=>{
       noteInput(event);
       if(drawingMode||event.pointerType!=="touch")return;
-      clearDirectAim();
-      if(event.isPrimary===false){directTouch=null;return;}
+      cancelDirectTouch();
+      if(event.isPrimary===false)return;
       const raw=pointerXY(event),width=paneWidth(),height=canvas.clientHeight;
       if(raw.x<0||raw.x>width||raw.y<0||raw.y>height)return;
-      const p=aim(raw.x,raw.y,width,height,true),point=pointAt(p.x,p.y);
-      if(!point)return;
-      const q=pointCoords(point);if(!q||!Number.isFinite(q.x)||!Number.isFinite(q.y))return;
-      directTouch={id:event.pointerId,x:event.clientX,y:event.clientY,startedAt:performance.now(),adjusting:false};
-      directAim={point};
-      hideChartCursor();redraw();
+      const gesture={id:event.pointerId,x:event.clientX,y:event.clientY};
+      directTouch=gesture;
+      holdTimer=setTimeout(()=>{
+        holdTimer=0;
+        if(directTouch!==gesture||drawingMode)return;
+        const p=aim(raw.x,raw.y,paneWidth(),canvas.clientHeight,true),point=pointAt(p.x,p.y);
+        const q=point&&pointCoords(point);
+        if(!q||![q.x,q.y].every(Number.isFinite)){cancelDirectTouch();return;}
+        directAim={point};hideChartCursor();redraw();
+      },350);
     },passive);
-    // Leave fast swipes and pinch zoom to the browser. A vertical move after a short
-    // hold is precise aiming; cancel the native scroll before it takes the gesture.
     host.addEventListener("touchmove",event=>{
-      if(drawingMode||!directTouch||!directAim)return;
-      if(event.touches.length!==1){directTouch=null;clearDirectAim();return;}
+      if(drawingMode||!directTouch)return;
+      if(event.touches.length!==1){cancelDirectTouch();return;}
       const finger=event.touches[0];
-      const dx=finger.clientX-directTouch.x,dy=finger.clientY-directTouch.y;
-      if(!directTouch.adjusting){
-        if(Math.hypot(dx,dy)<=8)return;
-        if(Math.abs(dy)<=Math.abs(dx)||performance.now()-directTouch.startedAt<160||
-            !event.cancelable){directTouch=null;clearDirectAim();return;}
-        directTouch.adjusting=true;
+      if(!directAim){
+        if(Math.hypot(finger.clientX-directTouch.x,finger.clientY-directTouch.y)>8)
+          cancelDirectTouch();
+        return;
       }
-      if(!event.cancelable){directTouch=null;clearDirectAim();return;}
+      if(!event.cancelable){cancelDirectTouch();return;}
       event.preventDefault();event.stopPropagation();
       const raw=pointerXY(finger),p=aim(raw.x,raw.y,paneWidth(),canvas.clientHeight,true);
       const point=pointAt(p.x,p.y);
@@ -854,16 +819,16 @@
       if(!drawingMode&&event.pointerType==="touch")
         requestAnimationFrame(()=>{try{chart?.clearCrosshairPosition?.();}catch{}});
       if(directTouch?.id!==event.pointerId)return;
-      directTouch=null;
+      clearTimeout(holdTimer);holdTimer=0;directTouch=null;
       if(!directAim)return;
       leaveDirectControls();
     },passive);
-    for(const name of ["pointercancel","wheel"])host.addEventListener(name,()=>{directTouch=null;clearDirectAim();},passive);
-    host.addEventListener("pointerleave",()=>{if(directTouch){directTouch=null;clearDirectAim();}},passive);
+    for(const name of ["pointercancel","wheel"])host.addEventListener(name,cancelDirectTouch,passive);
+    host.addEventListener("pointerleave",()=>{if(directTouch)cancelDirectTouch();},passive);
     document.addEventListener("pointerdown",e=>{
-      if(directAim&&!host.contains(e.target)&&!aimButton.contains(e.target)&&!directGrip.contains(e.target)){directTouch=null;clearDirectAim();}
+      if((directTouch||directAim)&&!host.contains(e.target)&&!aimButton.contains(e.target))cancelDirectTouch();
     },passive);
-    window.addEventListener("blur",()=>{directTouch=null;clearDirectAim();});
+    window.addEventListener("blur",cancelDirectTouch);
   }
   function pointerXY(event) {
     const r=canvas.getBoundingClientRect(); return {x:event.clientX-r.left,y:event.clientY-r.top};
