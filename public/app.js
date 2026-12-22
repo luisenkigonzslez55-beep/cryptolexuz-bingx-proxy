@@ -734,9 +734,59 @@
     const grid=light?'#e6eaf2':glass?'rgba(195,205,235,0.12)':'#141414',borderColor=light?'#c6cddd':'#343434';
     return {layout:{attributionLogo:false,background:{type:'solid',color:window.CLComparisonPanel?(light?'#ffffff':'#000000'):'rgba(0,0,0,0)'},textColor:light?'#364258':'#c9d3ee',fontSize:priceLabelSize()},grid:{vertLines:{color:grid},horzLines:{color:grid}},rightPriceScale:{borderColor,minimumWidth:65},timeScale:{borderColor}};
   }
+  function mainGridAppearance(){return {grid:{vertLines:{visible:false},horzLines:{visible:false}},rightPriceScale:{textColor:'transparent',ticksVisible:false}};}
+  function squarePriceTicks(candle,height){
+    const a=candle.coordinateToPrice(0), b=candle.coordinateToPrice(height);
+    if(![a,b].every(Number.isFinite)||height<50||a===b)return {ticks:[],spacing:86};
+    const high=Math.max(a,b),low=Math.min(a,b),raw=(high-low)*85/height;
+    const magnitude=10**Math.floor(Math.log10(raw));
+    if(!magnitude||!Number.isFinite(magnitude))return {ticks:[],spacing:86};
+    const interval=([1,1.25,1.5,2,2.5,3,4,5,6,8,10].find(k=>k*magnitude>=raw)||10)*magnitude;
+    const digits=Math.min(12,Math.max(0,Math.ceil(-Math.log10(magnitude))+2)),ticks=[];
+    const first=Math.ceil(low/interval),end=Math.floor(high/interval);
+    for(let i=first;i<=end&&i-first<32;i++){
+      const value=Number((i*interval).toFixed(digits)),y=candle.priceToCoordinate(value);
+      if(y!=null&&Number.isFinite(y)&&y>=11&&y<=height-11)ticks.push({y,value,digits});
+    }
+    return {ticks,spacing:Math.max(60,Math.min(155,height*interval/(high-low)))};
+  }
+  function attachMainPriceLook(chart,candle){
+    const light=()=>document.documentElement.dataset.clAppearance==='light';
+    const paintGrid={draw(){},drawBackground(target){target.useMediaCoordinateSpace(({context:ctx,mediaSize:{width,height}})=>{
+      if(!rows.length)return;
+      const {ticks,spacing}=squarePriceTicks(candle,height);
+      ctx.save();ctx.strokeStyle=light()?'#e3e7ef':'rgba(170,180,205,.12)';ctx.lineWidth=1;
+      ctx.beginPath();
+      for(const {y} of ticks){ctx.moveTo(0,y);ctx.lineTo(width,y);}
+      for(let x=width-spacing;x>0;x-=spacing){ctx.moveTo(x,0);ctx.lineTo(x,height);}
+      ctx.stroke();ctx.restore();
+    });}};
+    const paintPrice={draw(target){target.useMediaCoordinateSpace(({context:ctx,mediaSize:{width,height}})=>{
+      const last=rows.at(-1);if(!last)return;
+      const x=chart.timeScale().timeToCoordinate(last.time), y=candle.priceToCoordinate(last.close);
+      if(![x,y].every(Number.isFinite)||x<0||x>=width||y<0||y>height)return;
+      ctx.save();ctx.strokeStyle=mainPriceLineColor();ctx.lineWidth=1;ctx.setLineDash([2,3]);
+      ctx.beginPath();ctx.moveTo(x+1,y);ctx.lineTo(width,y);ctx.stroke();ctx.restore();
+    });}};
+    const paintScale={draw(target){target.useMediaCoordinateSpace(({context:ctx,mediaSize:{width,height}})=>{
+      if(!rows.length)return;
+      const current=candle.priceToCoordinate(rows.at(-1).close);
+      const marked=levelLines.filter(l=>l.options().axisLabelVisible).map(l=>candle.priceToCoordinate(l.options().price));
+      ctx.save();ctx.fillStyle=light()?'#536179':'#a7adb9';ctx.font=priceLabelSize()+'px sans-serif';ctx.textBaseline='middle';ctx.textAlign='right';
+      for(const {y,value,digits} of squarePriceTicks(candle,height).ticks){
+        if([current,...marked].some(p=>Number.isFinite(p)&&Math.abs(p-y)<priceLabelSize()+3))continue;
+        ctx.fillText(value.toLocaleString('en-US',{maximumFractionDigits:digits}),width-7,y,Math.max(0,width-11));
+      }
+      ctx.restore();
+    });}};
+    const pane=[{zOrder:()=> 'bottom',renderer:()=>paintGrid},{zOrder:()=> 'normal',renderer:()=>paintPrice}];
+    const axis=[{zOrder:()=> 'bottom',renderer:()=>paintScale}];
+    candle.attachPrimitive({paneViews:()=>pane,priceAxisPaneViews:()=>axis});
+  }
   const mainPriceLineColor=()=>document.documentElement.dataset.clAppearance==='light'?'#28354a':'#ffffff';
   const syncChartBackground=()=>{
     for(const chart of Object.values(charts))chart?.applyOptions(chartAppearance());
+    if(!window.CLComparisonPanel)charts.price?.applyOptions(mainGridAppearance());
     if(!window.CLComparisonPanel)series.price?.applyOptions({priceLineColor:mainPriceLineColor()});
     scheduleOverlay();
   };
@@ -857,7 +907,7 @@
   function setIndicator(name,active){name=String(name||'').toLowerCase();if(name==='sweepplan'){if(active)window.CryptolexuzSweepResults?.open();return;}if(namedLines[name]){const [method,period]=namedLines[name],group=method==='ema'?'EMA':'MA',list=method==='ema'?prefs.emaLines:prefs.maLines;let line=list.find(x=>x.period===period);if(!line){const d=(method==='ema'?EMA_DEFAULT:MA_DEFAULT).find(x=>x.period===period);line={...(d||{period,color:C.purple,width:2,enabled:false})};list.push(line);}line.enabled=Boolean(active);if(active)prefs.indicators[group]=true;}else{const k=indicatorMap[name];if(!k)return;prefs.indicators[k]=Boolean(active);}saveSettings();updateButtons();updatePanelVisibility();if(rows.length)updateIndicators(true);else{updateLevels();}emit('cryptolexuz:indicator-state-updated',{settings:prefs});}
   function toggleIndicator(name){setIndicator(name,!indicatorActive(name));}
   function applySavedIndicators(){prefs=readSettings();refreshPreviousDay();if($('clFvgDisplay'))$('clFvgDisplay').value=prefs.options.fvgDisplay;if($('clSkdjLines'))$('clSkdjLines').value=skdjShowsD()?'both':'k';syncSkdjDivergenceButton();updateButtons();updatePanelVisibility();if($('chart'))$('chart').style.height=prefs.height+'px';if(rows.length)updateIndicators(true);scheduleResize();}
-  function createCharts(){if(!window.LightweightCharts||!$('chart')){put('message','No se pudo cargar Lightweight Charts.');connection('Error de gráfica',C.red);return false;}charts.price=LightweightCharts.createChart($('chart'),chartOptions(prefs.height));series.price=charts.price.addCandlestickSeries({upColor:C.green,downColor:C.red,wickUpColor:C.green,wickDownColor:C.red,borderVisible:false,...(window.CLComparisonPanel?{}:{priceLineVisible:true,priceLineWidth:1,priceLineStyle:LightweightCharts.LineStyle.Dotted,priceLineColor:mainPriceLineColor()})});rebuildMoving();for(const [name,id,height] of [['rsi','rsiChart',145],['adx','adxChart',145],['ao','aoChart',145]])if($(id))charts[name]=LightweightCharts.createChart($(id),chartOptions(height));series.volume=charts.price.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'volume-overlay',priceLineVisible:false,lastValueVisible:false,base:0});series.volume.priceScale().applyOptions({scaleMargins:{top:.79,bottom:0}});updatePanelVisibility();if(charts.rsi){series.rsi=charts.rsi.addLineSeries({color:C.purple,lineWidth:2,priceLineVisible:false});series.rsiDivergence=charts.rsi.addLineSeries({lineWidth:2,lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,pointMarkersVisible:true,autoscaleInfoProvider:()=>null});for(const level of [30,50,70])series.rsi.createPriceLine({price:level,color:'#657399',lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true});}if(charts.adx)for(const [name,color] of [['adx',C.yellow],['plus',C.green],['minus',C.red]])series[name]=charts.adx.addLineSeries({color,lineWidth:2,priceLineVisible:false});if(charts.ao){series.ao=charts.ao.addHistogramSeries({priceFormat:{type:'price',precision:5,minMove:.00001},priceScaleId:'right'});series.ao.createPriceLine({price:0,color:'#657399',lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true});}buildExtraIndicators();for(const name of ['rsi','adx','ao'])preparePanelTimeline(name);const speaker=$('rsiSpeak');if(speaker){const voice=document.createElement('span');voice.className='cl-study-voice';speaker.before(voice);voice.append(speaker);}updatePanelVisibility();charts.price.timeScale().subscribeVisibleLogicalRangeChange(syncRanges);charts.price.timeScale().subscribeVisibleLogicalRangeChange(scheduleZoneRangeUpdate);charts.price.timeScale().subscribeVisibleLogicalRangeChange(loadOlderWhenNeeded);$('chart').style.touchAction='pan-y';if($('zonesCanvas'))$('zonesCanvas').style.pointerEvents='none';if(window.ResizeObserver){const observer=new ResizeObserver(scheduleResize);for(const id of ['chart','rsiChart','adxChart','aoChart'])if($(id))observer.observe($(id));}window.addEventListener('resize',scheduleResize);try{window.CryptolexuzFibonacci?.attach?.(charts.price,series.price,{getRows:()=>rows,getSelection:selection});}catch(e){console.warn('Fibonacci:',e);}announceReady();attachProfile();setTimeout(scheduleResize,150);return true;}
+  function createCharts(){if(!window.LightweightCharts||!$('chart')){put('message','No se pudo cargar Lightweight Charts.');connection('Error de gráfica',C.red);return false;}charts.price=LightweightCharts.createChart($('chart'),chartOptions(prefs.height));if(!window.CLComparisonPanel)charts.price.applyOptions(mainGridAppearance());series.price=charts.price.addCandlestickSeries({upColor:C.green,downColor:C.red,wickUpColor:C.green,wickDownColor:C.red,borderVisible:false,...(window.CLComparisonPanel?{}:{priceLineVisible:false,lastValueVisible:true,priceLineColor:mainPriceLineColor()})});if(!window.CLComparisonPanel)attachMainPriceLook(charts.price,series.price);rebuildMoving();for(const [name,id,height] of [['rsi','rsiChart',145],['adx','adxChart',145],['ao','aoChart',145]])if($(id))charts[name]=LightweightCharts.createChart($(id),chartOptions(height));series.volume=charts.price.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'volume-overlay',priceLineVisible:false,lastValueVisible:false,base:0});series.volume.priceScale().applyOptions({scaleMargins:{top:.79,bottom:0}});updatePanelVisibility();if(charts.rsi){series.rsi=charts.rsi.addLineSeries({color:C.purple,lineWidth:2,priceLineVisible:false});series.rsiDivergence=charts.rsi.addLineSeries({lineWidth:2,lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,pointMarkersVisible:true,autoscaleInfoProvider:()=>null});for(const level of [30,50,70])series.rsi.createPriceLine({price:level,color:'#657399',lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true});}if(charts.adx)for(const [name,color] of [['adx',C.yellow],['plus',C.green],['minus',C.red]])series[name]=charts.adx.addLineSeries({color,lineWidth:2,priceLineVisible:false});if(charts.ao){series.ao=charts.ao.addHistogramSeries({priceFormat:{type:'price',precision:5,minMove:.00001},priceScaleId:'right'});series.ao.createPriceLine({price:0,color:'#657399',lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true});}buildExtraIndicators();for(const name of ['rsi','adx','ao'])preparePanelTimeline(name);const speaker=$('rsiSpeak');if(speaker){const voice=document.createElement('span');voice.className='cl-study-voice';speaker.before(voice);voice.append(speaker);}updatePanelVisibility();charts.price.timeScale().subscribeVisibleLogicalRangeChange(syncRanges);charts.price.timeScale().subscribeVisibleLogicalRangeChange(scheduleZoneRangeUpdate);charts.price.timeScale().subscribeVisibleLogicalRangeChange(loadOlderWhenNeeded);$('chart').style.touchAction='pan-y';if($('zonesCanvas'))$('zonesCanvas').style.pointerEvents='none';if(window.ResizeObserver){const observer=new ResizeObserver(scheduleResize);for(const id of ['chart','rsiChart','adxChart','aoChart'])if($(id))observer.observe($(id));}window.addEventListener('resize',scheduleResize);try{window.CryptolexuzFibonacci?.attach?.(charts.price,series.price,{getRows:()=>rows,getSelection:selection});}catch(e){console.warn('Fibonacci:',e);}announceReady();attachProfile();setTimeout(scheduleResize,150);return true;}
   function detectPivots(data,limit=40){const result=[];for(let i=4;i<data.length-4;i++){const neighbors=data.slice(i-4,i+5);if(neighbors.every((c,j)=>j===4||c.high<data[i].high))result.push({index:i,price:data[i].high,type:'high'});if(neighbors.every((c,j)=>j===4||c.low>data[i].low))result.push({index:i,price:data[i].low,type:'low'});}return result.slice(-limit);}
   function detectFVG(data){
     const result=[];
@@ -1552,7 +1602,7 @@
     for(const {level,average,thickness,y} of drawn){
       const contrast=prefs.options.bandPalette==='contrast';
       ctx.fillStyle=contrast&&level.color!== '#94a3b8'?(level.color===C.green?C.blue:C.orange):level.color;
-      ctx.globalAlpha=(level.strong?.62:.43)*Math.max(.15,Math.min(1,Number(prefs.options.bandOpacity)/100||.65));
+      ctx.globalAlpha=(level.strong?.62:.43)*Math.max(.15,Math.min(1,Number(prefs.options.bandOpacity)/100||.65))*(window.CLComparisonPanel?1:.82);
       ctx.fillRect(0,y,paneWidth,thickness);
       if(prefs.options.bandAverage!==false){
         ctx.globalAlpha=level.strong?.70:.45;
