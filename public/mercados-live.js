@@ -125,6 +125,9 @@ if(!window.CLComparisonPanel){
   }
 
   function findAsset(row) {
+    const bySymbol = assetLookup.get(normalizeName(row.dataset.symbol));
+    if (bySymbol) return bySymbol;
+
     const open = row.querySelector(".cl-market-open");
 
     if (!open) return null;
