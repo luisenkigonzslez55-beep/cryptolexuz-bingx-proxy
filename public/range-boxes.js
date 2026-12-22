@@ -1561,6 +1561,47 @@
     };
   }
 
+  function rightmostLabelGap(left, right, needed, occupied) {
+    let edge = right;
+    const sorted = occupied.filter(([a,b]) => b > left && a < right).sort((a,b) => b[0] - a[0]);
+    for (const [a,b] of sorted) {
+      if (b < edge && edge - Math.max(left,b) >= needed) return edge-needed;
+      edge = Math.min(edge,a);
+      if (edge-left < needed) return null;
+    }
+    return edge-left >= needed ? edge-needed : null;
+  }
+
+  function drawFittedZoneLabel(ctx, label, left, right, top, bottom) {
+    const height = bottom-top, maxSize = Math.min(11, Math.floor(height-3));
+    if (maxSize < 7 || right-left < 11) return;
+    const scale = chart.timeScale();
+    const visible = scale.getVisibleLogicalRange?.();
+    const first = visible ? Math.max(0, Math.floor(visible.from)-2) : 0;
+    const end = visible ? Math.min(rows.length, Math.ceil(visible.to)+3) : rows.length;
+    const halfBar = Math.max(3, (scale.options?.().barSpacing || 6)*.48)+3;
+    const middle = (top+bottom)/2, candles = [];
+    for (let i=first;i<end;i++) {
+      const bar = rows[i], x = timeX(bar.time);
+      if (!Number.isFinite(x) || x+halfBar < left || x-halfBar > right) continue;
+      const y1=priceY(bar.high), y2=priceY(bar.low);
+      if ([y1,y2].every(Number.isFinite)) candles.push({x,lo:Math.min(y1,y2),hi:Math.max(y1,y2)});
+    }
+    ctx.textBaseline="middle";
+    ctx.textAlign="left";
+    const name=label;
+    {
+      for (let size=maxSize;size>=7;size--) {
+        ctx.font=size+"px system-ui";
+        const occupied=candles.filter(bar => bar.hi >= middle-size/2-1 && bar.lo <= middle+size/2+1)
+          .map(bar => [bar.x-halfBar,bar.x+halfBar]);
+        const required=Math.ceil(ctx.measureText(name).width)+4;
+        const x=rightmostLabelGap(left+2,right-2,required,occupied);
+        if(x!==null){ctx.fillText(name,x+2,middle);return;}
+      }
+    }
+  }
+
   function drawBox(
     ctx,
     box,
@@ -1694,21 +1735,26 @@
       }
     }
 
-    ctx.font =
-      "11px system-ui";
+    if (label && options.fitLabel) {
+      ctx.fillStyle=options.labelColor;
+      drawFittedZoneLabel(ctx,label,left,right,top,bottom);
+    } else if (label) {
+      ctx.font =
+        "11px system-ui";
 
-    ctx.fillStyle =
-      options.labelColor || PURPLE_LIGHT;
+      ctx.fillStyle =
+        options.labelColor || PURPLE_LIGHT;
 
-    ctx.fillText(
-      label,
-      left + 5,
-      options.labelOutside ? Math.max(11,top - 3) : Math.max(13,top + 13),
-      Math.max(
-        10,
-        right - left - 8
-      )
-    );
+      ctx.fillText(
+        label,
+        left + 5,
+        options.labelOutside ? Math.max(11,top - 3) : Math.max(13,top + 13),
+        Math.max(
+          10,
+          right - left - 8
+        )
+      );
+    }
 
     if (
       options.active &&
@@ -1869,11 +1915,12 @@
     return resistance ? selected.map(zone => ({...zone, high:-zone.low, low:-zone.high})) : selected;
   }
 
-  function drawGrayWick(ctx, zone, label) {
+  function drawGrayWick(ctx, zone, resistance, number) {
+    const label=(resistance?"R":"S")+number;
     return drawBox(ctx, zone, label, {
       clipPriceAxis:true,
       extend:config.extendRight,
-      labelOutside:true,
+      fitLabel:true,
       fill:"rgba(175,180,190,.19)",
       stroke:"rgba(196,201,212,.65)",
       labelColor:"#d6d9e1"
@@ -1971,14 +2018,14 @@
     };
 
     if (config.supportZones) {
-      pivotZones().forEach((zone, index) => {
-        drawGrayWick(ctx, zone, "Soporte " + (index + 1));
+      pivotZones().forEach((zone,index) => {
+        drawGrayWick(ctx, zone, false, index+1);
       });
     }
 
     if (config.resistanceZones) {
-      pivotZones(true).forEach((zone, index) => {
-        drawGrayWick(ctx, zone, "Resistencia gris " + (index + 1));
+      pivotZones(true).forEach((zone,index) => {
+        drawGrayWick(ctx, zone, true, index+1);
       });
     }
 
