@@ -1836,7 +1836,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 (() => {
   const bindCurrentPriceLabel=event=>{
     const candle=event?.detail?.candleSeries??window.CryptolexuzChart?.candle;
-    candle?.applyOptions(window.CLComparisonPanel?{lastValueVisible:false,priceLineVisible:false}:{lastValueVisible:false});
+    candle?.applyOptions(window.CLComparisonPanel?{lastValueVisible:false,priceLineVisible:false}:{lastValueVisible:true});
   };
   window.addEventListener('cryptolexuz:chart-ready',bindCurrentPriceLabel);
   bindCurrentPriceLabel();
