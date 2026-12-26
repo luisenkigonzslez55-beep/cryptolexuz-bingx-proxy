@@ -1657,6 +1657,35 @@
     );
   }
 
+  function mountOrderBlockSettings(target) {
+    const template=$("clObSettingsTemplate");
+    if(!target||!template?.content)return false;
+    const obControls=template.content.firstElementChild.cloneNode(true);
+    target.append(obControls);
+    const field=id=>obControls.querySelector("#"+id);
+    {
+      const above=field("clObAbove"),below=field("clObBelow"),broken=field("clObBroken");
+      const bullColor=field("clObBullColor"),bearColor=field("clObBearColor"),opacity=field("clObOpacity"),opacityValue=field("clObOpacityValue");
+      const sync=()=>{
+        above.value=obDisplay.above;below.value=obDisplay.below;broken.value=obDisplay.broken;
+        bullColor.value=obDisplay.bullColor;bearColor.value=obDisplay.bearColor;opacity.value=obDisplay.opacity;
+        opacityValue.textContent=obDisplay.opacity+"%";
+      };
+      sync();
+      const apply=()=>{
+        obDisplay=obPrefs({above:above.value,below:below.value,broken:broken.value,bullColor:bullColor.value,bearColor:bearColor.value,opacity:opacity.value});
+        sync();
+        try{CLPanelPrefs.setItem(OB_STORE,JSON.stringify(obDisplay));}catch{}
+        redraw();
+      };
+      obControls.addEventListener("change",apply);
+      opacity.addEventListener("input",apply);
+      bullColor.addEventListener("input",apply);
+      bearColor.addEventListener("input",apply);
+    }
+    return true;
+  }
+
   function buildUI() {
     if (initialized) return;
 
@@ -1691,27 +1720,6 @@
       resizeObserver.observe(area);
     }
 
-    const obControls=$("clObSettings");
-    if(obControls){
-      const above=$("clObAbove"),below=$("clObBelow"),broken=$("clObBroken");
-      const bullColor=$("clObBullColor"),bearColor=$("clObBearColor"),opacity=$("clObOpacity"),opacityValue=$("clObOpacityValue");
-      const sync=()=>{
-        above.value=obDisplay.above;below.value=obDisplay.below;broken.value=obDisplay.broken;
-        bullColor.value=obDisplay.bullColor;bearColor.value=obDisplay.bearColor;opacity.value=obDisplay.opacity;
-        opacityValue.textContent=obDisplay.opacity+"%";
-      };
-      sync();
-      const apply=()=>{
-        obDisplay=obPrefs({above:above.value,below:below.value,broken:broken.value,bullColor:bullColor.value,bearColor:bearColor.value,opacity:opacity.value});
-        sync();
-        try{CLPanelPrefs.setItem(OB_STORE,JSON.stringify(obDisplay));}catch{}
-        redraw();
-      };
-      obControls.addEventListener("change",apply);
-      opacity.addEventListener("input",apply);
-      bullColor.addEventListener("input",apply);
-      bearColor.addEventListener("input",apply);
-    }
     $("clWedgeMode")?.addEventListener("change",event=>{
       const mode=event.target.value;
       for(const type of ["fallingwedge","risingwedge"]){
@@ -1839,6 +1847,7 @@
 
   window.CryptolexuzPatterns = {
     version: "11",
+    mountOrderBlockSettings,
     getProjection: () => projection && JSON.parse(JSON.stringify(projection)),
     attach,
     analyze,
