@@ -591,10 +591,8 @@
   function updateExtraIndicators(data,force){
     const closes=data.map(bar=>bar.close);
     const typical=data.map(bar=>(bar.high+bar.low+bar.close)/3);
-    const average20=sma(closes,20), typical20=sma(typical,20);
-    const fast=ema(closes,12), slow=ema(closes,26);
-    const dif=fast.map((value,i)=>value!==null&&slow[i]!==null?value-slow[i]:null);
-    const signal=Array(25).fill(null).concat(ema(dif.slice(25),9));
+    const average20=sma(closes,20);
+    const opt=(name,defaults)=>window.CryptolexuzChartStudySettings?.normalize(name,prefs.options.chartStudy?.[name])??defaults;
     const trueRanges=data.map((bar,i)=>{
       const previous=data[i-1]?.close??bar.close;
       return Math.max(bar.high-bar.low,Math.abs(bar.high-previous),Math.abs(bar.low-previous));
@@ -621,45 +619,60 @@
       }
       if(name==='VWAP')results[name]=[dailyVWAP(data,selection().tf)];
       if(name==='BOLL'){
-        const deviation=closes.map((_,i)=>i<19?null:
-          2*Math.sqrt(closes.slice(i-19,i+1).reduce((sum,x)=>sum+(x-average20[i])**2,0)/20));
-        results[name]=[average20,average20.map((x,i)=>x===null?null:x+deviation[i]),average20.map((x,i)=>x===null?null:x-deviation[i])];
+        const {period,deviation:factor}=opt(name,{period:20,deviation:2});
+        const mid=period===20?average20:sma(closes,period);
+        const deviation=closes.map((_,i)=>i<period-1?null:
+          factor*Math.sqrt(closes.slice(i-period+1,i+1).reduce((sum,x)=>sum+(x-mid[i])**2,0)/period));
+        results[name]=[mid,mid.map((x,i)=>x===null?null:x+deviation[i]),mid.map((x,i)=>x===null?null:x-deviation[i])];
       }
       if(name==='SAR'){
+        const {start,step,max}=opt(name,{start:.02,step:.02,max:.2});
         let rising=closes[1]>=closes[0], extreme=rising?data[0].high:data[0].low;
-        let value=rising?data[0].low:data[0].high, factor=.02;
+        let value=rising?data[0].low:data[0].high, factor=start;
         results[name]=[data.map((bar,i)=>{
           if(i===0)return null;
           const previous=data[i-1], before=data[Math.max(0,i-2)];
           value+=factor*(extreme-value);
           value=rising?Math.min(value,previous.low,before.low):Math.max(value,previous.high,before.high);
           if(rising?bar.low<value:bar.high>value){
-            rising=!rising;value=extreme;extreme=rising?bar.high:bar.low;factor=.02;
+            rising=!rising;value=extreme;extreme=rising?bar.high:bar.low;factor=start;
           }else if(rising?bar.high>extreme:bar.low<extreme){
-            extreme=rising?bar.high:bar.low;factor=Math.min(.2,factor+.02);
+            extreme=rising?bar.high:bar.low;factor=Math.min(max,factor+step);
           }
           return value;
         })];
       }
-      if(name==='MACD')results[name]=[dif,signal,dif.map((x,i)=>signal[i]==null?null:x-signal[i])];
-      if(name==='WR')results[name]=[stochastic(14).map(x=>x===null?null:x-100)];
-      if(name==='CCI')results[name]=[typical.map((x,i)=>{
-        if(i<19)return null;
-        const mean=typical20[i],deviation=typical.slice(i-19,i+1).reduce((sum,y)=>sum+Math.abs(y-mean),0)/20;
-        return deviation?(x-mean)/(.015*deviation):0;
-      })];
+      if(name==='MACD'){
+        const m=opt(name,{fast:12,slow:26,signal:9});
+        const fast=ema(closes,m.fast),slow=ema(closes,m.slow);
+        const dif=fast.map((value,i)=>value!==null&&slow[i]!==null?value-slow[i]:null);
+        const offset=Math.min(closes.length,m.slow-1);
+        const signal=Array(offset).fill(null).concat(ema(dif.slice(offset),m.signal));
+        results[name]=[dif,signal,dif.map((x,i)=>signal[i]==null?null:x-signal[i])];
+      }
+      if(name==='WR')results[name]=[stochastic(opt(name,{period:14}).period).map(x=>x===null?null:x-100)];
+      if(name==='CCI'){
+        const {period}=opt(name,{period:20}),average=sma(typical,period);
+        results[name]=[typical.map((x,i)=>{
+          if(i<period-1)return null;
+          const mean=average[i],deviation=typical.slice(i-period+1,i+1).reduce((sum,y)=>sum+Math.abs(y-mean),0)/period;
+          return deviation?(x-mean)/(.015*deviation):0;
+        })];
+      }
       if(name==='KDJ'){
+        const par=opt(name,{period:9,k:3,d:3});
         let k=50,d=50;
-        const pairs=stochastic(9).map(x=>{
+        const pairs=stochastic(par.period).map(x=>{
           if(x===null)return [null,null,null];
-          k=(2*k+x)/3;d=(2*d+k)/3;
+          k=((par.k-1)*k+x)/par.k;d=((par.d-1)*d+k)/par.d;
           return [k,d,3*k-2*d];
         });
         results[name]=[0,1,2].map(i=>pairs.map(pair=>pair[i]));
       }
       if(name==='SKDJ'){
-        const k=smooth(smooth(stochastic(9),3),3);
-        results[name]=[k,smooth(k,3)];
+        const par=opt(name,{period:9,first:3,second:3,d:3});
+        const k=smooth(smooth(stochastic(par.period),par.first),par.second);
+        results[name]=[k,smooth(k,par.d)];
         if(prefs.options.skdjDivergence===true){
           const confirmedCandles=closed(data,selection().tf).slice(-300);
           const kByTime=new Map(data.map((bar,i)=>[bar.time,k[i]]));
