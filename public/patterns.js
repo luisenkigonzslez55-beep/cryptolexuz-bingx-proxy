@@ -37,7 +37,10 @@
       ? 5 : Math.max(0, Math.min(20, Math.round(Number(value))));
   }
   function obPrefs(saved = {}) {
-    return {above:obCount(saved.above),below:obCount(saved.below),broken:saved.broken==="gray"?"gray":"hide"};
+    const lineColor=/^#[0-9a-f]{6}$/i.test(saved.lineColor||"")?saved.lineColor:"#ff343f";
+    const val=saved.lineOpacity==null||saved.lineOpacity===""?NaN:Number(saved.lineOpacity);
+    const lineOpacity=Number.isFinite(val)?Math.max(0,Math.min(100,Math.round(val))):55;
+    return {above:obCount(saved.above),below:obCount(saved.below),broken:saved.broken==="gray"?"gray":"hide",lineColor,lineOpacity};
   }
   let obDisplay=obPrefs();
   try { obDisplay=obPrefs(JSON.parse(CLPanelPrefs.getItem(OB_STORE)||"{}")||{}); } catch {}
@@ -1406,7 +1409,9 @@
         ctx.save();
         ctx.setLineDash([2,3]);
         ctx.lineWidth=1;
-        ctx.globalAlpha=zone.broken?.43:.70;
+        ctx.lineCap="butt";
+        ctx.strokeStyle=obDisplay.lineColor;
+        ctx.globalAlpha=obDisplay.lineOpacity/100;
         ctx.beginPath();
         ctx.moveTo(start.x,center.y);
         ctx.lineTo(end.x,center.y);
@@ -1693,14 +1698,22 @@
     const obControls=$("clObSettings");
     if(obControls){
       const above=$("clObAbove"),below=$("clObBelow"),broken=$("clObBroken");
-      const sync=()=>{above.value=obDisplay.above;below.value=obDisplay.below;broken.value=obDisplay.broken;};
+      const lineColor=$("clObLineColor"),lineOpacity=$("clObLineOpacity"),opacityValue=$("clObLineOpacityValue");
+      const sync=()=>{
+        above.value=obDisplay.above;below.value=obDisplay.below;broken.value=obDisplay.broken;
+        lineColor.value=obDisplay.lineColor;lineOpacity.value=obDisplay.lineOpacity;
+        opacityValue.textContent=obDisplay.lineOpacity+"%";
+      };
       sync();
-      obControls.addEventListener("change",()=>{
-        obDisplay=obPrefs({above:above.value,below:below.value,broken:broken.value});
+      const apply=()=>{
+        obDisplay=obPrefs({above:above.value,below:below.value,broken:broken.value,lineColor:lineColor.value,lineOpacity:lineOpacity.value});
         sync();
         try{CLPanelPrefs.setItem(OB_STORE,JSON.stringify(obDisplay));}catch{}
         redraw();
-      });
+      };
+      obControls.addEventListener("change",apply);
+      lineOpacity.addEventListener("input",apply);
+      lineColor.addEventListener("input",apply);
     }
     $("clWedgeMode")?.addEventListener("change",event=>{
       const mode=event.target.value;
