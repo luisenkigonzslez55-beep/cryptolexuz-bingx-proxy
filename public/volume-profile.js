@@ -1015,7 +1015,7 @@
       area.append(canvas);
     }
 
-    const settings = $("clChartVisualSettings");
+    const settings = $("clVpIndicatorSettings");
     const overlay = $("clSettingsOverlay");
     const destination = settings && !overlay?.hidden
       ? settings
@@ -2406,6 +2406,14 @@
       if (input) input.checked = enabled;
       saveSettings();
       schedule();
+    },
+
+    mountSettings: (target) => {
+      if (!target) return false;
+      buildControls();
+      target.append(controls);
+      controls.open = true;
+      return true;
     },
 
     getSettings: () =>
