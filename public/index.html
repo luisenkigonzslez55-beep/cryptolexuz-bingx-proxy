@@ -175,7 +175,7 @@ body.cl-theme-open{overflow:hidden}
 #clMercadoProHost:has(#clMarketTrend,#clMarketVolumeProfile,#clMarketDepth) #clMercadoProStatus{display:none}
 #clChartLabelControls,#clVpControls{display:none}
 #clChartVisualSettings #clChartLabelControls{display:flex;flex-wrap:wrap;gap:8px}
-#clChartVisualSettings #clVpControls{display:block}
+#clVpIndicatorSettings #clVpControls{display:block;width:100%;min-width:0}#clVpIndicatorSettings #clVpControls summary{display:none}
 #clSettingsOverlay{align-items:flex-end;justify-content:flex-end;background:rgba(0,0,0,.18);backdrop-filter:none;padding-bottom:max(14px,env(safe-area-inset-bottom))}
 #clSettingsOverlay .cl-settings-sheet{max-height:min(55dvh,560px);background:rgba(18,21,34,.93)}
 #clChartVisualSettings label{max-width:100%}
@@ -349,7 +349,7 @@ html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSectio
 <script defer src="scalping-rapido.js?v=20261215.panel1"></script>
 <script defer src="range-boxes.js?v=20261222.etiquetas-compactas"></script>
 <script defer src="sweep-levels.js?v=20261219.ny"></script>
-<script defer src="volume-profile.js?v=20261215.panel1"></script>
+<script defer src="volume-profile.js?v=20261226.panel2"></script>
 <script defer src="drawing-tools.js?v=20261222.mira-sostenida"></script>
 <script defer src="mercado-pro.js?v=20261215.panel1"></script>
 <script defer src="mercados-live.js?v=20261222.simbolo-mercados"></script>
@@ -706,7 +706,7 @@ html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px}
     <button id="clTrendButton" class="cl-chart-layer-toggle" type="button" aria-expanded="false" aria-controls="clTrendChoices">Directrices</button>
     <button id="clFullscreenIndicators" type="button" aria-expanded="false" aria-controls="clFullscreenIndicatorRow">Indicadores</button>
     <button id="clRangeBoxesIndicator" class="cl-chart-layer-toggle" type="button" aria-expanded="false" aria-controls="clRangeQuickChoices" aria-pressed="false" disabled title="Cajas de rangos" aria-label="Cajas de rangos">Rangos</button>
-<button id="clVolumeProfileIndicator" class="cl-chart-layer-toggle" type="button" aria-pressed="false" disabled title="Perfil de volumen" aria-label="Perfil de volumen">Perfil vol.</button>
+
     <button id="clSweepLevels" class="cl-chart-layer-toggle" type="button" aria-pressed="false" aria-expanded="false" aria-controls="clSweepModes" title="Niveles de barrido" aria-label="Niveles de barrido">Barridos</button><button id="clPreviousDay" class="cl-chart-layer-toggle" type="button" aria-pressed="false" aria-expanded="false" aria-controls="clPreviousCandleMenu">Vela anterior</button>
     
   </div>
@@ -748,7 +748,7 @@ html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px}
 <div class="cl-control-row" id="clFullscreenIndicatorRow"><span class="cl-control-label">Indicadores</span><div id="indicatorButtons" class="indicator-buttons cl-indicator-strip">
 <button id="fibAuto" data-order-indicator="fibonacci" type="button" aria-pressed="false" aria-describedby="fibAutoStatus" disabled>Fibonacci</button><button id="fibReset" type="button" hidden>Volver a automático</button>
 <button type="button" data-indicator="ema21" aria-pressed="true">EMA 21</button><button type="button" data-indicator="ma55" aria-pressed="true">MA 55</button><button type="button" data-indicator="ma100" aria-pressed="false">MA 100</button><button type="button" data-indicator="ma200" aria-pressed="false">MA 200</button><button type="button" data-indicator="rsi" aria-pressed="true">RSI</button><button type="button" data-indicator="adx" aria-pressed="false">ADX</button><button type="button" data-indicator="ao" aria-pressed="false">AO</button><button type="button" data-indicator="fvg" aria-pressed="true">FVG</button><button type="button" data-indicator="ifvg" aria-pressed="false">IFVG</button><button type="button" data-indicator="liquidity" aria-pressed="false">Liquidez</button><button type="button" data-indicator="sweeps" aria-pressed="false">Barridos</button><button type="button" data-indicator="support" aria-pressed="false">Soportes</button><button type="button" data-indicator="resistance" aria-pressed="false">Resistencias</button>
-<button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button><button type="button" data-indicator="vol">Volumen</button><button id="clMarketStructure" type="button" data-order-indicator="structure" aria-pressed="false" title="Escaleras de tendencia, BOS y CHoCH">Estructura</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
+<button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button><button type="button" data-indicator="vol">Volumen</button><button id="clVolumeProfileIndicator" data-order-indicator="volumeprofile" type="button" aria-pressed="false" disabled title="Perfil de volumen" aria-label="Perfil de volumen">Perfil de volumen</button><button id="clMarketStructure" type="button" data-order-indicator="structure" aria-pressed="false" title="Escaleras de tendencia, BOS y CHoCH">Estructura</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
 </div>
 <div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
 <button id="clCandlePatterns" type="button" class="cl-chart-layer-toggle" aria-haspopup="dialog" aria-controls="clCandlePatternMenu" aria-expanded="false" aria-pressed="false">Patrones de velas</button>
@@ -1024,7 +1024,7 @@ function parkChartControls(){
 function mountChartControls(){
   const settings=$("clChartVisualSettings");
   if(!settings||overlay.hidden)return;
-  for(const id of ["clChartLabelControls","clVpControls"]){
+  for(const id of ["clChartLabelControls"]){
     const control=$(id);
     if(control&&!settings.contains(control))settings.append(control);
   }
@@ -1059,6 +1059,11 @@ function preserveFixedSlots(before,requested){
 }
 function renderOrderIndicatorSettings(id,target,renderAgain){
   if(id==="fibonacci"){window.CryptolexuzFibonacci?.mountAutoLevelSettings?.(target);return;}
+  if(id==="volumeprofile"){
+    const host=el("div");host.id="clVpIndicatorSettings";target.append(host);
+    if(!window.CryptolexuzVolumeProfile?.mountSettings?.(host))host.textContent="Cargando Perfil de volumen…";
+    return;
+  }
   const name=/^ema\d+$/.test(id)?"EMA":/^ma\d+$/.test(id)?"MA":indicatorConfig[id];
   if(name)settingsEdit(target,renderAgain,name);
 }
@@ -1654,7 +1659,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   }
   const topPrimary=document.getElementById('clChartTopPrimary');
   const leftPrimary=document.getElementById('clChartActionsLeft');
-  const primaryControls=[document.getElementById('clAssetPickerWrap'),document.getElementById('clIntervalToggle')?.closest('.cl-timeframe-picker'),...['clFullscreenPatterns','clFullscreenIndicators','clTrendButton','clRangeBoxesIndicator','clVolumeProfileIndicator','clSweepLevels','clPreviousDay','clMultiChartOpen'].map(id=>document.getElementById(id))].filter(Boolean);
+  const primaryControls=[document.getElementById('clAssetPickerWrap'),document.getElementById('clIntervalToggle')?.closest('.cl-timeframe-picker'),...['clFullscreenPatterns','clFullscreenIndicators','clTrendButton','clRangeBoxesIndicator','clSweepLevels','clPreviousDay','clMultiChartOpen'].map(id=>document.getElementById(id))].filter(Boolean);
   function parkPrimary(full){
     if(!topPrimary||!leftPrimary||window.CLComparisonPanel)return;
     if(full)leftPrimary.prepend(...primaryControls);
@@ -1778,7 +1783,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if (paneJump) more.after(paneJump);
     const analysisOpen=document.getElementById('clPriceActionOpen');
     if(analysisOpen)more.after(analysisOpen);
-    for(const id of ['clPriceActionOpen','clFullscreenPanelJump','clFullscreenPatterns','clTrendButton','clRangeBoxesIndicator','clVolumeProfileIndicator','clSweepLevels']){
+    for(const id of ['clPriceActionOpen','clFullscreenPanelJump','clFullscreenPatterns','clTrendButton','clRangeBoxesIndicator','clSweepLevels']){
       document.getElementById(id)?.classList.add('cl-pane-secondary');
     }
     more.addEventListener('click',()=>{const n=root.classList.toggle('cl-pane-more');more.setAttribute('aria-expanded',String(n));resize();});
