@@ -1401,6 +1401,18 @@
       ctx.fillRect(start.x,start.y,width,height);
       ctx.strokeStyle=obColor;ctx.globalAlpha=zone.broken?.46:.72;
       ctx.strokeRect(start.x,start.y,width,height);
+      const center=coordinate({time:zone.time,price:(zone.top+zone.bottom)/2},indexByTime);
+      if(center&&height>=4){
+        ctx.save();
+        ctx.setLineDash([2,3]);
+        ctx.lineWidth=1;
+        ctx.globalAlpha=zone.broken?.43:.70;
+        ctx.beginPath();
+        ctx.moveTo(start.x,center.y);
+        ctx.lineTo(end.x,center.y);
+        ctx.stroke();
+        ctx.restore();
+      }
       if(width>=35&&height>=13){
         ctx.font="bold 10px system-ui";
         ctx.fillText("OB",start.x+4,start.y+10);
