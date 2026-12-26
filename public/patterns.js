@@ -31,6 +31,47 @@
   const TREND_LIMIT_STORE = "cryptolexuz_trendline_limit_v1";
   const normalizeTrendLimit = value => Number.isFinite(Number(value)) && String(value ?? "").trim()
     ? Math.min(10, Math.max(1, Math.round(Number(value)))) : 2;
+  const OB_STORE="cryptolexuz_orderblocks_display_v1";
+  function obCount(value) {
+    return value == null || value === "" || !Number.isFinite(Number(value))
+      ? 5 : Math.max(0, Math.min(20, Math.round(Number(value))));
+  }
+  function obPrefs(saved = {}) {
+    const hex=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(value||"")?value:fallback;
+    const val=saved.opacity==null||saved.opacity===""?NaN:Number(saved.opacity);
+    const opacity=Number.isFinite(val)?Math.max(0,Math.min(100,Math.round(val))):36;
+    return {above:obCount(saved.above),below:obCount(saved.below),broken:saved.broken==="gray"?"gray":"hide",
+      bullColor:hex(saved.bullColor,"#00f5a0"),bearColor:hex(saved.bearColor,"#ff343f"),opacity};
+  }
+  let obDisplay=obPrefs();
+  try { obDisplay=obPrefs(JSON.parse(CLPanelPrefs.getItem(OB_STORE)||"{}")||{}); } catch {}
+  let obWindow=null;
+  function orderBlockWindow(closed) {
+    const recent=closed.slice(-72);
+    if(!recent.length)return null;
+    return {price:Number(recent.at(-1).close),low:Math.min(...recent.map(x=>x.low)),high:Math.max(...recent.map(x=>x.high))};
+  }
+  function selectOrderBlocks(items, range, prefs) {
+    if(!range)return [];
+    const {price,low,high}=range;
+    const pools={above:[],below:[],broken:[]};
+    for (const item of items) {
+      const z=item.points[0];
+      if(z.bottom<low||z.top>high)continue;
+      if (z.broken) {if(prefs.broken==="gray") pools.broken.push(item);continue;}
+      const side=price<z.bottom?"above":price>z.top?"below":item.direction==="bear"?"above":"below";
+      pools[side].push(item);
+    }
+    const important=(a,b)=>{
+      const x=a.points[0],y=b.points[0];
+      const distance=z=>Math.max(z.bottom-price,price-z.top,0);
+      return Number(y.structureBreak)-Number(x.structureBreak) ||
+        y.impulseRatio-x.impulseRatio || y.volumeRatio-x.volumeRatio ||
+        distance(x)-distance(y) || y.index-x.index;
+    };
+    return [...pools.above.sort(important).slice(0,prefs.above),...pools.below.sort(important).slice(0,prefs.below),
+      ...pools.broken.slice(0,Math.max(prefs.above,prefs.below))];
+  }
   let trendLimit = 2;
   try { trendLimit = normalizeTrendLimit(CLPanelPrefs.getItem(TREND_LIMIT_STORE)); } catch {}
 
@@ -1064,6 +1105,13 @@
 
       if (!bullish && !bearish) continue;
 
+      const brokenAt=data.slice(i+2).find(x=>bullish?x.close<bar.low:x.close>bar.high);
+      const structureBreak=bullish
+        ? next.close>Math.max(...previous.map(x=>x.high))
+        : next.close<Math.min(...previous.map(x=>x.low));
+      const typicalRange=previous.reduce((sum,x)=>sum+(x.high-x.low),0)/previous.length;
+      const impulseRatio=typicalRange>0?Math.abs(next.close-next.open)/typicalRange:0;
+      const volumeRatio=Number(next.volume)/average;
       add(
         "orderblocks",
         bullish
@@ -1074,7 +1122,7 @@
           time: bar.time,
           price: (bar.high + bar.low) / 2,
           top:bar.high,bottom:bar.low,
-          endTime:data.slice(i+2).find(x=>bullish?x.close<bar.low:x.close>bar.high)?.time??data.at(-1).time
+          endTime:brokenAt?.time??data.at(-1).time,broken:Boolean(brokenAt),structureBreak,impulseRatio,volumeRatio
         }],
         bullish ? "bull" : "bear",
         false
@@ -1093,6 +1141,7 @@
     projection = null;
 
     const data = closedRows();
+    obWindow=orderBlockWindow(data);
     const trendPoints = (enabled.has("trendlines") || enabled.has("risingchannel") || enabled.has("fallingchannel")) && data.length >= 7
       ? pivots(data.slice(-127)).map(point => ({
           ...point,
@@ -1172,7 +1221,8 @@
     const used = new Set();
 
     for (const finding of findings) {
-      if(finding.key==="fallingwedge"||finding.key==="risingwedge"||finding.key==="orderblocks"||finding.key==="accumulation"){
+      if(finding.key==="orderblocks")continue;
+      if(finding.key==="fallingwedge"||finding.key==="risingwedge"||finding.key==="accumulation"){
         displayed.push(finding);
         continue;
       }
@@ -1188,6 +1238,7 @@
       used.add(group);
       displayed.push(finding);
     }
+    displayed.push(...selectOrderBlocks(findings.filter(x=>x.key==="orderblocks"),obWindow,obDisplay));
     return displayed;
   }
 
@@ -1349,9 +1400,19 @@
       if(!start||!end)return;
       const width=Math.max(2,end.x-start.x),height=Math.max(2,end.y-start.y);
       ctx.save();
-      ctx.fillStyle=color;ctx.globalAlpha=.21;
-      ctx.fillRect(start.x,start.y,width,height);
-      ctx.strokeStyle=color;ctx.globalAlpha=.72;
+      const bull=finding.direction==="bull";
+      const obColor=zone.broken?"#b6bac5":bull?obDisplay.bullColor:obDisplay.bearColor;
+      const center=coordinate({time:zone.time,price:(zone.top+zone.bottom)/2},indexByTime);
+      const strong=obDisplay.opacity/100;
+      const light=strong*.48;
+      const half=Math.max(0,Math.min(height,center?center.y-start.y:height/2));
+      ctx.fillStyle=obColor;
+      ctx.globalAlpha=bull?light:strong;
+      ctx.fillRect(start.x,start.y,width,half);
+      ctx.globalAlpha=bull?strong:light;
+      ctx.fillRect(start.x,start.y+half,width,height-half);
+      ctx.strokeStyle=obColor;
+      ctx.globalAlpha=Math.min(1,strong*1.65);
       ctx.strokeRect(start.x,start.y,width,height);
       if(width>=35&&height>=13){
         ctx.font="bold 10px system-ui";
@@ -1596,6 +1657,35 @@
     );
   }
 
+  function mountOrderBlockSettings(target) {
+    const template=$("clObSettingsTemplate");
+    if(!target||!template?.content)return false;
+    const obControls=template.content.firstElementChild.cloneNode(true);
+    target.append(obControls);
+    const field=id=>obControls.querySelector("#"+id);
+    {
+      const above=field("clObAbove"),below=field("clObBelow"),broken=field("clObBroken");
+      const bullColor=field("clObBullColor"),bearColor=field("clObBearColor"),opacity=field("clObOpacity"),opacityValue=field("clObOpacityValue");
+      const sync=()=>{
+        above.value=obDisplay.above;below.value=obDisplay.below;broken.value=obDisplay.broken;
+        bullColor.value=obDisplay.bullColor;bearColor.value=obDisplay.bearColor;opacity.value=obDisplay.opacity;
+        opacityValue.textContent=obDisplay.opacity+"%";
+      };
+      sync();
+      const apply=()=>{
+        obDisplay=obPrefs({above:above.value,below:below.value,broken:broken.value,bullColor:bullColor.value,bearColor:bearColor.value,opacity:opacity.value});
+        sync();
+        try{CLPanelPrefs.setItem(OB_STORE,JSON.stringify(obDisplay));}catch{}
+        redraw();
+      };
+      obControls.addEventListener("change",apply);
+      opacity.addEventListener("input",apply);
+      bullColor.addEventListener("input",apply);
+      bearColor.addEventListener("input",apply);
+    }
+    return true;
+  }
+
   function buildUI() {
     if (initialized) return;
 
@@ -1757,6 +1847,7 @@
 
   window.CryptolexuzPatterns = {
     version: "11",
+    mountOrderBlockSettings,
     getProjection: () => projection && JSON.parse(JSON.stringify(projection)),
     attach,
     analyze,
