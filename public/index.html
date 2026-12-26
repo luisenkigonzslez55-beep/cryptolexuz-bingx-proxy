@@ -1081,7 +1081,7 @@ function renderOrderControls(type){
   order.forEach(id=>{
     const source=list.find(item=>controlId(item,type)===id);if(!source)return;
     const row=el("div");row.className="cl-order-row";row.dataset.orderId=id;
-    const name=el(isIndicators?"button":"span",source.textContent.trim());name.className="cl-order-name";name.title=isIndicators?"Abrir ajustes de "+source.textContent.trim():"Desliza el nombre o el asa para cambiar el orden";
+    const name=el(isIndicators?"button":"span",source.textContent.trim());name.className="cl-order-name";name.title=isIndicators?"Abrir ajustes de "+source.textContent.trim():"Usa la flecha de la derecha para cambiar el orden";
     if(isIndicators){name.type="button";name.classList.add("cl-order-name-button");}
     const showLabel=el("label");showLabel.className="cl-order-visible";
     const check=el("input");check.type="checkbox";check.checked=shown.has(id);
