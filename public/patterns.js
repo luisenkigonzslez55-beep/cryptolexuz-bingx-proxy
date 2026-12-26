@@ -37,10 +37,11 @@
       ? 5 : Math.max(0, Math.min(20, Math.round(Number(value))));
   }
   function obPrefs(saved = {}) {
-    const lineColor=/^#[0-9a-f]{6}$/i.test(saved.lineColor||"")?saved.lineColor:"#ff343f";
-    const val=saved.lineOpacity==null||saved.lineOpacity===""?NaN:Number(saved.lineOpacity);
-    const lineOpacity=Number.isFinite(val)?Math.max(0,Math.min(100,Math.round(val))):55;
-    return {above:obCount(saved.above),below:obCount(saved.below),broken:saved.broken==="gray"?"gray":"hide",lineColor,lineOpacity};
+    const hex=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(value||"")?value:fallback;
+    const val=saved.opacity==null||saved.opacity===""?NaN:Number(saved.opacity);
+    const opacity=Number.isFinite(val)?Math.max(0,Math.min(100,Math.round(val))):36;
+    return {above:obCount(saved.above),below:obCount(saved.below),broken:saved.broken==="gray"?"gray":"hide",
+      bullColor:hex(saved.bullColor,"#00f5a0"),bearColor:hex(saved.bearColor,"#ff343f"),opacity};
   }
   let obDisplay=obPrefs();
   try { obDisplay=obPrefs(JSON.parse(CLPanelPrefs.getItem(OB_STORE)||"{}")||{}); } catch {}
@@ -1399,25 +1400,20 @@
       if(!start||!end)return;
       const width=Math.max(2,end.x-start.x),height=Math.max(2,end.y-start.y);
       ctx.save();
-      const obColor=zone.broken?"#b6bac5":color;
-      ctx.fillStyle=obColor;ctx.globalAlpha=zone.broken?.12:.21;
-      ctx.fillRect(start.x,start.y,width,height);
-      ctx.strokeStyle=obColor;ctx.globalAlpha=zone.broken?.46:.72;
-      ctx.strokeRect(start.x,start.y,width,height);
+      const bull=finding.direction==="bull";
+      const obColor=zone.broken?"#b6bac5":bull?obDisplay.bullColor:obDisplay.bearColor;
       const center=coordinate({time:zone.time,price:(zone.top+zone.bottom)/2},indexByTime);
-      if(center&&height>=4){
-        ctx.save();
-        ctx.setLineDash([2,3]);
-        ctx.lineWidth=1;
-        ctx.lineCap="butt";
-        ctx.strokeStyle=obDisplay.lineColor;
-        ctx.globalAlpha=obDisplay.lineOpacity/100;
-        ctx.beginPath();
-        ctx.moveTo(start.x,center.y);
-        ctx.lineTo(end.x,center.y);
-        ctx.stroke();
-        ctx.restore();
-      }
+      const strong=obDisplay.opacity/100;
+      const light=strong*.48;
+      const half=Math.max(0,Math.min(height,center?center.y-start.y:height/2));
+      ctx.fillStyle=obColor;
+      ctx.globalAlpha=bull?light:strong;
+      ctx.fillRect(start.x,start.y,width,half);
+      ctx.globalAlpha=bull?strong:light;
+      ctx.fillRect(start.x,start.y+half,width,height-half);
+      ctx.strokeStyle=obColor;
+      ctx.globalAlpha=Math.min(1,strong*1.65);
+      ctx.strokeRect(start.x,start.y,width,height);
       if(width>=35&&height>=13){
         ctx.font="bold 10px system-ui";
         ctx.fillText("OB",start.x+4,start.y+10);
@@ -1698,22 +1694,23 @@
     const obControls=$("clObSettings");
     if(obControls){
       const above=$("clObAbove"),below=$("clObBelow"),broken=$("clObBroken");
-      const lineColor=$("clObLineColor"),lineOpacity=$("clObLineOpacity"),opacityValue=$("clObLineOpacityValue");
+      const bullColor=$("clObBullColor"),bearColor=$("clObBearColor"),opacity=$("clObOpacity"),opacityValue=$("clObOpacityValue");
       const sync=()=>{
         above.value=obDisplay.above;below.value=obDisplay.below;broken.value=obDisplay.broken;
-        lineColor.value=obDisplay.lineColor;lineOpacity.value=obDisplay.lineOpacity;
-        opacityValue.textContent=obDisplay.lineOpacity+"%";
+        bullColor.value=obDisplay.bullColor;bearColor.value=obDisplay.bearColor;opacity.value=obDisplay.opacity;
+        opacityValue.textContent=obDisplay.opacity+"%";
       };
       sync();
       const apply=()=>{
-        obDisplay=obPrefs({above:above.value,below:below.value,broken:broken.value,lineColor:lineColor.value,lineOpacity:lineOpacity.value});
+        obDisplay=obPrefs({above:above.value,below:below.value,broken:broken.value,bullColor:bullColor.value,bearColor:bearColor.value,opacity:opacity.value});
         sync();
         try{CLPanelPrefs.setItem(OB_STORE,JSON.stringify(obDisplay));}catch{}
         redraw();
       };
       obControls.addEventListener("change",apply);
-      lineOpacity.addEventListener("input",apply);
-      lineColor.addEventListener("input",apply);
+      opacity.addEventListener("input",apply);
+      bullColor.addEventListener("input",apply);
+      bearColor.addEventListener("input",apply);
     }
     $("clWedgeMode")?.addEventListener("change",event=>{
       const mode=event.target.value;
