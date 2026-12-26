@@ -31,6 +31,31 @@
   const TREND_LIMIT_STORE = "cryptolexuz_trendline_limit_v1";
   const normalizeTrendLimit = value => Number.isFinite(Number(value)) && String(value ?? "").trim()
     ? Math.min(10, Math.max(1, Math.round(Number(value)))) : 2;
+  const OB_STORE="cryptolexuz_orderblocks_display_v1";
+  function obCount(value) {
+    return value == null || value === "" || !Number.isFinite(Number(value))
+      ? 5 : Math.max(0, Math.min(20, Math.round(Number(value))));
+  }
+  function obPrefs(saved = {}) {
+    return {above:obCount(saved.above),below:obCount(saved.below),broken:saved.broken==="gray"?"gray":"hide"};
+  }
+  let obDisplay=obPrefs();
+  try { obDisplay=obPrefs(JSON.parse(CLPanelPrefs.getItem(OB_STORE)||"{}")||{}); } catch {}
+  function selectOrderBlocks(items, price, prefs) {
+    const pools={above:[],below:[],broken:[]};
+    for (const item of items) {
+      const z=item.points[0];
+      if (z.broken) {if(prefs.broken==="gray") pools.broken.push(item);continue;}
+      const side=price<z.bottom?"above":price>z.top?"below":item.direction==="bear"?"above":"below";
+      pools[side].push(item);
+    }
+    const nearest=(a,b)=>{
+      const distance=({points:[z]})=>Math.max(z.bottom-price,price-z.top,0);
+      return distance(a)-distance(b)||b.points[0].index-a.points[0].index;
+    };
+    return [...pools.above.sort(nearest).slice(0,prefs.above),...pools.below.sort(nearest).slice(0,prefs.below),
+      ...pools.broken.slice(0,Math.max(prefs.above,prefs.below))];
+  }
   let trendLimit = 2;
   try { trendLimit = normalizeTrendLimit(CLPanelPrefs.getItem(TREND_LIMIT_STORE)); } catch {}
 
@@ -1064,6 +1089,7 @@
 
       if (!bullish && !bearish) continue;
 
+      const brokenAt=data.slice(i+2).find(x=>bullish?x.close<bar.low:x.close>bar.high);
       add(
         "orderblocks",
         bullish
@@ -1074,7 +1100,7 @@
           time: bar.time,
           price: (bar.high + bar.low) / 2,
           top:bar.high,bottom:bar.low,
-          endTime:data.slice(i+2).find(x=>bullish?x.close<bar.low:x.close>bar.high)?.time??data.at(-1).time
+          endTime:brokenAt?.time??data.at(-1).time,broken:Boolean(brokenAt)
         }],
         bullish ? "bull" : "bear",
         false
@@ -1172,7 +1198,8 @@
     const used = new Set();
 
     for (const finding of findings) {
-      if(finding.key==="fallingwedge"||finding.key==="risingwedge"||finding.key==="orderblocks"||finding.key==="accumulation"){
+      if(finding.key==="orderblocks")continue;
+      if(finding.key==="fallingwedge"||finding.key==="risingwedge"||finding.key==="accumulation"){
         displayed.push(finding);
         continue;
       }
@@ -1188,6 +1215,8 @@
       used.add(group);
       displayed.push(finding);
     }
+    const recent=closedRows().at(-1);
+    if(recent) displayed.push(...selectOrderBlocks(findings.filter(x=>x.key==="orderblocks"),Number(recent.close),obDisplay));
     return displayed;
   }
 
@@ -1349,9 +1378,10 @@
       if(!start||!end)return;
       const width=Math.max(2,end.x-start.x),height=Math.max(2,end.y-start.y);
       ctx.save();
-      ctx.fillStyle=color;ctx.globalAlpha=.21;
+      const obColor=zone.broken?"#b6bac5":color;
+      ctx.fillStyle=obColor;ctx.globalAlpha=zone.broken?.12:.21;
       ctx.fillRect(start.x,start.y,width,height);
-      ctx.strokeStyle=color;ctx.globalAlpha=.72;
+      ctx.strokeStyle=obColor;ctx.globalAlpha=zone.broken?.46:.72;
       ctx.strokeRect(start.x,start.y,width,height);
       if(width>=35&&height>=13){
         ctx.font="bold 10px system-ui";
@@ -1630,6 +1660,18 @@
       resizeObserver.observe(area);
     }
 
+    const obControls=$("clObSettings");
+    if(obControls){
+      const above=$("clObAbove"),below=$("clObBelow"),broken=$("clObBroken");
+      const sync=()=>{above.value=obDisplay.above;below.value=obDisplay.below;broken.value=obDisplay.broken;};
+      sync();
+      obControls.addEventListener("change",()=>{
+        obDisplay=obPrefs({above:above.value,below:below.value,broken:broken.value});
+        sync();
+        try{CLPanelPrefs.setItem(OB_STORE,JSON.stringify(obDisplay));}catch{}
+        redraw();
+      });
+    }
     $("clWedgeMode")?.addEventListener("change",event=>{
       const mode=event.target.value;
       for(const type of ["fallingwedge","risingwedge"]){
