@@ -41,19 +41,31 @@
   }
   let obDisplay=obPrefs();
   try { obDisplay=obPrefs(JSON.parse(CLPanelPrefs.getItem(OB_STORE)||"{}")||{}); } catch {}
-  function selectOrderBlocks(items, price, prefs) {
+  let obWindow=null;
+  function orderBlockWindow(closed) {
+    const recent=closed.slice(-72);
+    if(!recent.length)return null;
+    return {price:Number(recent.at(-1).close),low:Math.min(...recent.map(x=>x.low)),high:Math.max(...recent.map(x=>x.high))};
+  }
+  function selectOrderBlocks(items, range, prefs) {
+    if(!range)return [];
+    const {price,low,high}=range;
     const pools={above:[],below:[],broken:[]};
     for (const item of items) {
       const z=item.points[0];
+      if(z.bottom<low||z.top>high)continue;
       if (z.broken) {if(prefs.broken==="gray") pools.broken.push(item);continue;}
       const side=price<z.bottom?"above":price>z.top?"below":item.direction==="bear"?"above":"below";
       pools[side].push(item);
     }
-    const nearest=(a,b)=>{
-      const distance=({points:[z]})=>Math.max(z.bottom-price,price-z.top,0);
-      return distance(a)-distance(b)||b.points[0].index-a.points[0].index;
+    const important=(a,b)=>{
+      const x=a.points[0],y=b.points[0];
+      const distance=z=>Math.max(z.bottom-price,price-z.top,0);
+      return Number(y.structureBreak)-Number(x.structureBreak) ||
+        y.impulseRatio-x.impulseRatio || y.volumeRatio-x.volumeRatio ||
+        distance(x)-distance(y) || y.index-x.index;
     };
-    return [...pools.above.sort(nearest).slice(0,prefs.above),...pools.below.sort(nearest).slice(0,prefs.below),
+    return [...pools.above.sort(important).slice(0,prefs.above),...pools.below.sort(important).slice(0,prefs.below),
       ...pools.broken.slice(0,Math.max(prefs.above,prefs.below))];
   }
   let trendLimit = 2;
@@ -1090,6 +1102,12 @@
       if (!bullish && !bearish) continue;
 
       const brokenAt=data.slice(i+2).find(x=>bullish?x.close<bar.low:x.close>bar.high);
+      const structureBreak=bullish
+        ? next.close>Math.max(...previous.map(x=>x.high))
+        : next.close<Math.min(...previous.map(x=>x.low));
+      const typicalRange=previous.reduce((sum,x)=>sum+(x.high-x.low),0)/previous.length;
+      const impulseRatio=typicalRange>0?Math.abs(next.close-next.open)/typicalRange:0;
+      const volumeRatio=Number(next.volume)/average;
       add(
         "orderblocks",
         bullish
@@ -1100,7 +1118,7 @@
           time: bar.time,
           price: (bar.high + bar.low) / 2,
           top:bar.high,bottom:bar.low,
-          endTime:brokenAt?.time??data.at(-1).time,broken:Boolean(brokenAt)
+          endTime:brokenAt?.time??data.at(-1).time,broken:Boolean(brokenAt),structureBreak,impulseRatio,volumeRatio
         }],
         bullish ? "bull" : "bear",
         false
@@ -1119,6 +1137,7 @@
     projection = null;
 
     const data = closedRows();
+    obWindow=orderBlockWindow(data);
     const trendPoints = (enabled.has("trendlines") || enabled.has("risingchannel") || enabled.has("fallingchannel")) && data.length >= 7
       ? pivots(data.slice(-127)).map(point => ({
           ...point,
@@ -1215,8 +1234,7 @@
       used.add(group);
       displayed.push(finding);
     }
-    const recent=closedRows().at(-1);
-    if(recent) displayed.push(...selectOrderBlocks(findings.filter(x=>x.key==="orderblocks"),Number(recent.close),obDisplay));
+    displayed.push(...selectOrderBlocks(findings.filter(x=>x.key==="orderblocks"),obWindow,obDisplay));
     return displayed;
   }
 
