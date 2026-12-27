@@ -1602,6 +1602,15 @@
     }
   }
 
+  function rightEdgeAtLiveCandle(fallback) {
+    const latest=rows.at(-1);
+    if(!latest)return fallback;
+    const x=timeX(latest.time);
+    if(!Number.isFinite(x))return fallback;
+    const spacing=chart?.timeScale()?.options?.().barSpacing;
+    return Math.max(fallback,x+(Number.isFinite(spacing)?Math.max(1,Math.min(18,spacing*.45)):3));
+  }
+
   function drawBox(
     ctx,
     box,
@@ -1629,9 +1638,11 @@
     const right =
       Math.min(
         width,
-        options.extend
-          ? width
-          : g.right
+        options.trackLive
+          ? rightEdgeAtLiveCandle(g.right)
+          : options.extend
+            ? width
+            : g.right
       );
 
     const top =
@@ -1865,7 +1876,7 @@
     return best;
   }
 
-  function pivotZones(resistance = false, candles = closedRows()) {
+  function pivotZones(resistance = false, candles = closedRows(), prioritizeStrength = false) {
     const data = candles.slice(-Math.max(120, config.autoLookback * 2));
     if (data.length < 20) return [];
     const magnitude = data.at(-1).close;
@@ -1901,16 +1912,21 @@
       if(!candidates.length)return null;
       const latest = candidates.reduce((a,b)=>a.index>b.index?a:b);
       const low=latest.low,high=latest.bodyEdge;
+      if (prioritizeStrength && bars.slice(latest.index + 1).some(bar => bar.close < low)) return null;
       return {start:latest.time,end:data.at(-1).time,high,low,recent:latest.index,
         distance:Math.max(0,current-high),touches:group.points.length,reaction};
     }).filter(zone => zone && zone.low < current)
-      .sort((a,b)=>b.recent-a.recent || b.touches-a.touches || b.reaction-a.reaction || a.distance-b.distance);
+      .sort((a,b)=>prioritizeStrength
+        ? (b.reaction + Math.min(b.touches - 1, 3) * .007) -
+          (a.reaction + Math.min(a.touches - 1, 3) * .007) ||
+          b.touches-a.touches || a.distance-b.distance || b.recent-a.recent
+        : b.recent-a.recent || b.touches-a.touches || b.reaction-a.reaction || a.distance-b.distance);
 
     const selected=[];
     for (const zone of zones) {
       if (selected.some(other => zone.low <= other.high && zone.high >= other.low)) continue;
       selected.push(zone);
-      if (selected.length===2) break;
+      if (selected.length === (prioritizeStrength ? 3 : 2)) break;
     }
     return resistance ? selected.map(zone => ({...zone, high:-zone.low, low:-zone.high})) : selected;
   }
@@ -1919,7 +1935,7 @@
     const label=(resistance?"R":"S")+number;
     return drawBox(ctx, zone, label, {
       clipPriceAxis:true,
-      extend:config.extendRight,
+      trackLive:true,
       fitLabel:true,
       fill:"rgba(175,180,190,.19)",
       stroke:"rgba(196,201,212,.65)",
@@ -2018,13 +2034,13 @@
     };
 
     if (config.supportZones) {
-      pivotZones().forEach((zone,index) => {
+      pivotZones(false, closedRows(), true).forEach((zone,index) => {
         drawGrayWick(ctx, zone, false, index+1);
       });
     }
 
     if (config.resistanceZones) {
-      pivotZones(true).forEach((zone,index) => {
+      pivotZones(true, closedRows(), true).forEach((zone,index) => {
         drawGrayWick(ctx, zone, true, index+1);
       });
     }
