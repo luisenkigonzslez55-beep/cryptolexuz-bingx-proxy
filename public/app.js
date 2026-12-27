@@ -1524,7 +1524,12 @@
     ctx.save();ctx.beginPath();ctx.rect(0,0,pane,height);ctx.clip();
     ctx.font='600 9px system-ui';
     const labelWidth=Math.max(...levels.map(level=>ctx.measureText(level.text).width));
-    const lineEnd=Math.max(0,pane-labelWidth-14);
+    const lastVisible=Math.min(rows.length-1,Math.floor(Number.isFinite(visible?.to)?visible.to:rows.length-1));
+    const candleX=lastVisible>=0?scale.logicalToCoordinate(lastVisible):null;
+    const rightLimit=Math.max(0,pane-labelWidth-10);
+    const lineEnd=Number.isFinite(candleX)&&candleX>=0
+      ? Math.min(rightLimit,candleX+8)
+      : rightLimit;
     for(const [i,level] of levels.entries()){
       let anchor=initial;
       if(rows[0].time<end&&(level.value===day.high||level.value===day.low)){
@@ -1538,12 +1543,12 @@
       ctx.setLineDash(level.dotted?[2,4]:[]);ctx.beginPath();
       ctx.moveTo(Math.min(from,Math.max(0,lineEnd-9)),level.y);ctx.lineTo(lineEnd,level.y);ctx.stroke();
       if(Math.abs(labelY[i]-level.y)>1){
-        ctx.setLineDash([]);ctx.globalAlpha=.45;ctx.beginPath();ctx.moveTo(lineEnd,level.y);ctx.lineTo(lineEnd+5,labelY[i]);ctx.stroke();
+        ctx.setLineDash([]);ctx.globalAlpha=.45;ctx.beginPath();ctx.moveTo(lineEnd,level.y);ctx.lineTo(lineEnd+3,labelY[i]);ctx.stroke();
       }
       ctx.globalAlpha=.96;ctx.fillStyle=document.documentElement.dataset.clAppearance==='light'?'#164fbb':'#73adff';
       ctx.textAlign='left';ctx.textBaseline='middle';
       ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=2;
-      ctx.fillText(level.text,lineEnd+7,labelY[i]);ctx.shadowBlur=0;
+      ctx.fillText(level.text,lineEnd+4,labelY[i]);ctx.shadowBlur=0;
     }
     ctx.restore();
   }
