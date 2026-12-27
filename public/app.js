@@ -1528,7 +1528,7 @@
     const candleX=lastVisible>=0?scale.logicalToCoordinate(lastVisible):null;
     const rightLimit=Math.max(0,pane-labelWidth-10);
     const lineEnd=Number.isFinite(candleX)&&candleX>=0
-      ? Math.min(rightLimit,candleX+8)
+      ? Math.max(0,Math.min(rightLimit,candleX-labelWidth-10))
       : rightLimit;
     for(const [i,level] of levels.entries()){
       let anchor=initial;
