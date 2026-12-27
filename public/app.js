@@ -1501,6 +1501,15 @@
     for(let i=placed.length-1;i>=0;i--)placed[i]=Math.min(placed[i],i+1<placed.length?placed[i+1]-gap:height-margin);
     return placed;
   }
+  function previousLabelTip(referenceX,visibleCandleX,pane,labelWidth){
+    if(!Number.isFinite(referenceX)||referenceX>=pane)return null;
+    const rightLimit=Math.max(0,pane-labelWidth-10);
+    const candleX=referenceX>=0?referenceX:visibleCandleX;
+    if(!Number.isFinite(candleX)||candleX<0)return null;
+    const takeLeft=candleX>=labelWidth+22;
+    const tip=takeLeft?candleX-labelWidth-10:candleX+7;
+    return {x:Math.max(0,Math.min(rightLimit,tip)),takeLeft};
+  }
   function drawPreviousDay(ctx,width,height){
     if(!prefs.indicators.prevDay||!rows.length||!charts.price||!series.price)return;
     const tf=referenceTf(),day=dailyReferenceCache.get(referenceKey(selection(),tf))?.day;
@@ -1526,10 +1535,6 @@
     const labelWidth=Math.max(...levels.map(level=>ctx.measureText(level.text).width));
     const lastVisible=Math.min(rows.length-1,Math.floor(Number.isFinite(visible?.to)?visible.to:rows.length-1));
     const candleX=lastVisible>=0?scale.logicalToCoordinate(lastVisible):null;
-    const rightLimit=Math.max(0,pane-labelWidth-10);
-    const lineEnd=Number.isFinite(candleX)&&candleX>=0
-      ? Math.max(0,Math.min(rightLimit,candleX-labelWidth-10))
-      : rightLimit;
     for(const [i,level] of levels.entries()){
       let anchor=initial;
       if(rows[0].time<end&&(level.value===day.high||level.value===day.low)){
@@ -1537,11 +1542,13 @@
         if(within>=0)anchor=within;
       }
       const xx=scale.logicalToCoordinate(anchor);
-      const from=Math.max(0,xx,lineEnd-maxLength);
-      if(!Number.isFinite(xx)||xx>=pane)continue;
+      const tip=previousLabelTip(xx,candleX,pane,labelWidth);
+      if(!tip)continue;
+      const lineEnd=tip.x;
+      const anchorStart=tip.takeLeft?Math.max(0,lineEnd-maxLength):Math.max(0,xx);
       ctx.globalAlpha=.78;ctx.strokeStyle=level.color;ctx.lineWidth=level.dotted?1.2:.85;
       ctx.setLineDash(level.dotted?[2,4]:[]);ctx.beginPath();
-      ctx.moveTo(Math.min(from,Math.max(0,lineEnd-9)),level.y);ctx.lineTo(lineEnd,level.y);ctx.stroke();
+      ctx.moveTo(Math.min(anchorStart,Math.max(0,lineEnd-5)),level.y);ctx.lineTo(lineEnd,level.y);ctx.stroke();
       if(Math.abs(labelY[i]-level.y)>1){
         ctx.setLineDash([]);ctx.globalAlpha=.45;ctx.beginPath();ctx.moveTo(lineEnd,level.y);ctx.lineTo(lineEnd+3,labelY[i]);ctx.stroke();
       }
