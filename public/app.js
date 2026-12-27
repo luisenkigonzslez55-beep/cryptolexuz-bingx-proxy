@@ -938,7 +938,12 @@
         if(bull?bar.close<bottom:bar.close>top){inversion=j;break;}
       }
       if(inversion<0){
-        if(!filled)result.push({start:i,top,bottom,bull,inverted:false});
+        if(!filled){
+          const impulse=data[i-1];
+          const body=Math.max(0,bull?impulse.close-impulse.open:impulse.open-impulse.close);
+          const strength=(body+(top-bottom))/((top+bottom)/2);
+          result.push({start:i,top,bottom,bull,inverted:false,strength});
+        }
         continue;
       }
       const invalidated=data.slice(inversion+1).some(bar=>bull?bar.close>top:bar.close<bottom);
@@ -1671,9 +1676,16 @@
       const bucket=(zone.inverted?2:0)+(above?0:1);
       buckets[bucket].push({item,distance,size});
     }
-    const normal=buckets.slice(0,2).flatMap(bucket=>bucket
-      .sort((a,b)=>a.distance-b.distance||b.size-a.size||b.item.zone.start-a.item.zone.start)
-      .slice(0,5).map(entry=>entry.item));
+    const normalRanked=buckets.slice(0,2).flatMap((bucket,side)=>bucket.map(entry=>({...entry,side})))
+      .sort((a,b)=>(b.item.zone.strength||0)-(a.item.zone.strength||0)
+        || a.distance-b.distance || b.size-a.size || b.item.zone.start-a.item.zone.start);
+    const normal=[],normalCounts=[0,0];
+    for(const entry of normalRanked){
+      if(normalCounts[entry.side]>=5)continue;
+      const {top,bottom}=entry.item.zone;
+      if(normal.some(({zone})=>top>=zone.bottom&&zone.top>=bottom))continue;
+      normal.push(entry.item);normalCounts[entry.side]++;
+    }
     const ranked=buckets.slice(2).flatMap((bucket,side)=>bucket.map(entry=>({...entry,side})))
       .sort((a,b)=>(b.item.zone.strength||0)-(a.item.zone.strength||0)
         || a.distance-b.distance || b.size-a.size || b.item.zone.start-a.item.zone.start);
