@@ -153,7 +153,9 @@
     style.textContent = [
       ".cl-draw-open{border-color:#e4b9ff!important;background:#48216c!important;color:#fff!important}",
       ".cl-draw-toolbar{display:none;align-items:center;gap:7px;flex-wrap:wrap;padding:9px;margin:7px 0 10px;border:1px solid #4c3b63;border-radius:12px;background:rgba(15,18,29,.96);box-shadow:0 5px 20px #0008;position:relative;z-index:30}",
-      ".cl-draw-toolbar.is-open{display:flex}",
+      ".cl-draw-toolbar.is-open{display:flex;padding-inline-end:56px}",
+      ".cl-draw-toolbar button.cl-draw-close{position:absolute;inset-block-start:7px;inset-inline-end:7px;width:44px;min-height:44px;padding:0;font-size:23px;line-height:1}",
+      ".cl-draw-toolbar.is-open .cl-draw-price{min-width:0}",
       ".cl-draw-toolbar button{min-height:38px;padding:7px 10px;border:1px solid #394157;border-radius:9px;background:#1b2231;color:#edf0f8;font:600 12px system-ui;white-space:nowrap}",
       ".cl-draw-toolbar button.active{border-color:#d9b0ff;background:#572781;color:#fff}",
       ".cl-draw-toolbar button:disabled{opacity:.4}",
@@ -212,6 +214,13 @@
     toolbar = document.createElement("div");
     toolbar.className = "cl-draw-toolbar";
     toolbar.setAttribute("aria-label", "Herramientas de dibujo");
+    const closeMenu = button("×", "Cerrar herramientas de dibujo", () => {
+      if (!active) return;
+      toggleMenu();
+      pencil.focus({preventScroll:true});
+    }, "cl-draw-close");
+    closeMenu.setAttribute("aria-label", "Cerrar herramientas de dibujo");
+    toolbar.append(closeMenu);
     const choices = [
       ["select", "↖", "Mover"],
       ["trend", "／", "Tendencia"],
