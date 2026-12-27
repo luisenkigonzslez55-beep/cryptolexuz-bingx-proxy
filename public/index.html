@@ -601,7 +601,11 @@ html #clPreviousCandleMenu>button{margin:0;padding:3px 4px;min-height:30px;text-
 html #clCandlePatternMenu{position:fixed;inset:auto;width:min(340px,calc(100vw - 16px));max-width:calc(100vw - 16px);margin:0;padding:10px;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 8px 24px #03061155}
 html #clCandlePatternMenu::backdrop{background:transparent}
 html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px}
+.app-header>.brand,.app-header>.connection{touch-action:pan-x pinch-zoom}
+.cl-page-pull-hint{position:absolute;inset-inline-start:50%;inset-block-start:calc(100% + 5px);transform:translateX(-50%);z-index:20;padding:6px 11px;border:1px solid #594871;border-radius:24px;background:#1b1627;color:#f5ebff;font:600 12px system-ui;white-space:nowrap;pointer-events:none}
+.cl-page-pull-hint[hidden]{display:none!important}
 </style>
+<script defer src="pull-to-refresh.js?v=1"></script>
 </head>
 <body>
 <header class="app-header"><button id="menuToggle" class="menu-toggle" type="button" aria-label="Abrir herramientas" aria-controls="sidebar" aria-expanded="false">☰</button><div class="brand"><img class="logo-3d" src="file_00000000600881fb8ee48d81ba77b640.png" alt="CRYPTOLEXUZ"></div><button id="clAppearanceQuick" type="button" aria-label="Cambiar a modo día">☀</button><span id="connection" class="connection" role="status">● Conectando...</span></header>
