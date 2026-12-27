@@ -49,18 +49,25 @@
   function orderBlockWindow(closed) {
     const recent=closed.slice(-72);
     if(!recent.length)return null;
-    return {price:Number(recent.at(-1).close),low:Math.min(...recent.map(x=>x.low)),high:Math.max(...recent.map(x=>x.high))};
+    const extended=closed.slice(-144);
+    return {
+      price:Number(recent.at(-1).close),
+      low:Math.min(...recent.map(x=>x.low)), high:Math.max(...recent.map(x=>x.high)),
+      extendedLow:Math.min(...extended.map(x=>x.low)), extendedHigh:Math.max(...extended.map(x=>x.high))
+    };
   }
   function selectOrderBlocks(items, range, prefs) {
     if(!range)return [];
-    const {price,low,high}=range;
-    const pools={above:[],below:[],broken:[]};
+    const {price,low,high,extendedLow=low,extendedHigh=high}=range;
+    const pools={above:[],below:[],broken:[]}, reserve={above:[],below:[]};
     for (const item of items) {
       const z=item.points[0];
-      if(z.bottom<low||z.top>high)continue;
-      if (z.broken) {if(prefs.broken==="gray") pools.broken.push(item);continue;}
+      if(z.bottom<extendedLow||z.top>extendedHigh)continue;
+      const inside=z.bottom>=low&&z.top<=high;
+      if (z.broken) {if(inside&&prefs.broken==="gray") pools.broken.push(item);continue;}
       const side=price<z.bottom?"above":price>z.top?"below":item.direction==="bear"?"above":"below";
-      pools[side].push(item);
+      if (inside) pools[side].push(item);
+      else if (z.structureBreak) reserve[side].push(item);
     }
     const important=(a,b)=>{
       const x=a.points[0],y=b.points[0];
@@ -69,7 +76,8 @@
         y.impulseRatio-x.impulseRatio || y.volumeRatio-x.volumeRatio ||
         distance(x)-distance(y) || y.index-x.index;
     };
-    return [...pools.above.sort(important).slice(0,prefs.above),...pools.below.sort(important).slice(0,prefs.below),
+    const pick=side=>[...pools[side].sort(important),...reserve[side].sort(important)].slice(0,prefs[side]);
+    return [...pick("above"),...pick("below"),
       ...pools.broken.slice(0,Math.max(prefs.above,prefs.below))];
   }
   let trendLimit = 2;
