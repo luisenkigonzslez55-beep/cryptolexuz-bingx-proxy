@@ -942,7 +942,14 @@
         continue;
       }
       const invalidated=data.slice(inversion+1).some(bar=>bull?bar.close>top:bar.close<bottom);
-      if(!invalidated)result.push({start:inversion,top,bottom,bull:!bull,inverted:true});
+      if(!invalidated){
+        const before=data.slice(Math.max(0,inversion-14),inversion);
+        const averageRange=before.reduce((sum,bar)=>sum+Math.max(0,bar.high-bar.low),0)/Math.max(1,before.length);
+        const direction=!bull, edge=direction?top:bottom;
+        const move=data.slice(inversion,inversion+7).reduce((best,bar)=>Math.max(best,direction?bar.close-edge:edge-bar.close),0);
+        const strength=averageRange>0?move/averageRange:0;
+        result.push({start:inversion,top,bottom,bull:direction,inverted:true,strength});
+      }
     }
     return result;
   }
@@ -1637,10 +1644,20 @@
       const bucket=(zone.inverted?2:0)+(above?0:1);
       buckets[bucket].push({item,distance,size});
     }
-    return buckets.flatMap(bucket=>bucket
+    const normal=buckets.slice(0,2).flatMap(bucket=>bucket
       .sort((a,b)=>a.distance-b.distance||b.size-a.size||b.item.zone.start-a.item.zone.start)
-      .slice(0,5).map(entry=>entry.item))
-      .sort((a,b)=>a.zone.start-b.zone.start);
+      .slice(0,5).map(entry=>entry.item));
+    const ranked=buckets.slice(2).flatMap((bucket,side)=>bucket.map(entry=>({...entry,side})))
+      .sort((a,b)=>(b.item.zone.strength||0)-(a.item.zone.strength||0)
+        || a.distance-b.distance || b.size-a.size || b.item.zone.start-a.item.zone.start);
+    const kept=[], counts=[0,0], separation=Math.max(0,minWidth*.5);
+    for(const entry of ranked){
+      if(counts[entry.side]>=5)continue;
+      const {top,bottom}=entry.item.zone;
+      if(kept.some(({zone})=>top+separation>=zone.bottom&&zone.top+separation>=bottom))continue;
+      kept.push(entry.item);counts[entry.side]++;
+    }
+    return [...normal,...kept].sort((a,b)=>a.zone.start-b.zone.start);
   }
   function drawZones(ctx,width,height){
     const paneWidth=width-(charts.price.priceScale('right').width?.()||65);
@@ -1671,7 +1688,7 @@
       if(bottom-top>=14&&paneWidth-left>=35){
         ctx.font='bold 9px system-ui';ctx.globalAlpha=.94;
         ctx.textAlign='center';ctx.textBaseline='middle';
-        ctx.fillText(zone.inverted?'IFVG':'FVG',(left+paneWidth)/2,(top+bottom)/2);
+        ctx.fillText(zone.inverted?(zone.bull?'IFVG ↑':'IFVG ↓'):'FVG',(left+paneWidth)/2,(top+bottom)/2);
       }
     }
     ctx.restore();
