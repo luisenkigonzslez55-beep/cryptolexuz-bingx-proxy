@@ -845,14 +845,27 @@
       }
     }
     host.addEventListener("pointermove",noteInput,passive);
-    host.addEventListener("pointerdown",event=>{
-      noteInput(event);
-      if(drawingMode||event.pointerType!=="touch")return;
-      cancelDirectTouch();
-      if(event.isPrimary===false)return;
-      const raw=pointerXY(event),width=paneWidth(),height=canvas.clientHeight;
+    host.addEventListener("pointerdown",noteInput,passive);
+    host.addEventListener("contextmenu",event=>{
+      if(directTouch&&!drawingMode)event.preventDefault();
+    });
+    host.addEventListener("touchstart",event=>{
+      if(drawingMode||event.touches.length!==1){if(directTouch)cancelDirectTouch();return;}
+      const finger=event.touches[0],raw=pointerXY(finger),width=paneWidth(),height=canvas.clientHeight;
       if(raw.x<0||raw.x>width||raw.y<0||raw.y>height)return;
-      const gesture={id:event.pointerId,x:event.clientX,y:event.clientY};
+      const current=pointCoords(directAim?.point);
+      const regrab=current&&[current.x,current.y].every(Number.isFinite)
+        &&Math.abs(raw.x-current.x)<=30&&Math.min(Math.abs(raw.y-current.y),Math.abs(raw.y-current.y-42))<=24;
+      if(regrab){
+        clearTimeout(directTimer);directTimer=0;
+        const offset=Math.abs(raw.y-current.y)<=24?0:42;
+        directTouch={id:finger.identifier,x:finger.clientX,y:finger.clientY,offset,holding:true};
+        pauseDirectChartDrag();
+        if(event.cancelable)event.preventDefault();
+        return;
+      }
+      cancelDirectTouch();
+      const gesture={id:finger.identifier,x:finger.clientX,y:finger.clientY,offset:42,holding:false};
       directTouch=gesture;
       holdTimer=setTimeout(()=>{
         holdTimer=0;
@@ -860,35 +873,32 @@
         const p=aim(raw.x,raw.y,paneWidth(),canvas.clientHeight,true),point=pointAt(p.x,p.y);
         const q=point&&pointCoords(point);
         if(!q||![q.x,q.y].every(Number.isFinite)){cancelDirectTouch();return;}
-        directAim={point};pauseDirectChartDrag();hideChartCursor();redraw();
+        gesture.holding=true;directAim={point};pauseDirectChartDrag();hideChartCursor();redraw();
       },350);
-    },passive);
-    host.addEventListener("touchmove",event=>{
+    },{capture:true,passive:false});
+    document.addEventListener("touchmove",event=>{
       if(drawingMode||!directTouch)return;
-      if(event.touches.length!==1){cancelDirectTouch();return;}
+      if(event.touches.length!==1||event.touches[0].identifier!==directTouch.id){cancelDirectTouch();return;}
       const finger=event.touches[0];
-      if(!directAim){
-        if(Math.hypot(finger.clientX-directTouch.x,finger.clientY-directTouch.y)>8)
-          cancelDirectTouch();
+      if(!directTouch.holding){
+        if(Math.hypot(finger.clientX-directTouch.x,finger.clientY-directTouch.y)>8)cancelDirectTouch();
         return;
       }
-      if(!event.cancelable){cancelDirectTouch();return;}
-      event.preventDefault();event.stopPropagation();
-      const raw=pointerXY(finger),p=aim(raw.x,raw.y,paneWidth(),canvas.clientHeight,true);
+      if(event.cancelable){event.preventDefault();event.stopPropagation();}
+      const raw=pointerXY(finger),p=aim(raw.x,raw.y,paneWidth(),canvas.clientHeight,directTouch.offset===42);
       const point=pointAt(p.x,p.y);
       if(point){directAim={point};redraw();}
     },{capture:true,passive:false});
-    host.addEventListener("pointerup",event=>{
-      if(!drawingMode&&event.pointerType==="touch")
-        requestAnimationFrame(()=>{try{chart?.clearCrosshairPosition?.();}catch{}});
-      if(directTouch?.id!==event.pointerId)return;
-      clearTimeout(holdTimer);holdTimer=0;directTouch=null;
-      resumeDirectChartDrag();
-      if(!directAim)return;
-      leaveDirectControls();
+    document.addEventListener("touchend",event=>{
+      if(!directTouch||!Array.from(event.changedTouches).some(finger=>finger.identifier===directTouch.id))return;
+      clearTimeout(holdTimer);holdTimer=0;directTouch=null;resumeDirectChartDrag();
+      if(directAim)leaveDirectControls();
+      requestAnimationFrame(()=>{try{chart?.clearCrosshairPosition?.();}catch{}});
     },passive);
-    for(const name of ["pointercancel","wheel"])host.addEventListener(name,cancelDirectTouch,passive);
-    host.addEventListener("pointerleave",()=>{if(directTouch)cancelDirectTouch();},passive);
+    document.addEventListener("touchcancel",event=>{
+      if(directTouch&&Array.from(event.changedTouches).some(finger=>finger.identifier===directTouch.id))cancelDirectTouch();
+    },passive);
+    host.addEventListener("wheel",cancelDirectTouch,passive);
     document.addEventListener("pointerdown",e=>{
       if((directTouch||directAim)&&!host.contains(e.target)&&!aimButton.contains(e.target))cancelDirectTouch();
     },passive);
