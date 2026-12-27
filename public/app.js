@@ -53,7 +53,7 @@
   function readSettings(){
     let saved={};try{saved=safeJSON(CLPanelPrefs.getItem(SETTINGS_KEY),{});}catch(e){console.warn('Ajustes:',e);}
     const legacy=Array.isArray(saved.lines)?saved.lines:[];
-    return {maLines:normalizeLines(saved.maLines||(legacy.length?legacy.filter(x=>Number(x.period)!==21):null),MA_DEFAULT),emaLines:normalizeLines(saved.emaLines||(legacy.length?legacy.filter(x=>Number(x.period)===21):null),EMA_DEFAULT),height:Math.max(240,Math.min(600,Number(saved.height)||360)),options:{countdown:true,multiperiod:true,bidask:false,priceLabelSize:11,showExtremes:true,bandWidth:1,bandOpacity:65,bandPalette:"classic",bandAverage:true,fvgDisplay:'focused',skdjLines:'k',skdjDivergence:false,previousCandleTf:'1d',...saved.options},indicators:{...IND_DEFAULT,...saved.indicators}};
+    return {maLines:normalizeLines(saved.maLines||(legacy.length?legacy.filter(x=>Number(x.period)!==21):null),MA_DEFAULT),emaLines:normalizeLines(saved.emaLines||(legacy.length?legacy.filter(x=>Number(x.period)===21):null),EMA_DEFAULT),height:Math.max(240,Math.min(600,Number(saved.height)||360)),options:{countdown:true,multiperiod:true,bidask:false,priceLabelSize:11,showExtremes:true,bandWidth:1,bandOpacity:65,bandPalette:"classic",bandAverage:true,fvgDisplay:'focused',skdjLines:'k',skdjDivergence:false,previousCandleTf:'1d',previousLines:true,previousLabels:false,...saved.options},indicators:{...IND_DEFAULT,...saved.indicators}};
   }
   function saveSettings(){try{CLPanelPrefs.setItem(SETTINGS_KEY,JSON.stringify(prefs));}catch(e){console.warn('Ajustes:',e);}}
   prefs=readSettings();
@@ -1446,6 +1446,13 @@
     const button=$('clPreviousDay'),menu=$('clPreviousCandleMenu');
     if(!button||!menu)return;
     const modes=[...menu.querySelectorAll('[data-reference-candle]')];
+    const visibility=[...menu.querySelectorAll('[data-reference-visibility]')];
+    const syncVisibility=()=>{
+      for(const item of visibility){
+        const key=item.dataset.referenceVisibility;
+        item.setAttribute('aria-pressed',String(Boolean(prefs.indicators.prevDay&&prefs.options[key])));
+      }
+    };
     const close=(focus=false)=>{
       if(menu.hidden)return;
       menu.hidden=true;button.setAttribute('aria-expanded','false');
@@ -1464,15 +1471,30 @@
     };
     button.addEventListener('click',event=>{
       if(!menu.hidden){close(true);return;}
-      for(const item of modes)item.setAttribute('aria-pressed',String(item.dataset.referenceCandle===(prefs.indicators.prevDay?referenceTf():'off')));
+      for(const item of modes)item.setAttribute('aria-pressed',String(item.dataset.referenceCandle===(prefs.indicators.prevDay?referenceTf():null)));
+      syncVisibility();
       menu.hidden=false;button.setAttribute('aria-expanded','true');place();
       if(event.detail===0&&!menu.hidden)(modes.find(item=>item.getAttribute('aria-pressed')==='true')||modes[0])?.focus({preventScroll:true});
     });
     for(const item of modes)item.addEventListener('click',()=>{
       const tf=item.dataset.referenceCandle;
       close(true);
-      if(Object.hasOwn(referenceLabels,tf))prefs.options.previousCandleTf=tf;
-      setIndicator('prevday',tf!=='off');refreshPreviousDay();scheduleOverlay();
+      if(!Object.hasOwn(referenceLabels,tf))return;
+      prefs.options.previousCandleTf=tf;
+      if(!prefs.options.previousLines&&!prefs.options.previousLabels)prefs.options.previousLines=true;
+      setIndicator('prevday',true);refreshPreviousDay();scheduleOverlay();
+    });
+    for(const item of visibility)item.addEventListener('click',()=>{
+      const key=item.dataset.referenceVisibility;
+      if(!['previousLines','previousLabels'].includes(key))return;
+      if(!prefs.indicators.prevDay){
+        prefs.options.previousLines=false;
+        prefs.options.previousLabels=false;
+      }
+      prefs.options[key]=!prefs.options[key];
+      setIndicator('prevday',Boolean(prefs.options.previousLines||prefs.options.previousLabels));
+      for(const mode of modes)mode.setAttribute('aria-pressed',String(prefs.indicators.prevDay&&mode.dataset.referenceCandle===referenceTf()));
+      syncVisibility();refreshPreviousDay();scheduleOverlay();
     });
     menu.querySelector('[data-close-reference]')?.addEventListener('click',()=>close(true));
     document.addEventListener('click',event=>{
@@ -1503,6 +1525,8 @@
   }
   function drawPreviousDay(ctx,width,height){
     if(!prefs.indicators.prevDay||!rows.length||!charts.price||!series.price)return;
+    const showLines=Boolean(prefs.options.previousLines),showLabels=Boolean(prefs.options.previousLabels);
+    if(!showLines&&!showLabels)return;
     const tf=referenceTf(),day=dailyReferenceCache.get(referenceKey(selection(),tf))?.day;
     if(!day)return;
     const chart=charts.price,price=series.price,pane=width-(chart.priceScale('right').width?.()||65);
@@ -1523,7 +1547,7 @@
     const labelY=arrangePreviousPriceLabels(levels,height);
     ctx.save();ctx.beginPath();ctx.rect(0,0,pane,height);ctx.clip();
     ctx.font='600 9px system-ui';
-    const labelWidth=Math.max(...levels.map(level=>ctx.measureText(level.text).width));
+    const labelWidth=showLabels?Math.max(...levels.map(level=>ctx.measureText(level.text).width)):0;
     const lineEnd=Math.max(0,pane-labelWidth-14);
     for(const [i,level] of levels.entries()){
       let anchor=initial;
@@ -1534,10 +1558,13 @@
       const xx=scale.logicalToCoordinate(anchor);
       const from=Math.max(0,xx,lineEnd-maxLength);
       if(!Number.isFinite(xx)||xx>=pane)continue;
-      ctx.globalAlpha=.78;ctx.strokeStyle=level.color;ctx.lineWidth=level.dotted?1.2:.85;
-      ctx.setLineDash(level.dotted?[2,4]:[]);ctx.beginPath();
-      ctx.moveTo(Math.min(from,Math.max(0,lineEnd-9)),level.y);ctx.lineTo(lineEnd,level.y);ctx.stroke();
-      if(Math.abs(labelY[i]-level.y)>1){
+      if(showLines){
+        ctx.globalAlpha=.78;ctx.strokeStyle=level.color;ctx.lineWidth=level.dotted?1.2:.85;
+        ctx.setLineDash(level.dotted?[2,4]:[]);ctx.beginPath();
+        ctx.moveTo(Math.min(from,Math.max(0,lineEnd-9)),level.y);ctx.lineTo(lineEnd,level.y);ctx.stroke();
+      }
+      if(!showLabels)continue;
+      if(showLines&&Math.abs(labelY[i]-level.y)>1){
         ctx.setLineDash([]);ctx.globalAlpha=.45;ctx.beginPath();ctx.moveTo(lineEnd,level.y);ctx.lineTo(lineEnd+5,labelY[i]);ctx.stroke();
       }
       ctx.globalAlpha=.96;ctx.fillStyle=document.documentElement.dataset.clAppearance==='light'?'#164fbb':'#73adff';
