@@ -929,12 +929,16 @@
       if(item.type==="measure"){priceStatus.textContent="Para cambiar la medición, borra este recuadro y marca uno nuevo.";return;}
       selectedId=item.id;
       const c=coords(item),start=pointAt(p.x,p.y);
-      let mode="move";
+      let mode="move", cornerOffset=null;
       if(item.type==="rect"&&c?.a&&c?.b){
         const nearest=rectHandleAt(c,p);
-        if(nearest)mode="corner:"+nearest.name;
+        if(nearest){
+          mode="corner:"+nearest.name;
+          const vertex=rectCorners(c)[nearest.name];
+          cornerOffset={x:p.x-vertex.x,y:p.y-vertex.y};
+        }
       }else if(c?.a&&c?.b){const da=Math.hypot(p.x-c.a.x,p.y-c.a.y),db=Math.hypot(p.x-c.b.x,p.y-c.b.y);if(da<22||db<22)mode=da<db?"a":"b";}
-      editDrag={id:item.id,mode,start,original:{...item,a:item.a?{...item.a}:undefined,b:item.b?{...item.b}:undefined},pointerId:event.pointerId};
+      editDrag={id:item.id,mode,start,cornerOffset,original:{...item,a:item.a?{...item.a}:undefined,b:item.b?{...item.b}:undefined},pointerId:event.pointerId};
       try{canvas.setPointerCapture(event.pointerId);}catch{}
       updateDeleteButton();redraw();return;
     }
@@ -1018,7 +1022,11 @@
   }
   function updateEdit(p){
     if(!editDrag)return;
-    const item=drawings.find(drawing=>drawing.id===editDrag.id),point=pointAt(p.x,p.y);
+    const offset=editDrag.cornerOffset;
+    const item=drawings.find(drawing=>drawing.id===editDrag.id);
+    const point=offset
+      ? pointAt(clamp(p.x-offset.x,0,paneWidth()),clamp(p.y-offset.y,0,canvas.clientHeight))
+      : pointAt(p.x,p.y);
     if(!item||!point)return;
     const {original,mode,start}=editDrag;
     if(mode==="riskMove"){
