@@ -1698,6 +1698,15 @@
     }
     return [...normal,...kept].sort((a,b)=>a.zone.start-b.zone.start);
   }
+  function fillFvgHalves(ctx,left,right,y1,y2,height,color,bull){
+    const top=Math.min(y1,y2),bottom=Math.max(y1,y2),middle=(top+bottom)/2;
+    const paint=(a,b,alpha)=>{
+      const start=Math.max(0,a),end=Math.min(height,b);
+      if(end>start&&right>left){ctx.fillStyle=color;ctx.globalAlpha=alpha;ctx.fillRect(left,start,right-left,end-start);}
+    };
+    paint(top,middle,bull?.12:.26);
+    paint(middle,bottom,bull?.26:.12);
+  }
   function drawZones(ctx,width,height){
     const paneWidth=width-(charts.price.priceScale('right').width?.()||65);
     const scale=charts.price.timeScale();
@@ -1720,8 +1729,7 @@
       const left=Math.max(0,x),top=Math.max(0,Math.min(y1,y2));
       const bottom=Math.min(height,Math.max(y1,y2));
       const color=zone.inverted?'#ffd96a':zone.bull?'#33dca6':'#ff628e';
-      ctx.fillStyle=color;ctx.globalAlpha=.18;
-      ctx.fillRect(left,top,paneWidth-left,Math.max(2,bottom-top));
+      fillFvgHalves(ctx,left,paneWidth,y1,y2,height,color,zone.bull);
       ctx.strokeStyle=color;ctx.globalAlpha=.62;
       ctx.strokeRect(left,top,paneWidth-left,Math.max(2,bottom-top));
       if(bottom-top>=14&&paneWidth-left>=35){
