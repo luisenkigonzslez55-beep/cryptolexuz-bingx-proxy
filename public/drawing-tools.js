@@ -494,6 +494,23 @@
     return {tl:{x:left,y:top},tr:{x:right,y:top},bl:{x:left,y:bottom},br:{x:right,y:bottom}};
   }
 
+  function rectHandlePoints(c,width,height) {
+    const inset=5,offset=8;
+    return Object.entries(rectCorners(c)).flatMap(([name,p])=>{
+      if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>width||p.y<0||p.y>height)return [];
+      return [{name,point:{
+        x:clamp(p.x+(name.endsWith("l")?-offset:offset),inset,Math.max(inset,width-inset)),
+        y:clamp(p.y+(name.startsWith("t")?-offset:offset),inset,Math.max(inset,height-inset))
+      }}];
+    });
+  }
+  function rectHandleAt(c,p){
+    return rectHandlePoints(c,paneWidth(),canvas.clientHeight)
+      .map(h=>({...h,distance:Math.hypot(p.x-h.point.x,p.y-h.point.y)}))
+      .filter(h=>h.distance<14)
+      .sort((a,b)=>a.distance-b.distance)[0];
+  }
+
   function strokeLine(a,b,selected=false,dashed=false) {
     if (!a || !b || ![a.x,a.y,b.x,b.y].every(Number.isFinite)) return;
     ctx.save(); ctx.strokeStyle = selected ? "#bb52ff" : "#f5f5f5";
@@ -625,7 +642,7 @@
       const left=Math.min(c.a.x,c.b.x), top=Math.min(c.a.y,c.b.y), w=Math.abs(c.b.x-c.a.x), h=Math.abs(c.b.y-c.a.y);
       ctx.save(); ctx.fillStyle="rgba(105,108,112,.38)"; ctx.fillRect(left,top,w,h);
       if(selected&&tool==="edit"){
-        for(const point of Object.values(rectCorners(c))){
+        for(const {point} of rectHandlePoints(c,paneWidth(),canvas.clientHeight)){
           ctx.beginPath();ctx.arc(point.x,point.y,3.5,0,Math.PI*2);
           ctx.strokeStyle="#41434a";ctx.lineWidth=2.5;ctx.stroke();
           ctx.strokeStyle="#e4e6ed";ctx.lineWidth=1.2;ctx.stroke();
@@ -866,7 +883,7 @@
     const t=den?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/den)):0;
     return Math.hypot(point.x-(a.x+t*dx),point.y-(a.y+t*dy));
   }
-  function hitTest(p) {
+  function hitTest(p, includeRectHandles=false) {
     const list=visibleDrawings().slice().reverse();
     for(const item of list){
       if(item.type==="risk"||item.type==="measure"){
@@ -881,7 +898,10 @@
       if(item.type==="horizontal"&&Math.abs(p.y-c.y)<10)return item;
       if(item.type==="vertical"&&Math.abs(p.x-c.x)<10)return item;
       if((item.type==="trend"||item.type==="ray")&&c.a&&c.b&&distanceToSegment(p,c.a,c.b)<10)return item;
-      if(item.type==="rect"&&c.a&&c.b&&p.x>=Math.min(c.a.x,c.b.x)-8&&p.x<=Math.max(c.a.x,c.b.x)+8&&p.y>=Math.min(c.a.y,c.b.y)-8&&p.y<=Math.max(c.a.y,c.b.y)+8)return item;
+      if(item.type==="rect"&&c.a&&c.b){
+        if(includeRectHandles&&item.id===selectedId&&rectHandleAt(c,p))return item;
+        if(p.x>=Math.min(c.a.x,c.b.x)-8&&p.x<=Math.max(c.a.x,c.b.x)+8&&p.y>=Math.min(c.a.y,c.b.y)-8&&p.y<=Math.max(c.a.y,c.b.y)+8)return item;
+      }
     }
     return null;
   }
@@ -897,7 +917,7 @@
       return;
     }
     if(tool==="edit"){
-      const item=hitTest(p); if(!item){priceStatus.textContent="Toca un dibujo existente para seleccionarlo y ajustarlo.";return;}
+      const item=hitTest(p,true); if(!item){priceStatus.textContent="Toca un dibujo existente para seleccionarlo y ajustarlo.";return;}
       if(item.type==="risk"){
         const start=pointAt(p.x,p.y);if(!start)return;
         riskId=selectedId=item.id;
@@ -911,9 +931,8 @@
       const c=coords(item),start=pointAt(p.x,p.y);
       let mode="move";
       if(item.type==="rect"&&c?.a&&c?.b){
-        const nearest=Object.entries(rectCorners(c)).map(([name,point])=>({name,distance:Math.hypot(p.x-point.x,p.y-point.y)})).sort((a,b)=>a.distance-b.distance)[0];
-        // Las esquinas tienen prioridad cerca del asa; dentro del rectángulo se mueve entero.
-        if(nearest?.distance<14)mode="corner:"+nearest.name;
+        const nearest=rectHandleAt(c,p);
+        if(nearest)mode="corner:"+nearest.name;
       }else if(c?.a&&c?.b){const da=Math.hypot(p.x-c.a.x,p.y-c.a.y),db=Math.hypot(p.x-c.b.x,p.y-c.b.y);if(da<22||db<22)mode=da<db?"a":"b";}
       editDrag={id:item.id,mode,start,original:{...item,a:item.a?{...item.a}:undefined,b:item.b?{...item.b}:undefined},pointerId:event.pointerId};
       try{canvas.setPointerCapture(event.pointerId);}catch{}
