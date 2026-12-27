@@ -609,7 +609,11 @@
       const left=Math.min(c.a.x,c.b.x), top=Math.min(c.a.y,c.b.y), w=Math.abs(c.b.x-c.a.x), h=Math.abs(c.b.y-c.a.y);
       ctx.save(); ctx.fillStyle="rgba(105,108,112,.38)"; ctx.fillRect(left,top,w,h);
       if(selected&&tool==="edit"){
-        for(const point of Object.values(rectCorners(c))){ctx.fillStyle="#c9cbd0";ctx.beginPath();ctx.arc(point.x,point.y,6,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#4b4e54";ctx.lineWidth=1.5;ctx.stroke();}
+        for(const point of Object.values(rectCorners(c))){
+          ctx.beginPath();ctx.arc(point.x,point.y,3.5,0,Math.PI*2);
+          ctx.strokeStyle="#41434a";ctx.lineWidth=2.5;ctx.stroke();
+          ctx.strokeStyle="#e4e6ed";ctx.lineWidth=1.2;ctx.stroke();
+        }
       }
       ctx.restore(); return;
     }
