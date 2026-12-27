@@ -1729,7 +1729,8 @@
       const left=Math.max(0,x),top=Math.max(0,Math.min(y1,y2));
       const bottom=Math.min(height,Math.max(y1,y2));
       const color=zone.inverted?'#ffd96a':zone.bull?'#33dca6':'#ff628e';
-      fillFvgHalves(ctx,left,paneWidth,y1,y2,height,color,zone.bull);
+      if(zone.inverted)fillFvgHalves(ctx,left,paneWidth,y1,y2,height,color,zone.bull);
+      else{ctx.fillStyle=color;ctx.globalAlpha=.18;ctx.fillRect(left,top,paneWidth-left,Math.max(2,bottom-top));}
       ctx.strokeStyle=color;ctx.globalAlpha=.62;
       ctx.strokeRect(left,top,paneWidth-left,Math.max(2,bottom-top));
       if(bottom-top>=14&&paneWidth-left>=35){
