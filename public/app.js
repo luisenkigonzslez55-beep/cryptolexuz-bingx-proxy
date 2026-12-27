@@ -938,7 +938,12 @@
         if(bull?bar.close<bottom:bar.close>top){inversion=j;break;}
       }
       if(inversion<0){
-        if(!filled)result.push({start:i,top,bottom,bull,inverted:false});
+        if(!filled){
+          const impulse=data[i-1];
+          const body=Math.max(0,bull?impulse.close-impulse.open:impulse.open-impulse.close);
+          const strength=(body+(top-bottom))/((top+bottom)/2);
+          result.push({start:i,top,bottom,bull,inverted:false,strength});
+        }
         continue;
       }
       const invalidated=data.slice(inversion+1).some(bar=>bull?bar.close>top:bar.close<bottom);
@@ -1671,9 +1676,16 @@
       const bucket=(zone.inverted?2:0)+(above?0:1);
       buckets[bucket].push({item,distance,size});
     }
-    const normal=buckets.slice(0,2).flatMap(bucket=>bucket
-      .sort((a,b)=>a.distance-b.distance||b.size-a.size||b.item.zone.start-a.item.zone.start)
-      .slice(0,5).map(entry=>entry.item));
+    const normalRanked=buckets.slice(0,2).flatMap((bucket,side)=>bucket.map(entry=>({...entry,side})))
+      .sort((a,b)=>(b.item.zone.strength||0)-(a.item.zone.strength||0)
+        || a.distance-b.distance || b.size-a.size || b.item.zone.start-a.item.zone.start);
+    const normal=[],normalCounts=[0,0];
+    for(const entry of normalRanked){
+      if(normalCounts[entry.side]>=5)continue;
+      const {top,bottom}=entry.item.zone;
+      if(normal.some(({zone})=>top>=zone.bottom&&zone.top>=bottom))continue;
+      normal.push(entry.item);normalCounts[entry.side]++;
+    }
     const ranked=buckets.slice(2).flatMap((bucket,side)=>bucket.map(entry=>({...entry,side})))
       .sort((a,b)=>(b.item.zone.strength||0)-(a.item.zone.strength||0)
         || a.distance-b.distance || b.size-a.size || b.item.zone.start-a.item.zone.start);
@@ -1685,6 +1697,15 @@
       kept.push(entry.item);counts[entry.side]++;
     }
     return [...normal,...kept].sort((a,b)=>a.zone.start-b.zone.start);
+  }
+  function fillFvgHalves(ctx,left,right,y1,y2,height,color,bull){
+    const top=Math.min(y1,y2),bottom=Math.max(y1,y2),middle=(top+bottom)/2;
+    const paint=(a,b,alpha)=>{
+      const start=Math.max(0,a),end=Math.min(height,b);
+      if(end>start&&right>left){ctx.fillStyle=color;ctx.globalAlpha=alpha;ctx.fillRect(left,start,right-left,end-start);}
+    };
+    paint(top,middle,bull?.12:.26);
+    paint(middle,bottom,bull?.26:.12);
   }
   function drawZones(ctx,width,height){
     const paneWidth=width-(charts.price.priceScale('right').width?.()||65);
@@ -1708,8 +1729,8 @@
       const left=Math.max(0,x),top=Math.max(0,Math.min(y1,y2));
       const bottom=Math.min(height,Math.max(y1,y2));
       const color=zone.inverted?'#ffd96a':zone.bull?'#33dca6':'#ff628e';
-      ctx.fillStyle=color;ctx.globalAlpha=.18;
-      ctx.fillRect(left,top,paneWidth-left,Math.max(2,bottom-top));
+      if(zone.inverted)fillFvgHalves(ctx,left,paneWidth,y1,y2,height,color,zone.bull);
+      else{ctx.fillStyle=color;ctx.globalAlpha=.18;ctx.fillRect(left,top,paneWidth-left,Math.max(2,bottom-top));}
       ctx.strokeStyle=color;ctx.globalAlpha=.62;
       ctx.strokeRect(left,top,paneWidth-left,Math.max(2,bottom-top));
       if(bottom-top>=14&&paneWidth-left>=35){
