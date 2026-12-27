@@ -1540,7 +1540,8 @@
       if(Math.abs(labelY[i]-level.y)>1){
         ctx.setLineDash([]);ctx.globalAlpha=.45;ctx.beginPath();ctx.moveTo(lineEnd,level.y);ctx.lineTo(lineEnd+5,labelY[i]);ctx.stroke();
       }
-      ctx.globalAlpha=.94;ctx.fillStyle=level.color;ctx.textAlign='left';ctx.textBaseline='middle';
+      ctx.globalAlpha=.96;ctx.fillStyle=document.documentElement.dataset.clAppearance==='light'?'#164fbb':'#73adff';
+      ctx.textAlign='left';ctx.textBaseline='middle';
       ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=2;
       ctx.fillText(level.text,lineEnd+7,labelY[i]);ctx.shadowBlur=0;
     }
