@@ -1487,10 +1487,12 @@
     document.addEventListener('fullscreenchange',()=>close());
     refreshPreviousDay();
   }
-  function previousLinePixels(pane,visible){
+  function previousLinePixels(pane,visible,referenceSeconds,chartSeconds){
     const count=Number.isFinite(visible)?visible:55;
     const zoom=Math.min(1,Math.max(0,(count-20)/100));
-    return Math.min(230,Math.max(0,pane)*(.13+zoom*.15));
+    const ratio=referenceSeconds>0&&chartSeconds>0?Math.max(1,referenceSeconds/chartSeconds):1;
+    const crossFrame=Math.min(.10,Math.log2(ratio)*.02);
+    return Math.min(260,Math.max(0,pane)*(.13+zoom*.15+crossFrame));
   }
   function drawPreviousDay(ctx,width,height){
     if(!prefs.indicators.prevDay||!rows.length||!charts.price||!series.price)return;
@@ -1503,7 +1505,8 @@
     const scale=chart.timeScale();
     if(!Number.isFinite(pane)||pane<=0)return;
     const visible=scale.getVisibleLogicalRange?.();
-    const lineEnd=Math.max(0,pane-6),maxLength=previousLinePixels(pane,visible?visible.to-visible.from:NaN);
+    const lineEnd=Math.max(0,pane-6), chartSeconds=sweepCandleEnd(day.time,selection().tf)-day.time;
+    const maxLength=previousLinePixels(pane,visible?visible.to-visible.from:NaN,end-day.time,chartSeconds);
     const levels=previousDayLevels(day).map(level=>({...level,y:price.priceToCoordinate(level.value)}))
       .filter(level=>Number.isFinite(level.y)&&level.y>=0&&level.y<=height)
       .sort((a,b)=>a.y-b.y);
