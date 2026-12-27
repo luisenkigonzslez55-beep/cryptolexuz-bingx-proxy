@@ -1602,6 +1602,15 @@
     }
   }
 
+  function rightEdgeAtLiveCandle(fallback) {
+    const latest=rows.at(-1);
+    if(!latest)return fallback;
+    const x=timeX(latest.time);
+    if(!Number.isFinite(x))return fallback;
+    const spacing=chart?.timeScale()?.options?.().barSpacing;
+    return Math.max(fallback,x+(Number.isFinite(spacing)?Math.max(1,Math.min(18,spacing*.45)):3));
+  }
+
   function drawBox(
     ctx,
     box,
@@ -1629,9 +1638,11 @@
     const right =
       Math.min(
         width,
-        options.extend
-          ? width
-          : g.right
+        options.trackLive
+          ? rightEdgeAtLiveCandle(g.right)
+          : options.extend
+            ? width
+            : g.right
       );
 
     const top =
@@ -1919,7 +1930,7 @@
     const label=(resistance?"R":"S")+number;
     return drawBox(ctx, zone, label, {
       clipPriceAxis:true,
-      extend:config.extendRight,
+      trackLive:true,
       fitLabel:true,
       fill:"rgba(175,180,190,.19)",
       stroke:"rgba(196,201,212,.65)",
