@@ -1494,6 +1494,13 @@
     const crossFrame=Math.min(.10,Math.log2(ratio)*.02);
     return Math.min(260,Math.max(0,pane)*(.13+zoom*.15+crossFrame));
   }
+  function arrangePreviousPriceLabels(levels,height){
+    const margin=6,gap=Math.min(11,Math.max(0,(height-2*margin)/Math.max(1,levels.length-1)));
+    const placed=levels.map((level,i)=>Math.max(margin,Math.min(height-margin,level.y),margin+i*gap));
+    for(let i=1;i<placed.length;i++)placed[i]=Math.max(placed[i],placed[i-1]+gap);
+    for(let i=placed.length-1;i>=0;i--)placed[i]=Math.min(placed[i],i+1<placed.length?placed[i+1]-gap:height-margin);
+    return placed;
+  }
   function drawPreviousDay(ctx,width,height){
     if(!prefs.indicators.prevDay||!rows.length||!charts.price||!series.price)return;
     const tf=referenceTf(),day=dailyReferenceCache.get(referenceKey(selection(),tf))?.day;
@@ -1505,13 +1512,20 @@
     const scale=chart.timeScale();
     if(!Number.isFinite(pane)||pane<=0)return;
     const visible=scale.getVisibleLogicalRange?.();
-    const lineEnd=Math.max(0,pane-6), chartSeconds=sweepCandleEnd(day.time,selection().tf)-day.time;
+    const chartSeconds=sweepCandleEnd(day.time,selection().tf)-day.time;
     const maxLength=previousLinePixels(pane,visible?visible.to-visible.from:NaN,end-day.time,chartSeconds);
     const levels=previousDayLevels(day).map(level=>({...level,y:price.priceToCoordinate(level.value)}))
       .filter(level=>Number.isFinite(level.y)&&level.y>=0&&level.y<=height)
       .sort((a,b)=>a.y-b.y);
+    if(!levels.length||height<12)return;
+    const priceOnly=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:8});
+    levels.forEach(level=>{level.text=priceOnly.format(level.value);});
+    const labelY=arrangePreviousPriceLabels(levels,height);
     ctx.save();ctx.beginPath();ctx.rect(0,0,pane,height);ctx.clip();
-    for(const level of levels){
+    ctx.font='600 9px system-ui';
+    const labelWidth=Math.max(...levels.map(level=>ctx.measureText(level.text).width));
+    const lineEnd=Math.max(0,pane-labelWidth-14);
+    for(const [i,level] of levels.entries()){
       let anchor=initial;
       if(rows[0].time<end&&(level.value===day.high||level.value===day.low)){
         const within=rows.findIndex(r=>r.time>=day.time&&r.time<end&&(level.value===day.high?r.high:r.low)===level.value);
@@ -1519,9 +1533,16 @@
       }
       const xx=scale.logicalToCoordinate(anchor);
       const from=Math.max(0,xx,lineEnd-maxLength);
-      if(!Number.isFinite(xx)||from>=lineEnd)continue;
+      if(!Number.isFinite(xx)||xx>=pane)continue;
       ctx.globalAlpha=.78;ctx.strokeStyle=level.color;ctx.lineWidth=level.dotted?1.2:.85;
-      ctx.setLineDash(level.dotted?[2,4]:[]);ctx.beginPath();ctx.moveTo(from,level.y);ctx.lineTo(lineEnd,level.y);ctx.stroke();
+      ctx.setLineDash(level.dotted?[2,4]:[]);ctx.beginPath();
+      ctx.moveTo(Math.min(from,Math.max(0,lineEnd-9)),level.y);ctx.lineTo(lineEnd,level.y);ctx.stroke();
+      if(Math.abs(labelY[i]-level.y)>1){
+        ctx.setLineDash([]);ctx.globalAlpha=.45;ctx.beginPath();ctx.moveTo(lineEnd,level.y);ctx.lineTo(lineEnd+5,labelY[i]);ctx.stroke();
+      }
+      ctx.globalAlpha=.94;ctx.fillStyle=level.color;ctx.textAlign='left';ctx.textBaseline='middle';
+      ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=2;
+      ctx.fillText(level.text,lineEnd+7,labelY[i]);ctx.shadowBlur=0;
     }
     ctx.restore();
   }
