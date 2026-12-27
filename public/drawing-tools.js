@@ -127,6 +127,7 @@
   let drawings = readDrawings();
   let toolbar, pencil, priceInput, priceStatus, deleteButton, aimButton, aimBadge, aimPrice, aimPercent, pendingAim=null, directAim=null, directTouch=null, directTimer=0, holdTimer=0, managedCrosshair=null, riskControls, riskText, riskId=null, riskBoxDrag=null;
   const riskGrips={},pullbackCache=new WeakMap();
+  let directScrollGuard=null;
   let touchCursor=window.matchMedia?.("(pointer: coarse)")?.matches===true,lastTouchInput=-Infinity;
 
   function readDrawings() {
@@ -190,7 +191,7 @@
   }
   function chooseTool(name, buttonEl) {
     if (draft && name !== "select" && name !== draft.tool) draft = null;
-    releasePlacement();hideAim();clearDirectAim();
+    releasePlacement();hideAim();cancelDirectTouch();
     tool = name;
     pointer = null;
     drawingMode = name !== "select";
@@ -419,6 +420,7 @@
     if (!nextChart || !nextCandle) return;
     const changed = chart !== nextChart;
     if (chart && changed) {
+      cancelDirectTouch();
       restoreChartCursor(true);
       try { chart.timeScale().unsubscribeVisibleLogicalRangeChange(onChartRange); } catch {}
     }
@@ -429,7 +431,7 @@
     lastSelection = scopeKey();
     resizeCanvas(); redraw();
   }
-  function onChartRange(){if(directAim)clearDirectAim();redraw();}
+  function onChartRange(){if(directAim&&!directTouch)clearDirectAim();redraw();}
   function onChartReady(event) { attach(event?.detail || window.CryptolexuzChart); }
   function onCandles(event) {
     const d = event?.detail || {};
@@ -812,8 +814,24 @@
     positionAimButton(q,"Marcar entrada y abrir Riesgo/beneficio");
     clearTimeout(directTimer);directTimer=setTimeout(clearDirectAim,4000);
   }
+  function pauseDirectChartDrag(){
+    if(directScrollGuard||!chart?.applyOptions)return;
+    const options=chart.options?.()?.handleScroll;
+    if(!options||typeof options!=="object")return;
+    const previous={horzTouchDrag:options.horzTouchDrag,vertTouchDrag:options.vertTouchDrag};
+    if(!Object.values(previous).every(value=>typeof value==="boolean"))return;
+    directScrollGuard={chart,previous};
+    chart.applyOptions({handleScroll:{horzTouchDrag:false,vertTouchDrag:false}});
+  }
+  function resumeDirectChartDrag(){
+    if(!directScrollGuard)return;
+    const saved=directScrollGuard;
+    directScrollGuard=null;
+    saved.chart.applyOptions({handleScroll:saved.previous});
+  }
   function cancelDirectTouch(){
     clearTimeout(holdTimer);holdTimer=0;directTouch=null;
+    resumeDirectChartDrag();
     clearDirectAim();
   }
   function bindDirectAim(host){
@@ -842,7 +860,7 @@
         const p=aim(raw.x,raw.y,paneWidth(),canvas.clientHeight,true),point=pointAt(p.x,p.y);
         const q=point&&pointCoords(point);
         if(!q||![q.x,q.y].every(Number.isFinite)){cancelDirectTouch();return;}
-        directAim={point};hideChartCursor();redraw();
+        directAim={point};pauseDirectChartDrag();hideChartCursor();redraw();
       },350);
     },passive);
     host.addEventListener("touchmove",event=>{
@@ -865,6 +883,7 @@
         requestAnimationFrame(()=>{try{chart?.clearCrosshairPosition?.();}catch{}});
       if(directTouch?.id!==event.pointerId)return;
       clearTimeout(holdTimer);holdTimer=0;directTouch=null;
+      resumeDirectChartDrag();
       if(!directAim)return;
       leaveDirectControls();
     },passive);
