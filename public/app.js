@@ -1487,6 +1487,11 @@
     document.addEventListener('fullscreenchange',()=>close());
     refreshPreviousDay();
   }
+  function previousLinePixels(pane,visible){
+    const count=Number.isFinite(visible)?visible:55;
+    const zoom=Math.min(1,Math.max(0,(count-20)/100));
+    return Math.min(230,Math.max(0,pane)*(.13+zoom*.15));
+  }
   function drawPreviousDay(ctx,width,height){
     if(!prefs.indicators.prevDay||!rows.length||!charts.price||!series.price)return;
     const tf=referenceTf(),day=dailyReferenceCache.get(referenceKey(selection(),tf))?.day;
@@ -1496,7 +1501,9 @@
     const firstIndex=rows.findIndex((b,i)=>b.time>=day.time||(i+1<rows.length&&rows[i+1].time>day.time));
     const initial=firstIndex<0?rows.length-1:firstIndex;
     const scale=chart.timeScale();
-    let previousLabel=-Infinity;
+    if(!Number.isFinite(pane)||pane<=0)return;
+    const visible=scale.getVisibleLogicalRange?.();
+    const lineEnd=Math.max(0,pane-6),maxLength=previousLinePixels(pane,visible?visible.to-visible.from:NaN);
     const levels=previousDayLevels(day).map(level=>({...level,y:price.priceToCoordinate(level.value)}))
       .filter(level=>Number.isFinite(level.y)&&level.y>=0&&level.y<=height)
       .sort((a,b)=>a.y-b.y);
@@ -1508,15 +1515,10 @@
         if(within>=0)anchor=within;
       }
       const xx=scale.logicalToCoordinate(anchor);
-      if(!Number.isFinite(xx)||xx>=pane)continue;
+      const from=Math.max(0,xx,lineEnd-maxLength);
+      if(!Number.isFinite(xx)||from>=lineEnd)continue;
       ctx.globalAlpha=.78;ctx.strokeStyle=level.color;ctx.lineWidth=level.dotted?1.2:.85;
-      ctx.setLineDash(level.dotted?[2,4]:[]);ctx.beginPath();ctx.moveTo(Math.max(0,xx),level.y);ctx.lineTo(pane,level.y);ctx.stroke();
-      if(level.y-previousLabel<12)continue;
-      ctx.setLineDash([]);ctx.font='bold 9px system-ui';ctx.globalAlpha=.93;
-      const label=level.label,w=ctx.measureText(label).width;
-      const x=Math.max(2,pane-w-7),y=Math.max(9,level.y-2);
-      ctx.fillStyle='#101827';ctx.fillRect(x-2,y-9,w+4,11);
-      ctx.fillStyle=level.color;ctx.fillText(label,x,y);previousLabel=level.y;
+      ctx.setLineDash(level.dotted?[2,4]:[]);ctx.beginPath();ctx.moveTo(from,level.y);ctx.lineTo(lineEnd,level.y);ctx.stroke();
     }
     ctx.restore();
   }
