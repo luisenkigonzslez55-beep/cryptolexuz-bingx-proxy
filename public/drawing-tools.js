@@ -196,7 +196,7 @@
     drawingMode = name !== "select";
     $("priceChartArea")?.classList.toggle("cl-drawing-active", drawingMode);
     toolbar.querySelectorAll("[data-draw-tool]").forEach(el => el.classList.toggle("active", el === buttonEl));
-    if (priceStatus) priceStatus.textContent = name === "select" ? (draft ? "Desliza la gráfica; el punto inicial queda guardado. Luego vuelve a tocar la herramienta y marca el final." : "Desliza la gráfica para moverla y usa dos dedos para el zoom.") : name === "erase" ? "Toca la línea o el rectángulo que quieras borrar." : name === "risk" ? "Arrastra la mira y suelta en la entrada." : name === "measure" ? "Arrastra la mira y suelta en el inicio del movimiento." : name === "edit" ? "Arrastra dentro de un dibujo para moverlo; arrastra una esquina para cambiar su tamaño." : name === "horizontal" ? "Toca una vez la gráfica para poner la línea horizontal. Después podrás mover la gráfica." : draft&&draft.tool===name ? "Inicio guardado. Toca ahora el punto final." : "Toca el punto inicial. Luego podrás mover la gráfica y volver a tocar esta herramienta para marcar el punto final.";
+    if (priceStatus) priceStatus.textContent = name === "rect" ? "Apunta a una vela y suelta para crear el rectángulo." : name === "select" ? (draft ? "Desliza la gráfica; el punto inicial queda guardado. Luego vuelve a tocar la herramienta y marca el final." : "Desliza la gráfica para moverla y usa dos dedos para el zoom.") : name === "erase" ? "Toca la línea o el rectángulo que quieras borrar." : name === "risk" ? "Arrastra la mira y suelta en la entrada." : name === "measure" ? "Arrastra la mira y suelta en el inicio del movimiento." : name === "edit" ? "Arrastra dentro de un dibujo para moverlo; arrastra una esquina para cambiar su tamaño." : name === "horizontal" ? "Toca una vez la gráfica para poner la línea horizontal. Después podrás mover la gráfica." : draft&&draft.tool===name ? "Inicio guardado. Toca ahora el punto final." : "Toca el punto inicial. Luego podrás mover la gráfica y volver a tocar esta herramienta para marcar el punto final.";
     redraw();
   }
   function buildUI() {
@@ -479,12 +479,36 @@
     if (item.type === "horizontal") return {y:yForPrice(item.price)};
     if (item.type === "vertical") return {x:xForTime(item.time)};
     const a = pointCoords(item.a), b = pointCoords(item.b);
+    if (item.type==="rect" && item.a?.time===item.b?.time && a && b && Number.isFinite(a.x)) {
+      const index=rows.findIndex(row=>Number(row.time)===item.a.time);
+      const neighbor=index<0 ? null : rows[index+1] || rows[index-1];
+      const neighborX=neighbor ? xForTime(Number(neighbor.time)) : null;
+      const half=Number.isFinite(neighborX) ? Math.max(1,Math.abs(neighborX-a.x)*.44) : 3;
+      return {a:{...a,x:a.x-half},b:{...b,x:b.x+half}};
+    }
     return a && b ? {a,b} : null;
   }
   function pointCoords(point) { return point ? {x:xForTime(point.time),y:yForPrice(point.price)} : null; }
   function rectCorners(c){
     const left=Math.min(c.a.x,c.b.x),right=Math.max(c.a.x,c.b.x),top=Math.min(c.a.y,c.b.y),bottom=Math.max(c.a.y,c.b.y);
     return {tl:{x:left,y:top},tr:{x:right,y:top},bl:{x:left,y:bottom},br:{x:right,y:bottom}};
+  }
+
+  function rectHandlePoints(c,width,height) {
+    const inset=5,offset=8;
+    return Object.entries(rectCorners(c)).flatMap(([name,p])=>{
+      if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>width||p.y<0||p.y>height)return [];
+      return [{name,point:{
+        x:clamp(p.x+(name.endsWith("l")?-offset:offset),inset,Math.max(inset,width-inset)),
+        y:clamp(p.y+(name.startsWith("t")?-offset:offset),inset,Math.max(inset,height-inset))
+      }}];
+    });
+  }
+  function rectHandleAt(c,p){
+    return rectHandlePoints(c,paneWidth(),canvas.clientHeight)
+      .map(h=>({...h,distance:Math.hypot(p.x-h.point.x,p.y-h.point.y)}))
+      .filter(h=>h.distance<14)
+      .sort((a,b)=>a.distance-b.distance)[0];
   }
 
   function strokeLine(a,b,selected=false,dashed=false) {
@@ -618,7 +642,7 @@
       const left=Math.min(c.a.x,c.b.x), top=Math.min(c.a.y,c.b.y), w=Math.abs(c.b.x-c.a.x), h=Math.abs(c.b.y-c.a.y);
       ctx.save(); ctx.fillStyle="rgba(105,108,112,.38)"; ctx.fillRect(left,top,w,h);
       if(selected&&tool==="edit"){
-        for(const point of Object.values(rectCorners(c))){
+        for(const {point} of rectHandlePoints(c,paneWidth(),canvas.clientHeight)){
           ctx.beginPath();ctx.arc(point.x,point.y,3.5,0,Math.PI*2);
           ctx.strokeStyle="#41434a";ctx.lineWidth=2.5;ctx.stroke();
           ctx.strokeStyle="#e4e6ed";ctx.lineWidth=1.2;ctx.stroke();
@@ -640,6 +664,15 @@
       const pt=pointAt(pointer.x,pointer.y),cursor=pointCoords(pt);
       if(cursor&&[cursor.x,cursor.y].every(Number.isFinite))drawReferenceAim(cursor,pt);
     }
+    if(tool==="rect"){
+      const rect=candleRectangleAt(pointer.x), c=rect&&coords(rect);
+      if(c?.a&&c?.b&&[c.a.x,c.a.y,c.b.x,c.b.y].every(Number.isFinite)){
+        ctx.save();ctx.fillStyle="rgba(105,108,112,.28)";
+        ctx.fillRect(c.a.x,Math.min(c.a.y,c.b.y),c.b.x-c.a.x,Math.abs(c.a.y-c.b.y));
+        ctx.restore();
+      }
+      return;
+    }
     if(!draft)return;
     if(tool==="risk"){
       const end=pointAt(pointer.x,pointer.y);
@@ -652,8 +685,7 @@
     else if (tool === "vertical") strokeLine({x:start.x,y:0},{x:start.x,y:canvas.clientHeight},false,true);
     else {
       const a=start, b=pointCoords(end); if(!b)return;
-      if(tool === "rect") {ctx.save();ctx.fillStyle="rgba(105,108,112,.28)";ctx.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(a.x-b.x),Math.abs(a.y-b.y));ctx.restore();}
-      else strokeLine(a,b,false,true);
+      strokeLine(a,b,false,true);
     }
   }
   function redraw() {
@@ -851,7 +883,7 @@
     const t=den?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/den)):0;
     return Math.hypot(point.x-(a.x+t*dx),point.y-(a.y+t*dy));
   }
-  function hitTest(p) {
+  function hitTest(p, includeRectHandles=false) {
     const list=visibleDrawings().slice().reverse();
     for(const item of list){
       if(item.type==="risk"||item.type==="measure"){
@@ -866,7 +898,10 @@
       if(item.type==="horizontal"&&Math.abs(p.y-c.y)<10)return item;
       if(item.type==="vertical"&&Math.abs(p.x-c.x)<10)return item;
       if((item.type==="trend"||item.type==="ray")&&c.a&&c.b&&distanceToSegment(p,c.a,c.b)<10)return item;
-      if(item.type==="rect"&&c.a&&c.b&&p.x>=Math.min(c.a.x,c.b.x)-8&&p.x<=Math.max(c.a.x,c.b.x)+8&&p.y>=Math.min(c.a.y,c.b.y)-8&&p.y<=Math.max(c.a.y,c.b.y)+8)return item;
+      if(item.type==="rect"&&c.a&&c.b){
+        if(includeRectHandles&&item.id===selectedId&&rectHandleAt(c,p))return item;
+        if(p.x>=Math.min(c.a.x,c.b.x)-8&&p.x<=Math.max(c.a.x,c.b.x)+8&&p.y>=Math.min(c.a.y,c.b.y)-8&&p.y<=Math.max(c.a.y,c.b.y)+8)return item;
+      }
     }
     return null;
   }
@@ -882,7 +917,7 @@
       return;
     }
     if(tool==="edit"){
-      const item=hitTest(p); if(!item){priceStatus.textContent="Toca un dibujo existente para seleccionarlo y ajustarlo.";return;}
+      const item=hitTest(p,true); if(!item){priceStatus.textContent="Toca un dibujo existente para seleccionarlo y ajustarlo.";return;}
       if(item.type==="risk"){
         const start=pointAt(p.x,p.y);if(!start)return;
         riskId=selectedId=item.id;
@@ -894,13 +929,16 @@
       if(item.type==="measure"){priceStatus.textContent="Para cambiar la medición, borra este recuadro y marca uno nuevo.";return;}
       selectedId=item.id;
       const c=coords(item),start=pointAt(p.x,p.y);
-      let mode="move";
+      let mode="move", cornerOffset=null;
       if(item.type==="rect"&&c?.a&&c?.b){
-        const nearest=Object.entries(rectCorners(c)).map(([name,point])=>({name,distance:Math.hypot(p.x-point.x,p.y-point.y)})).sort((a,b)=>a.distance-b.distance)[0];
-        // Las esquinas tienen prioridad cerca del asa; dentro del rectángulo se mueve entero.
-        if(nearest?.distance<14)mode="corner:"+nearest.name;
+        const nearest=rectHandleAt(c,p);
+        if(nearest){
+          mode="corner:"+nearest.name;
+          const vertex=rectCorners(c)[nearest.name];
+          cornerOffset={x:p.x-vertex.x,y:p.y-vertex.y};
+        }
       }else if(c?.a&&c?.b){const da=Math.hypot(p.x-c.a.x,p.y-c.a.y),db=Math.hypot(p.x-c.b.x,p.y-c.b.y);if(da<22||db<22)mode=da<db?"a":"b";}
-      editDrag={id:item.id,mode,start,original:{...item,a:item.a?{...item.a}:undefined,b:item.b?{...item.b}:undefined},pointerId:event.pointerId};
+      editDrag={id:item.id,mode,start,cornerOffset,original:{...item,a:item.a?{...item.a}:undefined,b:item.b?{...item.b}:undefined},pointerId:event.pointerId};
       try{canvas.setPointerCapture(event.pointerId);}catch{}
       updateDeleteButton();redraw();return;
     }
@@ -916,7 +954,25 @@
     if(["risk","riskTarget","riskStop","measure"].includes(tool)){showAim(p);redraw();return;}
     place(p);
   }
+  function candleRectangleAt(x){
+    let logical;
+    try {logical=chart?.timeScale().coordinateToLogical(x);} catch {return null;}
+    if(!Number.isFinite(logical))return null;
+    const row=rows[Math.round(logical)];
+    if(!row)return null;
+    const [time,high,low]=[row.time,row.high,row.low].map(Number);
+    if(![time,high,low].every(Number.isFinite)||high<=low||low<=0)return null;
+    return {type:"rect",a:{time,price:high},b:{time,price:low}};
+  }
   function place(p){
+    if(tool==="rect"){
+      const rect=candleRectangleAt(p.x);
+      if(!rect){priceStatus.textContent="Apunta sobre una vela para colocar el rectángulo.";return false;}
+      const item={...rect,id:makeId(),scope:scopeKey()};
+      drawings.push(item);selectedId=item.id;
+      finishPlace("Rectángulo colocado de mecha a mecha. Toca Ajustar para retocarlo.");
+      return true;
+    }
     const first=pointAt(p.x,p.y); if(!first)return false;
     if(tool==="measure"){
       if(draft?.tool!=="measure"){
@@ -941,11 +997,11 @@
     }
     if(tool==="horizontal") {const item={id:makeId(),scope:scopeKey(),type:"horizontal",price:first.price};drawings.push(item);selectedId=item.id;finishPlace("Línea horizontal colocada en "+formatPrice(first.price)+". Ya puedes mover la gráfica.");return;}
     if(tool==="vertical") {const item={id:makeId(),scope:scopeKey(),type:"vertical",time:first.time};drawings.push(item);selectedId=item.id;finishPlace("Línea vertical colocada en la vela seleccionada. Ya puedes mover la gráfica.");return;}
-    if(tool==="rect"||tool==="trend"||tool==="ray"){
-      if(!draft||draft.tool!==tool){draft={point:first,tool};drawingMode=false;$("priceChartArea")?.classList.remove("cl-drawing-active");priceStatus.textContent="Inicio guardado. Desliza la gráfica para buscar el punto final; después toca "+(tool==="rect"?"Rectángulo":"la misma herramienta")+" y marca el final.";redraw();return;}
+    if(tool==="trend"||tool==="ray"){
+      if(!draft||draft.tool!==tool){draft={point:first,tool};drawingMode=false;$("priceChartArea")?.classList.remove("cl-drawing-active");priceStatus.textContent="Inicio guardado. Desliza la gráfica para buscar el punto final; después toca la misma herramienta y marca el final.";redraw();return;}
       const item={id:makeId(),scope:scopeKey(),type:draft.tool,a:draft.point,b:first};
       drawings.push(item);selectedId=item.id;
-      finishPlace(draft.tool==="rect"?"Rectángulo gris colocado.":draft.tool==="ray"?"Rayo colocado.":"Línea de tendencia colocada.");
+      finishPlace(draft.tool==="ray"?"Rayo colocado.":"Línea de tendencia colocada.");
       return;
     }
     draft={point:first};
@@ -966,7 +1022,11 @@
   }
   function updateEdit(p){
     if(!editDrag)return;
-    const item=drawings.find(drawing=>drawing.id===editDrag.id),point=pointAt(p.x,p.y);
+    const offset=editDrag.cornerOffset;
+    const item=drawings.find(drawing=>drawing.id===editDrag.id);
+    const point=offset
+      ? pointAt(clamp(p.x-offset.x,0,paneWidth()),clamp(p.y-offset.y,0,canvas.clientHeight))
+      : pointAt(p.x,p.y);
     if(!item||!point)return;
     const {original,mode,start}=editDrag;
     if(mode==="riskMove"){
