@@ -17,11 +17,19 @@
     #clHeatmap footer a{color:#c2b8ff}
     #clHeatmap select option{background:#161628;color:#fff}
   `;
+  function cropRecent(data,hours){
+    const last=data.timeAxis.at(-1),cut=last-hours*3600000;
+    const first=data.timeAxis.findIndex(t=>t>=cut);
+    const timeAxis=data.timeAxis.slice(first);
+    if(timeAxis.length<2)throw Error("No hay suficientes datos en este rango.");
+    return {...data,timeAxis,points:data.points.filter(([t])=>t>=first).map(([t,p,v])=>[t-first,p,v]),
+      klines:data.klines.filter(c=>c.time>=cut&&c.time<=last)};
+  }
   function init(){
     const info=document.getElementById("clInfoContent"), symbol=document.getElementById("symbol");
     if(!info||!symbol||document.getElementById("clHeatmap"))return;
     const box=document.createElement("section");box.id="clHeatmap";box.className="cl-module";box.hidden=true;
-    box.innerHTML=`<style>${styles}</style><button type="button" data-open aria-expanded="false" aria-controls="clHeatmapView">${OPEN}</button><section id="clHeatmapView" hidden><header><h3>${OPEN}</h3><span data-space></span><label>Periodo <select aria-label="Periodo del mapa"><option>12h</option><option>1d</option><option>1w</option><option selected>1M</option><option>3M</option><option>1y</option></select></label><button type="button" data-expand aria-pressed="false" aria-label="Ampliar mapa"></button><button type="button" data-close aria-label="Cerrar mapa de liquidaciones">×</button></header><p data-status role="status"></p><div data-figure hidden><canvas aria-label="Mapa de calor por precio y tiempo"></canvas></div><footer><small>Fuente: BingX · Intensidad relativa, no dólares ni liquidaciones ejecutadas.</small> <a href="https://bingx.com/en/perpetual/BTC-USDT" target="_blank" rel="noopener noreferrer">Ver en BingX</a></footer></section>`;
+    box.innerHTML=`<style>${styles}</style><button type="button" data-open aria-expanded="false" aria-controls="clHeatmapView">${OPEN}</button><section id="clHeatmapView" hidden><header><h3>${OPEN}</h3><span data-space></span><label>Periodo <select aria-label="Periodo del mapa"><option value="4h">4h (recorte)</option><option>12h</option><option>1d</option><option>1w</option><option selected>1M</option><option>3M</option><option>1y</option></select></label><button type="button" data-expand aria-pressed="false" aria-label="Ampliar mapa"></button><button type="button" data-close aria-label="Cerrar mapa de liquidaciones">×</button></header><p data-status role="status"></p><div data-figure hidden><canvas aria-label="Mapa de calor por precio y tiempo"></canvas></div><footer><small>Fuente: BingX · Intensidad relativa, no dólares ni liquidaciones ejecutadas.</small> <a href="https://bingx.com/en/perpetual/BTC-USDT" target="_blank" rel="noopener noreferrer">Ver en BingX</a></footer></section>`;
     const anchor=document.getElementById("clBtcCostBasis")||info.firstElementChild;
     anchor?anchor.after(box):info.append(box);
     const open=box.querySelector("[data-open]"), panel=box.querySelector("#clHeatmapView"), expand=box.querySelector("[data-expand]"),
@@ -51,11 +59,12 @@
       request?.abort();const active=new AbortController();request=active;
       data=null;selected=null;map=null;figure.hidden=true;status.textContent="Cargando mapa de BingX…";
       try{
-        const r=await fetch("/api/bingx/liquidation-heatmap?interval="+encodeURIComponent(period.value),{signal:active.signal});
+        const short=period.value==="4h";
+        const r=await fetch("/api/bingx/liquidation-heatmap?interval="+encodeURIComponent(short?"12h":period.value),{signal:active.signal});
         const result=await r.json();
         if(request!==active)return;
         if(!r.ok)throw Error(result.error||"Mapa no disponible.");
-        data=result;figure.hidden=false;status.textContent="Actualizado: "+stamp(data.updateTime);render();
+        data=short?cropRecent(result,4):result;figure.hidden=false;status.textContent=(short?"Últimas 4h del mapa de 12h · ":"")+"Actualizado: "+stamp(data.updateTime);render();
       }catch(e){if(request===active)status.textContent=e.name==="AbortError"?"":"Mapa no disponible. "+e.message;}
     }
     const gradient=[[65,39,119],[48,102,152],[24,158,140],[112,200,94],[246,220,72]];
