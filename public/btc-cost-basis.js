@@ -37,18 +37,26 @@
     }
     expand.addEventListener("click",()=>{setExpanded(!panel.hasAttribute("data-map-expanded"));expand.focus({preventScroll:true});});
     for(const link of host.querySelectorAll("a"))link.href=sourceUrl;
-    function dismiss(restore){
+    const historyKey="clBtcCostBasisOpen";
+    let closingHistory=false;
+    function dismiss(restore, unwind=true){
+      const wasOpen=!panel.hidden;
       setExpanded(false);
       panel.hidden=true;open.hidden=false;open.setAttribute("aria-expanded","false");
       holder.replaceChildren();
       if(restore)open.focus({preventScroll:true});
+      if(wasOpen&&unwind&&history.state?.[historyKey]===true){
+        closingHistory=true;
+        history.back();
+      }
     }
     function sync(){
       const value=window.CryptolexuzChart?.getSelection?.()?.symbol||symbol.value;
       host.hidden=!/^BTC(?:[-/])?(?:USD|USDT|USDC)(?:[-.]?(?:PERP|P))?$/i.test(value);
       if(host.hidden||info.hidden)dismiss(false);
     }
-    open.addEventListener("click",()=>{
+    function showMap(){
+      if(!panel.hidden||host.hidden||info.hidden)return;
       const frame=document.createElement("iframe");
       frame.title="Distribución del precio realizado de Bitcoin (BGeometrics)";
       frame.referrerPolicy="no-referrer";
@@ -56,6 +64,27 @@
       frame.allowFullscreen=true;frame.src=chartUrl;
       panel.hidden=false;open.setAttribute("aria-expanded","true");open.hidden=true;
       holder.replaceChildren(frame);fit();close.focus({preventScroll:true});
+    }
+    open.addEventListener("click",()=>{
+      if(closingHistory||!panel.hidden)return;
+      if(history.state?.[historyKey]!==true){
+        const previous=history.state;
+        try{history.pushState({...previous,[historyKey]:true},"");}catch{}
+      }
+      showMap();
+    });
+    window.addEventListener("popstate",event=>{
+      closingHistory=false;
+      if(event.state?.[historyKey]===true){
+        if(host.hidden)return;
+        if(info.hidden)document.querySelector("#chartSection [data-chart-view=info]")?.click();
+        showMap();
+      }else if(!panel.hidden){
+        dismiss(false,false);
+        const graph=document.querySelector("#chartSection [data-chart-view=graph]");
+        graph?.click();
+        graph?.focus({preventScroll:true});
+      }
     });
     close.addEventListener("click",()=>dismiss(true));
     host.addEventListener("keydown",e=>{
