@@ -149,13 +149,21 @@
     const followOpen=prefs.tf==="1d"&&Object.hasOwn(intraday,sel.tf);
     const currentX=followOpen?scale.timeToCoordinate(rows.at(-1).time):null;
     if(followOpen&&!Number.isFinite(currentX))return;
+    const levels=anchors(rows,ref,prefs.tf,sel.tf);
+    g.font="600 9px system-ui";
+    const labelGap=7;
+    const labelWidth=prefs.labels?Math.max(0,...levels.map(a=>g.measureText(fmt.format(a.price)).width))+labelGap+2:0;
+    const spacing=scale.options().barSpacing;
+    const ahead=followOpen?currentX+4*(Number.isFinite(spacing)&&spacing>0?spacing:0):null;
+    const safeRight=pane-labelWidth;
+    const followEnd=followOpen&&safeRight>=currentX?Math.min(ahead,safeRight):ahead;
     const dedupe=new Set();
-    const marker=anchors(rows,ref,prefs.tf,sel.tf).flatMap(a=>{
+    const marker=levels.flatMap(a=>{
       const key=a.time+"|"+a.price;
       if(dedupe.has(key))return [];
       dedupe.add(key);
       const y=chartApi.candle.priceToCoordinate(a.price),x=scale.timeToCoordinate(a.time);
-      const end=followOpen?currentX:x+reach;
+      const end=followOpen?followEnd:x+reach;
       return Number.isFinite(y)&&y>=5&&y<=h-5&&Number.isFinite(x)&&end>0&&end>x&&x<pane
         ?[{...a,x,y,end,text:fmt.format(a.price)}]:[];
     }).sort((a,b)=>a.y-b.y);
@@ -165,7 +173,7 @@
       const to=Math.min(pane,m.end);
       if(prefs.lines){g.strokeStyle=m.color;g.setLineDash(m.mid?[3,4]:[]);g.beginPath();g.moveTo(m.x,m.y);g.lineTo(to,m.y);g.stroke();}
       const width=g.measureText(m.text).width;
-      const left=to+5;
+      const left=to+labelGap;
       if(prefs.labels&&left+width<=pane&&
         !labels.some(prev=>Math.abs(prev.y-m.y)<10&&left<prev.left+prev.width+3&&left+width+3>prev.left)){
         g.fillStyle=document.documentElement.dataset.clAppearance==="light"?"#164fbb":"#80b5ff";
