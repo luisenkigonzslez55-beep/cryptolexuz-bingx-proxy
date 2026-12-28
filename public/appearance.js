@@ -47,10 +47,7 @@
       control.textContent=color.toUpperCase();
       control.style.setProperty('--candle-swatch',color);
       const editor=document.getElementById(control.getAttribute('aria-controls'));
-      const field=editor?.querySelector('input');
-      if(field){field.value=color.toUpperCase();field.setCustomValidity('');}
-      for(const swatch of editor?.querySelectorAll('[data-color-value]')||[])
-        swatch.setAttribute('aria-pressed',String(swatch.dataset.colorValue===color));
+      editor?.syncWheel?.(color);
     }
   };
   const update=next=>{
@@ -67,6 +64,22 @@
   });
   apply();
   if(!host)return;
+  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+  const wrapHue=value=>(value%360+360)%360;
+  function toHsl(hex){
+    const [r,g,b]=hex.slice(1).match(/../g).map(part=>parseInt(part,16)/255);
+    const hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo,l=(hi+lo)/2;
+    if(!d)return {h:0,s:0,l:100*l};
+    const h=hi===r?(g-b)/d:hi===g?(b-r)/d+2:(r-g)/d+4;
+    return {h:wrapHue(h*60),s:100*d/(1-Math.abs(2*l-1)),l:100*l};
+  }
+  function toHex({h,s,l}){
+    const light=l/100,a=s/100*Math.min(light,1-light);
+    return '#'+[0,8,4].map(n=>{
+      const k=(n+h/30)%12;
+      return Math.round(255*(light-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0');
+    }).join('');
+  }
   const mount=()=>{
     const title=host.querySelector(':scope > h2');
     if(title?.textContent!=='Interfaz'||host.querySelector('#clCandleColorControls'))return;
@@ -81,24 +94,18 @@
       #clCandleColorControls .cl-candle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
       #clCandleColorControls .cl-candle-row button{min-height:40px;white-space:nowrap}
       #clCandleColorControls .cl-candle-row button::before{content:'';display:inline-block;width:16px;height:16px;margin-right:8px;vertical-align:middle;border-radius:4px;background:var(--candle-swatch);border:1px solid #7d879a}
-      #clCandleColorControls .cl-candle-picker{color-scheme:dark;background:#111525;color:#edf0fb;border:1px solid #535e77;border-radius:10px;padding:10px;margin:5px 0 8px}
+      #clCandleColorControls .cl-candle-picker{color-scheme:dark;background:#111525;color:#edf0fb;border:1px solid #535e77;border-radius:10px;padding:7px;width:min(142px,100%);box-sizing:border-box;margin:3px 0 8px auto;display:grid;gap:4px;justify-items:center}
       #clCandleColorControls .cl-candle-picker[hidden]{display:none}
-      #clCandleColorControls .cl-candle-palette{display:grid;grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:5px;margin-bottom:10px}
-      #clCandleColorControls .cl-candle-palette button{height:40px;min-width:0;padding:0;border:1px solid #798298;border-radius:8px;background:var(--candle-choice)}
-      #clCandleColorControls .cl-candle-palette button[aria-pressed=true]{outline:2px solid #ebf1ff;outline-offset:1px}
-      #clCandleColorControls .cl-candle-picker form{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
-      #clCandleColorControls .cl-candle-picker label{flex:1 1 112px;min-width:0}
-      #clCandleColorControls .cl-candle-picker input{display:block;width:100%;max-width:100%;box-sizing:border-box;min-height:40px;background:#191f31;color:#fff;border:1px solid #78849f;border-radius:7px;padding:6px}
-      #clCandleColorControls .cl-candle-picker form button{min-height:40px;background:#232d49;color:#fff;border:1px solid #78849f}
+      #clCandleColorControls .cl-candle-wheel{width:100%;max-width:124px;aspect-ratio:1;box-sizing:border-box;border-radius:50%;position:relative;touch-action:none;cursor:crosshair;background:radial-gradient(circle closest-side,#808080,transparent),conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red)}
+      #clCandleColorControls .cl-candle-wheel:focus-visible{outline:2px solid white;outline-offset:3px}
+      #clCandleColorControls .cl-candle-wheel-dot{position:absolute;box-sizing:border-box;width:12px;height:12px;border:2px solid #fff;box-shadow:0 0 0 1px #141414;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+      #clCandleColorControls .cl-candle-tone{appearance:none;display:block;box-sizing:border-box;padding:0;max-width:124px;margin:0;width:100%;height:34px;border:0;background:transparent;touch-action:none}
+      #clCandleColorControls .cl-candle-tone::-webkit-slider-runnable-track{height:12px;background:var(--tone-track);border:1px solid #8994ad;border-radius:20px}
+      #clCandleColorControls .cl-candle-tone::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border-radius:50%;border:2px solid #fff;background:var(--tone-selected);box-shadow:0 0 0 1px #111;margin-top:-2.5px}
+      #clCandleColorControls .cl-candle-tone::-moz-range-track{height:12px;background:var(--tone-track);border:1px solid #8994ad;border-radius:20px}
+      #clCandleColorControls .cl-candle-tone::-moz-range-thumb{width:12px;height:12px;border-radius:50%;border:2px solid #fff;background:var(--tone-selected)}
     `;
     section.append(css);
-    const palette=[
-      ['Verde original',defaults.up],['Rojo original',defaults.down],['Verde','#22c55e'],
-      ['Esmeralda','#059669'],['Turquesa','#22d3ee'],['Azul cielo','#55bbff'],
-      ['Azul eléctrico','#3975ff'],['Azul marino','#2854c2'],['Morado','#a855f7'],
-      ['Lila','#c4b5fd'],['Rosa','#f472b6'],['Rojo vivo','#ef4444'],
-      ['Naranja','#ff9900'],['Amarillo','#facc15'],['Gris','#94a3b8'],['Blanco','#ffffff']
-    ];
     for(const [side,name] of [['up','Velas alcistas'],['down','Velas bajistas']]){
       const row=document.createElement('div');
       row.className='cl-candle-row';
@@ -127,36 +134,57 @@
         event.stopPropagation();
         close();control.focus();
       });
-      const swatches=document.createElement('div');
-      swatches.className='cl-candle-palette';
-      for(const [title,color] of palette){
-        const swatch=document.createElement('button');
-        swatch.type='button';
-        swatch.title=title;
-        swatch.setAttribute('aria-label',title);
-        swatch.dataset.colorValue=color;
-        swatch.style.setProperty('--candle-choice',color);
-        swatch.addEventListener('click',()=>{update({...colors,[side]:color});close();control.focus();});
-        swatches.append(swatch);
-      }
-      const form=document.createElement('form');
-      const hexLabel=document.createElement('label');
-      hexLabel.textContent='Color hexadecimal';
-      const input=document.createElement('input');
-      input.type='text';input.maxLength=7;input.autocomplete='off';input.spellcheck=false;
-      input.addEventListener('input',()=>input.setCustomValidity(''));
-      const confirm=document.createElement('button');
-      confirm.type='submit';confirm.textContent='Aplicar';
-      form.addEventListener('submit',event=>{
-        event.preventDefault();
-        const raw=input.value.trim();
-        const hex=safe(raw.startsWith('#')?raw:'#'+raw,'');
-        if(!hex){input.setCustomValidity('Escribe seis dígitos hexadecimales; por ejemplo, #55BBFF.');input.reportValidity();return;}
-        update({...colors,[side]:hex});close();control.focus();
+      const wheel=document.createElement('div');
+      wheel.className='cl-candle-wheel';
+      wheel.tabIndex=0;
+      wheel.setAttribute('role','slider');
+      wheel.setAttribute('aria-label','Rueda de color');
+      wheel.setAttribute('aria-valuemin','0');
+      wheel.setAttribute('aria-valuemax','359');
+      const dot=document.createElement('span');
+      dot.className='cl-candle-wheel-dot';
+      wheel.append(dot);
+      const tone=document.createElement('input');
+      tone.className='cl-candle-tone';
+      tone.type='range';tone.min='0';tone.max='100';
+      tone.setAttribute('aria-label','Claridad del color');
+      let state=toHsl(colors[side]), rendered=colors[side], pointer=null;
+      editor.syncWheel=color=>{
+        if(color!==rendered){state=toHsl(color);rendered=color;}
+        const angle=state.h*Math.PI/180,radius=state.s*.47;
+        dot.style.left=(50+Math.sin(angle)*radius)+'%';
+        dot.style.top=(50-Math.cos(angle)*radius)+'%';
+        dot.style.background=color;
+        wheel.setAttribute('aria-valuenow',String(Math.round(state.h)%360));
+        tone.value=String(Math.round(state.l));
+        tone.style.setProperty('--tone-track','linear-gradient(to right,#000,'+toHex({...state,l:50})+',#fff)');
+        tone.style.setProperty('--tone-selected',color);
+      };
+      const commit=next=>{
+        state=next;rendered=toHex(next);
+        update({...colors,[side]:rendered});
+      };
+      const point=event=>{
+        const rect=wheel.getBoundingClientRect();
+        const x=event.clientX-rect.left-rect.width/2,y=event.clientY-rect.top-rect.height/2;
+        const s=clamp(Math.hypot(x,y)/(.47*rect.width)*100,0,100);
+        commit({...state,h:s<1?state.h:wrapHue(Math.atan2(x,-y)*180/Math.PI),s});
+      };
+      wheel.addEventListener('pointerdown',event=>{
+        if(pointer!==null||event.button!==0)return;
+        pointer=event.pointerId;wheel.setPointerCapture(pointer);point(event);
       });
-      hexLabel.append(input);
-      form.append(hexLabel,confirm);
-      editor.append(swatches,form);
+      wheel.addEventListener('pointermove',event=>{if(event.pointerId===pointer)point(event);});
+      for(const type of ['pointerup','pointercancel','lostpointercapture'])
+        wheel.addEventListener(type,event=>{if(event.pointerId===pointer)pointer=null;});
+      wheel.addEventListener('keydown',event=>{
+        const dir={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[event.key];
+        if(!dir)return;
+        event.preventDefault();
+        commit({...state,h:wrapHue(state.h+dir*(event.shiftKey?15:3)),s:state.s||100});
+      });
+      tone.addEventListener('input',()=>commit({...state,l:Number(tone.value)}));
+      editor.append(wheel,tone);
       row.append(label,control);
       section.append(row,editor);
     }
