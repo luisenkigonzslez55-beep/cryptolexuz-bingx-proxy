@@ -8,7 +8,7 @@
   const selectionKey=s=>[s?.exchange,s?.market,s?.symbol,s?.tf].join("|");
   let displayedKey=null;
   let b,menu,caption,canvas,host,chartApi,scale,resize,frame=0,request=null,ref=null,loadedKey="",lastCheck=0;
-  const fmt=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:8});
+  const fmt=new Intl.NumberFormat("en-US",{minimumFractionDigits:1,maximumFractionDigits:2});
   const periodEnd=(time,tf)=>{
     if(tf!=="1M")return time+(periods[tf]?.[1]||60);
     const d=new Date(time*1000);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1,d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds())/1000;
@@ -145,27 +145,31 @@
     const sel=chartApi.getSelection();
     if(displayedKey!==null&&displayedKey!==selectionKey(sel))return;
     const count=scale.getVisibleLogicalRange?.(),zoom=Math.min(1,Math.max(0,((count?count.to-count.from:55)-20)/100));
-    const reach=Math.min(235,pane*(.15+.14*zoom+(sel.tf!==prefs.tf ? .06 : 0)));
+    const reach=Math.min(112,pane*(.11+.08*zoom+(sel.tf!==prefs.tf ? .035 : 0)));
+    const followOpen=prefs.tf==="1d"&&Object.hasOwn(intraday,sel.tf);
+    const currentX=followOpen?scale.timeToCoordinate(rows.at(-1).time):null;
+    if(followOpen&&!Number.isFinite(currentX))return;
     const dedupe=new Set();
     const marker=anchors(rows,ref,prefs.tf,sel.tf).flatMap(a=>{
       const key=a.time+"|"+a.price;
       if(dedupe.has(key))return [];
       dedupe.add(key);
       const y=chartApi.candle.priceToCoordinate(a.price),x=scale.timeToCoordinate(a.time);
-      return Number.isFinite(y)&&y>=5&&y<=h-5&&Number.isFinite(x)&&x+reach>0&&x<pane
-        ?[{...a,x,y,text:fmt.format(a.price)}]:[];
+      const end=followOpen?currentX:x+reach;
+      return Number.isFinite(y)&&y>=5&&y<=h-5&&Number.isFinite(x)&&end>0&&end>x&&x<pane
+        ?[{...a,x,y,end,text:fmt.format(a.price)}]:[];
     }).sort((a,b)=>a.y-b.y);
     g.save();g.beginPath();g.rect(0,0,pane,h);g.clip();g.font="600 9px system-ui";g.textBaseline="middle";
     const labels=[];
     for(const m of marker){
-      const to=Math.min(pane,m.x+reach);
+      const to=Math.min(pane,m.end);
       if(prefs.lines){g.strokeStyle=m.color;g.setLineDash(m.mid?[3,4]:[]);g.beginPath();g.moveTo(m.x,m.y);g.lineTo(to,m.y);g.stroke();}
       const width=g.measureText(m.text).width;
-      const left=m.x+5;
-      if(prefs.labels&&m.x>=0&&left+width<=pane&&
+      const left=to+5;
+      if(prefs.labels&&left+width<=pane&&
         !labels.some(prev=>Math.abs(prev.y-m.y)<10&&left<prev.left+prev.width+3&&left+width+3>prev.left)){
         g.fillStyle=document.documentElement.dataset.clAppearance==="light"?"#164fbb":"#80b5ff";
-        g.fillText(m.text,left,m.y-5);
+        g.fillText(m.text,left,m.y);
         labels.push({left,width,y:m.y});
       }
     }
