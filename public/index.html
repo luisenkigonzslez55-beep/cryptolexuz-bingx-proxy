@@ -801,15 +801,25 @@ Copyright (с) 2024 TradingView, Inc. https://www.tradingview.com/ -->
 #clAnalysisVoice details :is(select,button){margin:2px;max-width:100%;min-height:36px}
 #clAnalysisVoice details small{line-height:1.2}
 </style>
+<style>
+/* Retirar solo los bloques antiguos de Información sin desmontar sus dependencias. */
+#clInfoContent > :is(#clPatternsPanel,#clMercadoProHost,#liquiditySection,.indicator-summary,.cl-long-short,[data-info-long-short]){display:none!important}
+#clOrderbookDialog{color:inherit;background:var(--cl-dialog-bg,#171729);border:1px solid var(--cl-accent-border,#706080);border-radius:12px;width:min(600px,calc(100vw - 24px));max-height:85dvh;overflow:auto;padding:12px}
+#clOrderbookDialog::backdrop{background:#0009}
+#clOrderbookDialog > header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#clOrderbookDialog > header h2{margin:0;font-size:1rem}
+#clOrderbookClose{width:44px;min-height:44px;color:inherit;background:none;border:0;font-size:1.4rem}
+html[data-cl-appearance=light] #clOrderbookDialog{background:#fff;color:#172033}
+</style>
 <div id="clInfoContent" hidden><section class="cl-module" aria-label="Datos de mercado"><h3>Datos de mercado</h3><div class="market-bottom"><div><span>Máximo 24h</span><strong id="high">—</strong></div><div><span>Mínimo 24h</span><strong id="low">—</strong></div><div><span>Apertura 24 h</span><strong id="open">—</strong></div><div><span>Volumen 24h</span><strong id="volume">—</strong></div><div><span>Cierre diario</span><strong id="clDailyClose">—</strong><small id="clDailyCloseDate" role="status"></small></div></div></section>
 <details id="clPatternsPanel" class="cl-module cl-tool-panel"><summary>🧩 Patrones detectados</summary><div id="clPatternsReadout"><p id="clPatternPlaceholder">Esperando patrones…</p></div></details>
 <details id="clMercadoProHost" class="cl-module cl-tool-panel"><summary>📊 Análisis de mercado</summary><div id="clMercadoProStatus">Cargando mercado…</div></details>
 <details id="liquiditySection" class="liquidity-card cl-tool-panel"><summary>🌡️ Mapa de liquidez</summary><div id="liquidityMap">Conectando...</div><p class="cl-notice">Profundidad de órdenes. No representa liquidaciones reales.</p></details>
 <section class="indicator-summary"><h2>Indicadores técnicos</h2><div class="indicator-values"><div><span>EMA 21</span><strong id="ema21Value">—</strong></div><div><span>MA 55</span><strong id="ma55Value">—</strong></div><div><span>RSI 14</span><strong id="rsiValue">—</strong></div><div><span>ADX 14</span><strong id="adxValue">—</strong></div></div><p id="indicatorReadout">Esperando cálculos...</p></section>
-<details id="orderbookSection" class="cl-module cl-tool-panel"><summary>📚 Libro de órdenes</summary><div class="cl-book-tabs"><button class="cl-chip active" type="button" data-book="book">Libro de órdenes</button><button class="cl-chip" type="button" data-book="trades">Trades</button><button class="cl-chip" type="button" data-book="depth">Profundidad</button></div><div class="cl-book-bar"><span>B —%</span><span>—% S</span></div><div id="clBookView">Esperando profundidad real...</div><div id="clBookAlternate" hidden role="status"></div><p>Bid: <strong id="bid">—</strong></p><p>Ask: <strong id="ask">—</strong></p><p id="status">Comprobando conexión...</p><small>Actualizado: <strong id="updated">—</strong></small></details>
-<div class="cl-long-short"><button id="clLongInfo" type="button">▲ LONG</button><button id="clShortInfo" type="button">▼ SHORT</button></div><p class="cl-notice">Botones informativos. No ejecutan órdenes.</p>
+<div class="cl-long-short"><button id="clLongInfo" type="button">▲ LONG</button><button id="clShortInfo" type="button">▼ SHORT</button></div><p class="cl-notice" data-info-long-short>Botones informativos. No ejecutan órdenes.</p>
 <section id="settingsSection" class="market-settings"><h2>⚙ Ajustes de mercado</h2><div class="cl-extra-select"><label>Exchange<select id="exchange"><option value="bingx">BingX</option><option value="binance">Binance</option><option value="bybit">Bybit</option><option value="okx">OKX</option></select></label><label>Mercado<select id="market"><option value="perpetual">Perpetuos</option><option value="spot">Spot</option></select></label></div></section>
 </div>
+<dialog id="clOrderbookDialog" aria-labelledby="clOrderbookTitle"><header><h2 id="clOrderbookTitle">Libro de órdenes</h2><button type="button" id="clOrderbookClose" aria-label="Cerrar libro de órdenes">×</button></header><details id="orderbookSection" class="cl-module cl-tool-panel"><summary>📚 Libro de órdenes</summary><div class="cl-book-tabs"><button class="cl-chip active" type="button" data-book="book">Libro de órdenes</button><button class="cl-chip" type="button" data-book="trades">Trades</button><button class="cl-chip" type="button" data-book="depth">Profundidad</button></div><div class="cl-book-bar"><span>B —%</span><span>—% S</span></div><div id="clBookView">Esperando profundidad real...</div><div id="clBookAlternate" hidden role="status"></div><p>Bid: <strong id="bid">—</strong></p><p>Ask: <strong id="ask">—</strong></p><p id="status">Comprobando conexión...</p><small>Actualizado: <strong id="updated">—</strong></small></details></dialog>
 </section>
 
 </div>
@@ -989,7 +999,8 @@ $("menuToggle")?.addEventListener("click",()=>setOpen(!$("sidebar")?.classList.c
 $("menuClose")?.addEventListener("click",()=>setOpen(false));
 $("menuBackdrop")?.addEventListener("click",()=>setOpen(false));
 qa("[data-cl-tab]").forEach(b=>b.addEventListener("click",()=>activateTab(b.dataset.clTab)));
-qa(".side-nav a").forEach(link=>link.addEventListener("click",e=>{e.preventDefault();const target=link.getAttribute("href")?.slice(1);if($(target)?.tagName==="DETAILS")$(target).open=true;activateTab(link.dataset.screen,target);}));
+$("clOrderbookClose")?.addEventListener("click",()=>$("clOrderbookDialog")?.close());
+qa(".side-nav a").forEach(link=>link.addEventListener("click",e=>{e.preventDefault();const target=link.getAttribute("href")?.slice(1);if(target==="orderbookSection"){activateTab("charts");const dialog=$("clOrderbookDialog"),book=$(target);if(book)book.open=true;if(dialog&&!dialog.open)dialog.showModal();return;}if($(target)?.tagName==="DETAILS")$(target).open=true;activateTab(link.dataset.screen,target);}));
 function move(id,hostId){const e=$(id),h=$(hostId);if(e&&h&&e!==h&&!h.contains(e)&&!e.contains(h))h.appendChild(e);}
 function organizeModules(){if(organizing)return;organizing=true;try{move("clScanner","clScannerHost");move("fibToolbar","clFibonacciHost");move("fibPanel","clFibonacciHost");for(const id of ["clQuickScalpPanel","clQuickScalpSection","clScalpingRapido","clQuickScalpDashboard"]){if($(id)){move(id,"clQuickScalpHost");break;}}for(const id of ["rangeBoxesToolbar","rangeBoxesPanel","clRangeToolbar","clRangePanel","clRangeControls"])move(id,"clRangeBoxesHost");move("clPatternResults","clPatternsReadout");for(const id of ["clMarketTrend","clMarketVolumeProfile","clMarketDepth"])move(id,"clMercadoProHost");move("clAuditV4","clScreenResults");}finally{organizing=false;}}
 function scheduleOrganize(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;organizeModules();});}
