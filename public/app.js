@@ -1711,6 +1711,34 @@
     paint(top,middle,bull?.12:.26);
     paint(middle,bottom,bull?.26:.12);
   }
+  function ifvgLabelSpot(left,right,top,bottom,textWidth,candles){
+    const half=textWidth/2+3, min=left+half, max=right-half;
+    if(bottom-top<14||max<min)return null;
+    const mid=(top+bottom)/2, yOptions=[mid];
+    if(bottom-top>=28)yOptions.push(top+8,bottom-8);
+    for(const y of yOptions){
+      const free=[];
+      let cursor=min;
+      for(const c of candles){
+        if(c.bottom<y-7||c.top>y+7)continue;
+        const a=c.left-half,b=c.right+half;
+        if(b<cursor||a>max)continue;
+        if(a>cursor)free.push([cursor,a-.1]);
+        cursor=Math.max(cursor,b+.1);
+        if(cursor>max)break;
+      }
+      if(cursor<=max)free.push([cursor,max]);
+      let x=null, distance=Infinity;
+      for(const [a,b] of free){
+        if(a>b)continue;
+        const candidate=Math.max(a,Math.min(b,(left+right)/2));
+        const d=Math.abs(candidate-(left+right)/2);
+        if(d<distance){distance=d;x=candidate;}
+      }
+      if(x!==null)return {x,y};
+    }
+    return null;
+  }
   function drawZones(ctx,width,height){
     const paneWidth=width-(charts.price.priceScale('right').width?.()||65);
     const scale=charts.price.timeScale();
@@ -1729,17 +1757,35 @@
     }
     const selected=prefs.options.fvgDisplay==='recent'
       ? visible.slice(-25) : selectFocusedFvg(visible,rows.at(-1)?.close,fvgMinWidth);
+    const occupied=[];
+    if(selected.some(({zone})=>zone.inverted)){
+      const range=scale.getVisibleLogicalRange?.();
+      if(range){
+        const pad=Math.max(2,(scale.options().barSpacing||6)/2)+2;
+        const from=Math.max(0,Math.floor(range.from)-1),to=Math.min(rows.length-1,Math.ceil(range.to)+1);
+        for(let i=from;i<=to;i++){
+          const x=scale.logicalToCoordinate(i),c=rows[i];
+          const y1=series.price.priceToCoordinate(c.high),y2=series.price.priceToCoordinate(c.low);
+          if([x,y1,y2].every(Number.isFinite))
+            occupied.push({left:x-pad,right:x+pad,top:Math.min(y1,y2),bottom:Math.max(y1,y2)});
+        }
+      }
+    }
     for(const {zone,x,y1,y2} of selected){
       const left=Math.max(0,x),top=Math.max(0,Math.min(y1,y2));
       const bottom=Math.min(height,Math.max(y1,y2));
-      const color=zone.inverted?'#ffd96a':zone.bull?'#33dca6':'#ff628e';
+      const color=zone.inverted?(zone.bull?'#b5ff38':'#ff9838'):zone.bull?'#33dca6':'#ff628e';
       fillFvgHalves(ctx,left,paneWidth,y1,y2,height,color,zone.bull);
       ctx.strokeStyle=color;ctx.globalAlpha=.62;
       ctx.strokeRect(left,top,paneWidth-left,Math.max(2,bottom-top));
       if(bottom-top>=14&&paneWidth-left>=35){
         ctx.font='bold 9px system-ui';ctx.globalAlpha=.94;
         ctx.textAlign='center';ctx.textBaseline='middle';
-        ctx.fillText(zone.inverted?(zone.bull?'IFVG ↑':'IFVG ↓'):'FVG',(left+paneWidth)/2,(top+bottom)/2);
+        if(zone.inverted){
+          const label='IFVG';
+          const spot=ifvgLabelSpot(left,paneWidth,top,bottom,ctx.measureText(label).width,occupied);
+          if(spot)ctx.fillText(label,spot.x,spot.y);
+        }else ctx.fillText('FVG',(left+paneWidth)/2,(top+bottom)/2);
       }
     }
     ctx.restore();
