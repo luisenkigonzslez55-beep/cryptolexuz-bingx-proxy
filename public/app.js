@@ -1423,7 +1423,9 @@
     if(day&&(!slot.day||day.time>=slot.day.time))slot.day=day;
     dailyReferenceCache.set(k,slot);return slot;
   }
+  const usesAnchoredReference=()=>document.getElementById("clPreviousDay")?.dataset.referenceRenderer==="anchored";
   function refreshPreviousDay(){
+    if(usesAnchoredReference())return;
     const button=$('clPreviousDay'),s=selection(),tf=referenceTf();
     if(button){
       button.setAttribute('aria-pressed',String(Boolean(prefs.indicators.prevDay)));
@@ -1448,6 +1450,7 @@
     }).catch(()=>{}).finally(()=>{slot.busy=false;});
   }
   function initPreviousCandleMenu(){
+    if(usesAnchoredReference())return;
     const button=$('clPreviousDay'),menu=$('clPreviousCandleMenu');
     if(!button||!menu)return;
     const modes=[...menu.querySelectorAll('[data-reference-candle]')];
@@ -1507,6 +1510,7 @@
     return placed;
   }
   function drawPreviousDay(ctx,width,height){
+    if(usesAnchoredReference())return;
     if(!prefs.indicators.prevDay||!rows.length||!charts.price||!series.price)return;
     const tf=referenceTf(),day=dailyReferenceCache.get(referenceKey(selection(),tf))?.day;
     if(!day)return;
