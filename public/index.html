@@ -339,7 +339,7 @@ html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSectio
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
 <script defer src="chart-study-settings.js?v=1"></script>
-<script defer src="app.js?v=20261228.ema-fvg-ajustes"></script>
+<script defer src="app.js?v=20261228.fvg-barras"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
 <script defer src="multichart.js?v=20261215.panel2"></script>
 <script defer src="demo-trading.js?v=20261219.demo-colores"></script>
@@ -1251,30 +1251,35 @@ if(isEMA){
 });target.append(grid);const actions=el("div");actions.className="cl-settings-actions";actions.append(button("Restablecer",()=>{prefs[key]=cloneLines(defaults);persist();notify();renderAgain();}),button("Agregar",()=>{if(prefs[key].length>=12)return;prefs[key].push({period:isEMA?9:50,color:isEMA?"#bb52ff":"#479eff",width:2,enabled:true});persist();notify();renderAgain();}),button("Eliminar",()=>{if(prefs[key].length>1)prefs[key].pop();persist();notify();renderAgain();}));target.append(actions);const hint=el("p","Cada línea tiene período, grosor, color e interruptor independiente.");hint.className="cl-settings-hint";target.append(hint);}else if(availableIndicators.has(editName)||Object.values(indicatorConfig).includes(editName)){const chartButton=controlsFor("indicators").find(item=>indicatorConfig[controlId(item,"indicators")]===editName);const label=chartButton?.textContent.trim()||editName;const activeControl=checkbox("Activar "+label+" en la gráfica",chartButton?chartButton.getAttribute("aria-pressed")==="true":Boolean(prefs.indicators[editName]),value=>{prefs.indicators[editName]=value;persist();notify();syncPanels();});if(chartButton?.hidden){activeControl.querySelector("input").disabled=true;target.append(el("p","Vuelve a mostrar este botón en Indicadores antes de activarlo."));}target.append(activeControl);if(editName==="AO")target.append(el("p","AO: diferencia entre medias simples de cinco y treinta y cuatro períodos del precio medio."));}else{const warning=el("p","Este indicador todavía no está integrado.");warning.className="cl-settings-disabled-note";target.append(warning);}if(editName==="FVG"||editName==="IFVG"){
   const prefix=editName==="IFVG"?"ifvg":"fvg";
   const grid=el("div");grid.className="cl-ob-settings-grid";
-  function widthControl(label,key,allowOff){
+  for(const [label,center] of [["Grosor del contorno",false],["Grosor de la línea central",true]]){
+    const key=prefix+(center?"CenterWidth":"OutlineWidth");
+    const row=el("label",label),slider=el("input"),value=el("output");
+    row.style.gridColumn="1 / -1";
+    slider.id=key;slider.type="range";slider.min="0";slider.max="4";slider.step="0.25";
+    slider.style.cssText="width:100%;min-height:36px;margin:0;accent-color:#bb52ff;touch-action:pan-y";
     const saved=Number(prefs.options[key]);
-    const row=el("label",label),select=el("select");
-    select.id=key;
-    const widths=[[1,"Delgado"],[2,"Mediano"],[3,"Grueso"],[4,"Extra grueso"]];
-    if(allowOff)widths.unshift([0,"Sin contorno"]);
-    for(const [value,name] of widths){
-      const option=el("option",name);option.value=String(value);select.append(option);
+    slider.value=String(center&&prefs.options[prefix+"CenterLine"]!==true?0:
+      Number.isFinite(saved)&&saved>=0&&saved<=4?saved:1);
+    value.setAttribute("for",key);
+    value.style.cssText="font-size:12px;color:#c9d3ee";
+    function describe(){
+      const width=Number(slider.value),text=width?width+" px":center?"Sin línea central":"Sin contorno";
+      value.textContent=text;slider.setAttribute("aria-valuetext",text);
+      return width;
     }
-    select.value=String(Number.isInteger(saved)&&saved>=(allowOff?0:1)&&saved<=4?saved:1);
-    select.addEventListener("change",()=>{prefs.options[key]=Number(select.value);persist();notify();});
-    row.append(select);
-    return {row,select};
+    describe();
+    slider.addEventListener("input",()=>{
+      window.dispatchEvent(new CustomEvent("cryptolexuz:fvg-line-preview",{detail:{prefix,center,width:describe()}}));
+    });
+    slider.addEventListener("change",()=>{
+      const width=describe();
+      if(center){prefs.options[prefix+"CenterLine"]=width>0;if(width>0)prefs.options[key]=width;}
+      else prefs.options[key]=width;
+      persist();notify();
+    });
+    row.append(slider,value);grid.append(row);
   }
-  const outline=widthControl("Contorno de la caja",prefix+"OutlineWidth",true);
-  const middle=widthControl("Grosor de línea central",prefix+"CenterWidth",false);
-  const centerKey=prefix+"CenterLine";
-  middle.select.disabled=prefs.options[centerKey]!==true;
-  const center=checkbox("Línea central",!middle.select.disabled,value=>{
-    middle.select.disabled=!value;
-    prefs.options[centerKey]=value;persist();notify();
-  });
-  center.querySelector("input").id=centerKey;
-  grid.append(outline.row,center,middle.row);target.append(grid);
+  target.append(grid);
 }
 const study=window.CryptolexuzChartStudySettings;
 const parameters=study?.schema[editName];
