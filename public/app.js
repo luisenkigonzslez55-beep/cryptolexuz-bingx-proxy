@@ -48,12 +48,12 @@
   const clone=a=>a.map(x=>({...x}));
   function normalizeLines(input,defaults){
     if(!Array.isArray(input))return clone(defaults);
-    return input.slice(0,12).map(x=>({period:Math.max(1,Math.min(1000,Math.round(Number(x.period)||21))),color:/^#[0-9a-f]{6}$/i.test(x.color)?x.color:(defaults.find(d=>d.period===Number(x.period))?.color||C.purple),width:Math.max(1,Math.min(5,Number(x.width)||2)),enabled:x.enabled!==false}));
+    return input.slice(0,12).map(x=>({period:Math.max(1,Math.min(1000,Math.round(Number(x.period)||21))),color:/^#[0-9a-f]{6}$/i.test(x.color)?x.color:(defaults.find(d=>d.period===Number(x.period))?.color||C.purple),width:Math.max(1,Math.min(5,Number(x.width)||2)),enabled:x.enabled!==false,calcTf:ALL_TF.includes(x.calcTf)?x.calcTf:''}));
   }
   function readSettings(){
     let saved={};try{saved=safeJSON(CLPanelPrefs.getItem(SETTINGS_KEY),{});}catch(e){console.warn('Ajustes:',e);}
     const legacy=Array.isArray(saved.lines)?saved.lines:[];
-    return {maLines:normalizeLines(saved.maLines||(legacy.length?legacy.filter(x=>Number(x.period)!==21):null),MA_DEFAULT),emaLines:normalizeLines(saved.emaLines||(legacy.length?legacy.filter(x=>Number(x.period)===21):null),EMA_DEFAULT),height:Math.max(240,Math.min(600,Number(saved.height)||360)),options:{countdown:true,multiperiod:true,bidask:false,priceLabelSize:11,showExtremes:true,bandWidth:1,bandOpacity:65,bandPalette:"classic",bandAverage:true,fvgDisplay:'focused',skdjLines:'k',skdjDivergence:false,previousCandleTf:'1d',...saved.options},indicators:{...IND_DEFAULT,...saved.indicators}};
+    return {maLines:normalizeLines(saved.maLines||(legacy.length?legacy.filter(x=>Number(x.period)!==21):null),MA_DEFAULT),emaLines:normalizeLines(saved.emaLines||(legacy.length?legacy.filter(x=>Number(x.period)===21):null),EMA_DEFAULT),height:Math.max(240,Math.min(600,Number(saved.height)||360)),options:{countdown:true,multiperiod:true,bidask:false,priceLabelSize:11,showExtremes:true,bandWidth:1,bandOpacity:65,bandPalette:"classic",bandAverage:true,fvgDisplay:'focused',fvgOutlineWidth:1,ifvgOutlineWidth:1,skdjLines:'k',skdjDivergence:false,previousCandleTf:'1d',...saved.options},indicators:{...IND_DEFAULT,...saved.indicators}};
   }
   function saveSettings(){try{CLPanelPrefs.setItem(SETTINGS_KEY,JSON.stringify(prefs));}catch(e){console.warn('Ajustes:',e);}}
   prefs=readSettings();
@@ -909,8 +909,97 @@
   function attachProfile(){const p=window.CryptolexuzVolumeProfile||window.CRYPTOLEXUZ_VOLUME_PROFILE;if(!p||!charts.price||!series.price||p===profileAttached)return;try{p.attach?.(charts.price,series.price,{getRows:()=>rows,getCandles:()=>rows,getSelection:selection});profileAttached=p;}catch(e){console.warn('Volume Profile:',e);}}
   function updateModules(force=false){syncPanelTimelines();attachProfile();const p=window.CryptolexuzVolumeProfile||window.CRYPTOLEXUZ_VOLUME_PROFILE;if(p&&lastProfileRows!==rows){try{if(typeof p.setData==='function')p.setData(rows);else p.updateData?.(rows);lastProfileRows=rows;}catch(e){console.warn('Volume Profile:',e);}}emit('cryptolexuz:candles-updated',{chart:charts.price,candle:series.price,candleSeries:series.price,rows,candles:rows,selection:selection(),force});if(force)redrawModules();}
   function movingConfigurations(){return [...prefs.maLines.map(x=>({...x,method:'sma',enabled:x.enabled!==false&&prefs.indicators.MA!==false})),...prefs.emaLines.map(x=>({...x,method:'ema',enabled:x.enabled!==false&&prefs.indicators.EMA!==false}))];}
-  function rebuildMoving(){if(!charts.price)return;const wanted=new Set();for(const conf of movingConfigurations()){const id=conf.method+':'+conf.period;wanted.add(id);let item=moving.get(id);if(!item){item=charts.price.addLineSeries({color:conf.color,lineWidth:conf.width,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});moving.set(id,item);}else item.applyOptions({color:conf.color,lineWidth:conf.width});}for(const [id,item] of moving){if(!wanted.has(id)){try{charts.price.removeSeries(item);}catch{}seriesCache.delete(item);moving.delete(id);}}}
-  function updateMoving(closes,force=false){rebuildMoving();for(const conf of movingConfigurations()){const target=moving.get(conf.method+':'+conf.period),values=conf.enabled?(conf.method==='ema'?ema(closes,conf.period):sma(closes,conf.period)):[];setSeries(target,conf.enabled?lineData(rows,values):[],force);}}
+  const fixedEmaCache=new Map();
+  const movingId=conf=>conf.method+':'+conf.period+(conf.method==='ema'&&conf.calcTf?':'+conf.calcTf:'');
+  function rebuildMoving(){
+    if(!charts.price)return;
+    const wanted=new Set();
+    for(const conf of movingConfigurations()){
+      const id=movingId(conf);
+      wanted.add(id);
+      let item=moving.get(id);
+      const fixed=conf.method==='ema'&&conf.calcTf;
+      const opts={color:conf.color,lineWidth:conf.width,title:fixed?'EMA '+conf.period+' · '+conf.calcTf:'',lineType:fixed?LightweightCharts.LineType.WithSteps:LightweightCharts.LineType.Simple};
+      if(!item){item=charts.price.addLineSeries({...opts,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});moving.set(id,item);}
+      else item.applyOptions(opts);
+    }
+    for(const [id,item] of moving)if(!wanted.has(id)){
+      try{charts.price.removeSeries(item);}catch{}
+      seriesCache.delete(item);moving.delete(id);
+    }
+  }
+  function fixedEmaPoints(chartRows,source,tf,period,at){
+    const completed=source.filter(c=>sweepCandleEnd(c.time,tf)<=at);
+    const values=ema(completed.map(c=>c.close),period);
+    let i=-1;
+    return chartRows.flatMap(bar=>{
+      while(i+1<completed.length&&sweepCandleEnd(completed[i+1].time,tf)<=bar.time)i++;
+      return Number.isFinite(values[i])?[{time:bar.time,value:values[i]}]:[];
+    });
+  }
+  function fixedEmaSource(s,tf,period,first,at){
+    const id=referenceKey(s,tf);
+    let slot=fixedEmaCache.get(id);
+    if(!slot){
+      slot={data:[],busy:false,retry:0,next:0,warm:0,first:Infinity};
+      fixedEmaCache.set(id,slot);
+      if(fixedEmaCache.size>32)for(const [k,other] of fixedEmaCache){
+        if(k!==id&&!other.busy){fixedEmaCache.delete(k);break;}
+      }
+    }
+    const warm=Math.min(1700,Math.max(200,period*5));
+    const enough=slot.warm>=warm&&slot.first<=first;
+    if(!slot.busy&&at>=slot.retry&&(!enough||at>=slot.next)){
+      slot.busy=true;
+      const backfill=!enough, selectionKey=key(s);
+      (async()=>{
+        const source={...s,tf};
+        const latest=await loadCandles(source,backfill?700:Math.min(700,Math.max(6,Math.ceil((at-slot.next)/(SEC[tf]||60))+5)));
+        if(!latest.length)throw Error('Sin velas para la EMA fija');
+        const priorLast=slot.data.at(-1)?.time;
+        const gap=priorLast!=null&&latest[0].time>sweepCandleEnd(priorLast,tf);
+        const data=new Map([...(gap?[]:slot.data),...latest].map(bar=>[bar.time,bar]));
+        const oldest=Math.min(gap?Infinity:(slot.data[0]?.time??Infinity),latest[0].time);
+        let cursor=oldest;
+        let olderCount=[...data.values()].filter(bar=>sweepCandleEnd(bar.time,tf)<=first).length;
+        if(backfill||gap){
+          for(let page=0;page<5&&olderCount<warm&&data.size<3000;page++){
+            if(key(selection())!==selectionKey)break;
+            const older=(await loadCandles(source,700,cursor)).filter(bar=>bar.time<cursor);
+            if(!older.length)break;
+            cursor=older[0].time;
+            for(const bar of older){data.set(bar.time,bar);if(sweepCandleEnd(bar.time,tf)<=first)olderCount++;}
+          }
+          slot.warm=warm;slot.first=first;
+        }
+        slot.data=[...data.values()].sort((a,b)=>a.time-b.time).slice(-3500);
+        slot.next=sweepCandleEnd(slot.data.at(-1).time,tf)+3;
+        slot.retry=now()+(slot.next<=now()?12:3);
+      })().catch(()=>{slot.retry=now()+30;}).finally(()=>{
+        slot.busy=false;
+        if(currentKey===key(selection())&&currentKey===selectionKey&&rows.length){
+          updateMoving(rows.map(c=>c.close),true);
+        }
+      });
+    }
+    return slot.data;
+  }
+  function updateMoving(closes,force=false){
+    rebuildMoving();
+    const s=selection(),at=now()-2;
+    for(const conf of movingConfigurations()){
+      const target=moving.get(movingId(conf));
+      if(!conf.enabled){setSeries(target,[],force);continue;}
+      if(conf.method==='ema'&&conf.calcTf){
+        if(!rows.length||currentKey!==key(s)){setSeries(target,[],force);continue;}
+        const source=fixedEmaSource(s,conf.calcTf,conf.period,rows[0].time,at);
+        setSeries(target,fixedEmaPoints(rows,source,conf.calcTf,conf.period,at),force);
+        continue;
+      }
+      const values=conf.method==='ema'?ema(closes,conf.period):sma(closes,conf.period);
+      setSeries(target,lineData(rows,values),force);
+    }
+  }
   const namedLines={ema21:['ema',21],ma55:['sma',55],ma100:['sma',100],ma200:['sma',200]};
   const indicatorMap={vwap:"VWAP",lsr:"LSR",boll:'BOLL',sar:'SAR',macd:'MACD',kdj:'KDJ',wr:'WR',cci:'CCI',skdj:'SKDJ',squeeze:'Squeeze',rsi:'RSI',adx:'ADX',ao:'AO',volume:'VOL',vol:'VOL',fvg:'FVG',ifvg:'IFVG',liquidity:'liquidity',sweeps:'sweeps',sweepplan:'sweepPlan',prevday:'prevDay',support:'support',resistance:'resistance',ma:'MA',ema:'EMA'};
   function indicatorActive(name){name=String(name||'').toLowerCase();if(namedLines[name]){const [method,period]=namedLines[name],group=method==='ema'?'EMA':'MA',list=method==='ema'?prefs.emaLines:prefs.maLines;return prefs.indicators[group]!==false&&list.some(x=>x.period===period&&x.enabled!==false);}const k=indicatorMap[name];return k?prefs.indicators[k]!==false:false;}
@@ -1776,8 +1865,22 @@
       const bottom=Math.min(height,Math.max(y1,y2));
       const color=zone.inverted?(zone.bull?'#b5ff38':'#ff9838'):zone.bull?'#33dca6':'#ff628e';
       fillFvgHalves(ctx,left,paneWidth,y1,y2,height,color,zone.bull);
-      ctx.strokeStyle=color;ctx.globalAlpha=.62;
-      ctx.strokeRect(left,top,paneWidth-left,Math.max(2,bottom-top));
+      const outline=Number(prefs.options[zone.inverted?'ifvgOutlineWidth':'fvgOutlineWidth']);
+      const lineWidth=Number.isInteger(outline)&&outline>=0&&outline<=4?outline:1;
+      if(lineWidth>0){
+        ctx.strokeStyle=color;ctx.globalAlpha=.62;ctx.lineWidth=lineWidth;
+        ctx.strokeRect(left,top,paneWidth-left,Math.max(2,bottom-top));
+      }
+      const middle=(y1+y2)/2;
+      if(prefs.options[zone.inverted?'ifvgCenterLine':'fvgCenterLine']===true&&middle>=0&&middle<=height){
+        ctx.save();
+        const centerWidth=Number(prefs.options[zone.inverted?'ifvgCenterWidth':'fvgCenterWidth']);
+        ctx.strokeStyle=color;ctx.globalAlpha=.75;
+        ctx.lineWidth=Number.isInteger(centerWidth)&&centerWidth>=1&&centerWidth<=4?centerWidth:1;
+        ctx.setLineDash([4,3]);
+        ctx.beginPath();ctx.moveTo(left,middle);ctx.lineTo(paneWidth,middle);ctx.stroke();
+        ctx.restore();
+      }
       if(bottom-top>=14&&paneWidth-left>=35){
         ctx.font='bold 9px system-ui';ctx.globalAlpha=.94;
         ctx.textAlign='center';ctx.textBaseline='middle';
@@ -1900,7 +2003,7 @@
   const tickerURL=s=>'/api/exchange/'+encodeURIComponent(s.exchange)+'/ticker/'+encodeURIComponent(s.symbol)+'?market='+encodeURIComponent(s.market);
   function sameCandle(a,b){return Boolean(a&&b&&a.time===b.time&&a.open===b.open&&a.high===b.high&&a.low===b.low&&a.close===b.close&&a.volume===b.volume);}
   function classifyChange(oldData,newData){if(!oldData.length||!newData.length)return'rebuild';if(oldData.length===newData.length&&oldData.slice(0,-1).every((c,i)=>sameCandle(c,newData[i])))return sameCandle(oldData.at(-1),newData.at(-1))?'none':'last';if(newData.length===oldData.length+1&&oldData.every((c,i)=>sameCandle(c,newData[i])))return'append';return'rebuild';}
-  function applyCandles(data,s){const changed=currentKey!==key(s),type=changed?'rebuild':classifyChange(rows,data);if(type==='none'){put('status','Velas actualizadas');refreshPreviousDay();updateLevels();return;}const previous=changed?null:range();if(changed)olderExhausted=false;rows=data;currentKey=key(s);const last=data.at(-1);if(type==='last'||type==='append'){series.price.update(last);series.volume?.update(volumeBar(last));}else{series.price.setData(rows);const vols=rows.map(volumeBar);series.volume?.setData(vols);if(series.volume)seriesCache.delete(series.volume);}const force=type==='rebuild'||changed;updateIndicators(force);updateModules(force);if(changed)resetView();else if(force&&previous)restore(previous);put('chartTitle',assetLabel(s.symbol)+' · '+s.tf);put('volumeLabel',assetLabel(s.symbol).split(/[-/]/)[0]);scheduleOverlay();}
+  function applyCandles(data,s){const changed=currentKey!==key(s),type=changed?'rebuild':classifyChange(rows,data);if(type==='none'){put('status','Velas actualizadas');refreshPreviousDay();updateLevels();if(prefs.emaLines.some(line=>line.enabled&&line.calcTf))updateMoving(rows.map(c=>c.close));return;}const previous=changed?null:range();if(changed)olderExhausted=false;rows=data;currentKey=key(s);const last=data.at(-1);if(type==='last'||type==='append'){series.price.update(last);series.volume?.update(volumeBar(last));}else{series.price.setData(rows);const vols=rows.map(volumeBar);series.volume?.setData(vols);if(series.volume)seriesCache.delete(series.volume);}const force=type==='rebuild'||changed;updateIndicators(force);updateModules(force);if(changed)resetView();else if(force&&previous)restore(previous);put('chartTitle',assetLabel(s.symbol)+' · '+s.tf);put('volumeLabel',assetLabel(s.symbol).split(/[-/]/)[0]);scheduleOverlay();}
   async function loadOlderWhenNeeded(){
     const visible=range(),s=selection();
     const generation=chartRequest;
