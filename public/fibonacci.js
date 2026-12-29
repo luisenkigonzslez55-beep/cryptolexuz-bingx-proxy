@@ -1073,7 +1073,7 @@
     const edge = width - scaleWidth - 7;
     if (edge < 100) return null;
     const isBoxLevel = value => showInterestZone && BOX_RATIOS.includes(value);
-    const textOf = l => formatLevel(l.value) + " · " + compactBoxPrice(l.price);
+    const textOf = l => formatLevel(l.value);
     ctx.save();
     ctx.font = "bold 11px system-ui";
     const labelWidth = Math.max(0, ...result.levels.map(level => ctx.measureText(textOf(level)).width + 8));
