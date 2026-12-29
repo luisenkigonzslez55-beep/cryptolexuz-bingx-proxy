@@ -113,12 +113,15 @@
   const AUTO_LEVELS_KEY = "cryptolexuz_fib_auto_levels_v1";
   const AUTO_DEFAULTS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 0.88, 1];
   const BOX_RATIOS = [0.618, 0.786];
+  const QUICK_RATIOS = [0, ...BOX_RATIOS, 1];
+  let levelMode = "custom";
   let showInterestZone = true;
   let labelSide = "right";
   let suppressed = new Set();
   let added = [];
   try {
     const prefs = JSON.parse(CLPanelPrefs.getItem(AUTO_LEVELS_KEY) || "{}");
+    levelMode = prefs.levelMode === "quick" ? "quick" : "custom";
     showInterestZone = prefs.showInterestZone !== false;
     labelSide = prefs.labelSide === "left" ? "left" : "right";
     added = Array.isArray(prefs.added) ? [...new Set(prefs.added.filter(ratio =>
@@ -134,7 +137,7 @@
   }
 
   function saveAutoLevels() {
-    try { CLPanelPrefs.setItem(AUTO_LEVELS_KEY, JSON.stringify({ suppressed: [...suppressed], added, showInterestZone, labelSide })); }
+    try { CLPanelPrefs.setItem(AUTO_LEVELS_KEY, JSON.stringify({ suppressed: [...suppressed], added, showInterestZone, labelSide, levelMode })); }
     catch (_) {}
     redraw();
   }
@@ -165,8 +168,29 @@
     host.appendChild(body);
     function render() {
       body.replaceChildren();
+      const modeLabel = document.createElement("label");
+      modeLabel.className = "cl-settings-check";
+      modeLabel.textContent = "Modo de niveles";
+      const mode = document.createElement("select");
+      mode.setAttribute("aria-label", "Modo de niveles de Fibonacci");
+      for (const [value, name] of [["custom", "Personalizado"], ["quick", "Rápido · 4 niveles"]]) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = name;
+        mode.appendChild(option);
+      }
+      mode.value = levelMode;
+      mode.addEventListener("change", () => {
+        levelMode = mode.value === "quick" ? "quick" : "custom";
+        saveAutoLevels();
+        render();
+        body.querySelector("[aria-label='Modo de niveles de Fibonacci']")?.focus({ preventScroll: true });
+      });
+      modeLabel.appendChild(mode);
+      body.appendChild(modeLabel);
       const note = document.createElement("p");
       note.textContent = "Activa los niveles que quieres ver. La zona de interés se mantiene entre 0,618 y 0,786.";
+      if (levelMode === "quick") note.textContent = "Solo se muestran 0, 0.618, 0.786 y 1. Tus niveles personalizados se conservan.";
       body.appendChild(note);
       addAutoZoneControl(body);
       const sideLabel = document.createElement("label");
@@ -184,6 +208,7 @@
       });
       sideLabel.appendChild(selector);
       body.appendChild(sideLabel);
+      if (levelMode === "quick") return;
       const list = document.createElement("div");
       list.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px";
       for (const ratio of autoRatios()) {
@@ -703,7 +728,8 @@
   }
 
   function automaticLevels(start, end) {
-    return autoRatios().filter(value => !suppressed.has(value)).map(value => ({
+    const ratios = levelMode === "quick" ? QUICK_RATIOS : autoRatios().filter(value => !suppressed.has(value));
+    return ratios.map(value => ({
       value, price: priceAt(end, start, value),
       color: value === 0.618 ? "#f4e665" : [0.786, 0.88].includes(value) ? "#52e385" : "#bac3d5"
     }));
@@ -1043,10 +1069,7 @@
     const textOf = l => formatLevel(l.value) + " · " + formatPrice(l.price);
     ctx.save();
     ctx.font = "bold 11px system-ui";
-    const labelWidth = Math.max(...autoRatios().map(value => {
-      const price = priceAt(result.b.price, result.a.price, value);
-      return ctx.measureText(textOf({ value, price })).width + 8;
-    }));
+    const labelWidth = Math.max(0, ...result.levels.map(level => ctx.measureText(textOf(level)).width + 8));
     const onLeft = labelSide === "left";
     const bound = onLeft ? edge : edge - labelWidth - 9;
     const start = onLeft ? labelWidth + 9 : 3;
