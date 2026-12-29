@@ -339,7 +339,7 @@ html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSectio
 <!-- Motor independiente: se carga antes de app.js. -->
 <script defer src="signals-engine.js?v=2"></script>
 <script defer src="chart-study-settings.js?v=1"></script>
-<script defer src="app.js?v=20261228.ifvg-colores"></script>
+<script defer src="app.js?v=20261228.ema-fvg-ajustes"></script>
 <link rel="stylesheet" href="multichart.css?v=20261215.panel1">
 <script defer src="multichart.js?v=20261215.panel2"></script>
 <script defer src="demo-trading.js?v=20261219.demo-colores"></script>
@@ -1029,7 +1029,8 @@ const defaultMA=[{period:55,color:"#ff9a35",width:2,enabled:true},{period:100,co
 const defaultEMA=[{period:21,color:"#bb52ff",width:2,enabled:true}];
 const availableIndicators=new Set(["MA","EMA","VOL","RSI","ADX","AO","FVG","IFVG","BOLL","SAR","MACD","KDJ","WR","CCI","SKDJ","Squeeze","VWAP","LSR"]);
 const cloneLines=lines=>lines.map(x=>({...x}));
-function normalizeLines(lines,fallback){if(!Array.isArray(lines)||!lines.length)return cloneLines(fallback);return lines.slice(0,12).map(line=>({period:Math.max(1,Math.min(1000,Math.round(Number(line.period)||21))),color:/^#[0-9a-f]{6}$/i.test(line.color)?line.color:"#bb52ff",width:Math.max(1,Math.min(5,Number(line.width)||2)),enabled:line.enabled!==false}));}
+const emaTimeframes=[["","Igual a la gráfica"],["1m","1 minuto"],["3m","3 minutos"],["5m","5 minutos"],["15m","15 minutos"],["30m","30 minutos"],["1h","1 hora"],["2h","2 horas"],["4h","4 horas"],["6h","6 horas"],["8h","8 horas"],["12h","12 horas"],["1d","1 día"],["3d","3 días"],["1w","1 semana"],["1M","1 mes"]];
+function normalizeLines(lines,fallback){if(!Array.isArray(lines)||!lines.length)return cloneLines(fallback);return lines.slice(0,12).map(line=>({period:Math.max(1,Math.min(1000,Math.round(Number(line.period)||21))),color:/^#[0-9a-f]{6}$/i.test(line.color)?line.color:"#bb52ff",width:Math.max(1,Math.min(5,Number(line.width)||2)),enabled:line.enabled!==false,calcTf:emaTimeframes.some(([value])=>value===line.calcTf)?line.calcTf:""}));}
 let prefs={maLines:cloneLines(defaultMA),emaLines:cloneLines(defaultEMA),height:360,options:{countdown:true,multiperiod:true,bidask:false,showExtremes:true},indicators:{MA:true,EMA:true,VOL:true,RSI:true,ADX:false,AO:false,FVG:true,IFVG:false}};
 try{const saved=JSON.parse(CLPanelPrefs.getItem(SETTINGS_KEY)||"null");if(saved&&typeof saved==="object"&&!Array.isArray(saved)){const legacy=Array.isArray(saved.lines)?saved.lines:[];const ma=Array.isArray(saved.maLines)?saved.maLines:legacy.filter(x=>Number(x.period)!==21);const ema=Array.isArray(saved.emaLines)?saved.emaLines:legacy.filter(x=>Number(x.period)===21);prefs={...prefs,...saved,maLines:normalizeLines(ma,defaultMA),emaLines:normalizeLines(ema,defaultEMA),options:{...prefs.options,...(saved.options||{})},indicators:{...prefs.indicators,...(saved.indicators||{})}};}}catch(e){console.warn("Configuración anterior:",e);}
 function persist(){try{const current=JSON.parse(CLPanelPrefs.getItem(SETTINGS_KEY)||"null")||{};prefs.options={...current.options,...prefs.options,showExtremes:current.options?.showExtremes??prefs.options.showExtremes??true};CLPanelPrefs.setItem(SETTINGS_KEY,JSON.stringify(prefs));}catch(e){console.warn("Guardar ajustes:",e);}}
@@ -1237,7 +1238,45 @@ function applyControlOrder(type){
 }
 function applyAllControlOrders(){applyControlOrder("indicators");applyControlOrder("patterns");}
 function settingsIndicatorsOrPatterns(type){if(type==="indicators")openSettings("indicators");else openSettings("patterns");}
-function settingsEdit(target=content, renderAgain=()=>openSettings("edit"), editNameOverride=editName){const editName=editNameOverride;target.append(el("h2",editName));if(editName==="MA"||editName==="EMA"){const isEMA=editName==="EMA",key=isEMA?"emaLines":"maLines",defaults=isEMA?defaultEMA:defaultMA,lines=prefs[key],grid=el("div");grid.className="cl-ma-grid";for(const title of ["Línea","Valor","Ancho","Color"])grid.append(el("small",title));lines.forEach((line,index)=>{const label=el("label",editName+(index+1));label.className="cl-ma-label";const enabled=el("input");enabled.type="checkbox";enabled.checked=Boolean(line.enabled);const source=controlsFor("indicators").find(item=>controlId(item,"indicators")===(isEMA?"ema":"ma")+line.period);enabled.disabled=Boolean(source?.hidden);if(enabled.disabled)enabled.title="Vuelve a mostrar el botón en la barra antes de activarlo";enabled.addEventListener("change",()=>{line.enabled=enabled.checked;persist();notify();});label.prepend(enabled);const period=el("input");period.type="number";period.min="1";period.max="1000";period.value=line.period;period.addEventListener("change",()=>{line.period=Math.max(1,Math.min(1000,Math.round(Number(period.value)||21)));period.value=line.period;persist();notify();});const width=el("select");for(const v of [1,2,3,4,5]){const o=el("option",v+" px");o.value=v;width.append(o);}width.value=String(line.width);width.addEventListener("change",()=>{line.width=Number(width.value);persist();notify();});const color=el("input");color.type="color";color.value=/^#[0-9a-f]{6}$/i.test(line.color)?line.color:"#bb52ff";color.addEventListener("change",()=>{line.color=color.value;persist();notify();});grid.append(label,period,width,color);});target.append(grid);const actions=el("div");actions.className="cl-settings-actions";actions.append(button("Restablecer",()=>{prefs[key]=cloneLines(defaults);persist();notify();renderAgain();}),button("Agregar",()=>{if(prefs[key].length>=12)return;prefs[key].push({period:isEMA?9:50,color:isEMA?"#bb52ff":"#479eff",width:2,enabled:true});persist();notify();renderAgain();}),button("Eliminar",()=>{if(prefs[key].length>1)prefs[key].pop();persist();notify();renderAgain();}));target.append(actions);const hint=el("p","Cada línea tiene período, grosor, color e interruptor independiente.");hint.className="cl-settings-hint";target.append(hint);}else if(availableIndicators.has(editName)||Object.values(indicatorConfig).includes(editName)){const chartButton=controlsFor("indicators").find(item=>indicatorConfig[controlId(item,"indicators")]===editName);const label=chartButton?.textContent.trim()||editName;const activeControl=checkbox("Activar "+label+" en la gráfica",chartButton?chartButton.getAttribute("aria-pressed")==="true":Boolean(prefs.indicators[editName]),value=>{prefs.indicators[editName]=value;persist();notify();syncPanels();});if(chartButton?.hidden){activeControl.querySelector("input").disabled=true;target.append(el("p","Vuelve a mostrar este botón en Indicadores antes de activarlo."));}target.append(activeControl);if(editName==="AO")target.append(el("p","AO: diferencia entre medias simples de cinco y treinta y cuatro períodos del precio medio."));}else{const warning=el("p","Este indicador todavía no está integrado.");warning.className="cl-settings-disabled-note";target.append(warning);}const study=window.CryptolexuzChartStudySettings;
+function settingsEdit(target=content, renderAgain=()=>openSettings("edit"), editNameOverride=editName){const editName=editNameOverride;target.append(el("h2",editName));if(editName==="MA"||editName==="EMA"){const isEMA=editName==="EMA",key=isEMA?"emaLines":"maLines",defaults=isEMA?defaultEMA:defaultMA,lines=prefs[key],grid=el("div");grid.className="cl-ma-grid";for(const title of ["Línea","Valor","Ancho","Color"])grid.append(el("small",title));lines.forEach((line,index)=>{const label=el("label",editName+(index+1));label.className="cl-ma-label";const enabled=el("input");enabled.type="checkbox";enabled.checked=Boolean(line.enabled);const source=controlsFor("indicators").find(item=>controlId(item,"indicators")===(isEMA?"ema":"ma")+line.period);enabled.disabled=Boolean(source?.hidden);if(enabled.disabled)enabled.title="Vuelve a mostrar el botón en la barra antes de activarlo";enabled.addEventListener("change",()=>{line.enabled=enabled.checked;persist();notify();});label.prepend(enabled);const period=el("input");period.type="number";period.min="1";period.max="1000";period.value=line.period;period.addEventListener("change",()=>{line.period=Math.max(1,Math.min(1000,Math.round(Number(period.value)||21)));period.value=line.period;persist();notify();});const width=el("select");for(const v of [1,2,3,4,5]){const o=el("option",v+" px");o.value=v;width.append(o);}width.value=String(line.width);width.addEventListener("change",()=>{line.width=Number(width.value);persist();notify();});const color=el("input");color.type="color";color.value=/^#[0-9a-f]{6}$/i.test(line.color)?line.color:"#bb52ff";color.addEventListener("change",()=>{line.color=color.value;persist();notify();});grid.append(label,period,width,color);
+if(isEMA){
+  const row=el("label","Temporalidad de cálculo"),pick=el("select");
+  row.style.gridColumn="1 / -1";row.style.marginBottom="8px";
+  pick.setAttribute("aria-label","Temporalidad de cálculo de EMA "+(index+1));
+  for(const [value,name] of emaTimeframes){const option=el("option",name);option.value=value;pick.append(option);}
+  pick.value=line.calcTf||"";
+  pick.addEventListener("change",()=>{line.calcTf=pick.value;persist();notify();});
+  row.append(pick);grid.append(row);
+}
+});target.append(grid);const actions=el("div");actions.className="cl-settings-actions";actions.append(button("Restablecer",()=>{prefs[key]=cloneLines(defaults);persist();notify();renderAgain();}),button("Agregar",()=>{if(prefs[key].length>=12)return;prefs[key].push({period:isEMA?9:50,color:isEMA?"#bb52ff":"#479eff",width:2,enabled:true});persist();notify();renderAgain();}),button("Eliminar",()=>{if(prefs[key].length>1)prefs[key].pop();persist();notify();renderAgain();}));target.append(actions);const hint=el("p","Cada línea tiene período, grosor, color e interruptor independiente.");hint.className="cl-settings-hint";target.append(hint);}else if(availableIndicators.has(editName)||Object.values(indicatorConfig).includes(editName)){const chartButton=controlsFor("indicators").find(item=>indicatorConfig[controlId(item,"indicators")]===editName);const label=chartButton?.textContent.trim()||editName;const activeControl=checkbox("Activar "+label+" en la gráfica",chartButton?chartButton.getAttribute("aria-pressed")==="true":Boolean(prefs.indicators[editName]),value=>{prefs.indicators[editName]=value;persist();notify();syncPanels();});if(chartButton?.hidden){activeControl.querySelector("input").disabled=true;target.append(el("p","Vuelve a mostrar este botón en Indicadores antes de activarlo."));}target.append(activeControl);if(editName==="AO")target.append(el("p","AO: diferencia entre medias simples de cinco y treinta y cuatro períodos del precio medio."));}else{const warning=el("p","Este indicador todavía no está integrado.");warning.className="cl-settings-disabled-note";target.append(warning);}if(editName==="FVG"||editName==="IFVG"){
+  const prefix=editName==="IFVG"?"ifvg":"fvg";
+  const grid=el("div");grid.className="cl-ob-settings-grid";
+  function widthControl(label,key,allowOff){
+    const saved=Number(prefs.options[key]);
+    const row=el("label",label),select=el("select");
+    select.id=key;
+    const widths=[[1,"Delgado"],[2,"Mediano"],[3,"Grueso"],[4,"Extra grueso"]];
+    if(allowOff)widths.unshift([0,"Sin contorno"]);
+    for(const [value,name] of widths){
+      const option=el("option",name);option.value=String(value);select.append(option);
+    }
+    select.value=String(Number.isInteger(saved)&&saved>=(allowOff?0:1)&&saved<=4?saved:1);
+    select.addEventListener("change",()=>{prefs.options[key]=Number(select.value);persist();notify();});
+    row.append(select);
+    return {row,select};
+  }
+  const outline=widthControl("Contorno de la caja",prefix+"OutlineWidth",true);
+  const middle=widthControl("Grosor de línea central",prefix+"CenterWidth",false);
+  const centerKey=prefix+"CenterLine";
+  middle.select.disabled=prefs.options[centerKey]!==true;
+  const center=checkbox("Línea central",!middle.select.disabled,value=>{
+    middle.select.disabled=!value;
+    prefs.options[centerKey]=value;persist();notify();
+  });
+  center.querySelector("input").id=centerKey;
+  grid.append(outline.row,center,middle.row);target.append(grid);
+}
+const study=window.CryptolexuzChartStudySettings;
 const parameters=study?.schema[editName];
 if(parameters){
   const grid=el("div");grid.className="cl-ob-settings-grid";
