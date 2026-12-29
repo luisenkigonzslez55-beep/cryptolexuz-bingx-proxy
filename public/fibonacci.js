@@ -796,7 +796,12 @@
     return { a: { time: a.time, price: a.price }, b: { time: b.time, price: b.price } };
   }
 
+  function adjustedKey(key = currentKey()) {
+    return levelMode === "quick" ? key + "|fib2" : key;
+  }
+
   function saveAdjusted(key, pair) {
+    key = adjustedKey(key);
     adjusted.delete(key);
     if (validPair(pair)) adjusted.set(key, pair);
     try {
@@ -989,7 +994,7 @@
   }
 
   function renderAnchorHandles(result, width, height, plot) {
-    if (resetControl) resetControl.hidden = !automatic || !adjusted.has(currentKey());
+    if (resetControl) resetControl.hidden = !automatic || !adjusted.has(adjustedKey());
     const right = width - (Number(chart.priceScale?.("right")?.width?.()) || 0);
     for (const [corner, node] of Object.entries(anchorHandles)) {
       node.hidden = !automatic || !result || !plot || right < 60 || height < 64;
@@ -1006,7 +1011,7 @@
   function autoResult() {
     if (!automatic || latestContext !== currentKey()) return null;
     const key = currentKey();
-    const manual = anchorDrag?.key === key ? anchorDrag.pair : adjusted.get(key);
+    const manual = anchorDrag?.key === key ? anchorDrag.pair : adjusted.get(adjustedKey(key));
     const result = manual || findImpulse(rows(), selection().tf);
     return result && { ...result, manual: Boolean(manual), rising: result.b.price > result.a.price, levels: automaticLevels(result.a.price, result.b.price), box: BOX_RATIOS.map(ratio => priceAt(result.b.price, result.a.price, ratio)) };
   }
@@ -1935,6 +1940,17 @@
     }
   }
 
+  function setAutomatic(value) {
+    automatic = Boolean(value);
+    try { CLPanelPrefs.setItem(AUTO_ACTIVE_KEY, automatic ? "1" : "0"); } catch (_) {}
+    if (!automatic) { anchorDrag = null; releaseProjectionSpace(); }
+    else requestAnimationFrame(reserveProjectionSpace);
+    automaticButton?.setAttribute("aria-pressed", String(automatic));
+    automaticButton?.classList.toggle("active", automatic);
+    if (automaticStatus) automaticStatus.hidden = !automatic;
+    redraw();
+  }
+
   function buildUI() {
     if (initialized) return;
 
@@ -1973,25 +1989,44 @@
     }
 
     mountAnchorHandles(area);
+    const menu = $("fibModeDialog");
+    const modes = [...(menu?.querySelectorAll("[data-fib-mode]") || [])];
+    const off = $("fibOff");
     resetControl?.addEventListener("click", () => {
       saveAdjusted(currentKey(), null);
       anchorDrag = null;
+      menu?.close();
       redraw();
     });
+    off?.addEventListener("click", () => { setAutomatic(false); menu?.close(); });
+    $("fibModeClose")?.addEventListener("click", () => menu?.close());
+    menu?.addEventListener("close", () => automaticButton.setAttribute("aria-expanded", "false"));
+    menu?.addEventListener("click", event => {
+      if (event.target !== menu) return;
+      const r = menu.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) menu.close();
+    });
+    for (const option of modes) {
+      option.addEventListener("click", () => {
+        anchorDrag = null;
+        levelMode = option.dataset.fibMode;
+        saveAutoLevels();
+        setAutomatic(true);
+        menu.close();
+      });
+    }
     automaticButton.disabled = false;
     automaticButton.setAttribute("aria-pressed", String(automatic));
     automaticButton.classList.toggle("active", automatic);
     if (automaticStatus) automaticStatus.hidden = !automatic;
     if (automatic) requestAnimationFrame(reserveProjectionSpace);
     automaticButton.addEventListener("click", () => {
-      automatic = !automatic;
-      try { CLPanelPrefs.setItem(AUTO_ACTIVE_KEY, automatic ? "1" : "0"); } catch (_) {}
-      if (!automatic) { anchorDrag = null; releaseProjectionSpace(); }
-      else requestAnimationFrame(reserveProjectionSpace);
-      automaticButton.setAttribute("aria-pressed", String(automatic));
-      automaticButton.classList.toggle("active", automatic);
-      if (automaticStatus) automaticStatus.hidden = !automatic;
-      redraw();
+      if (!menu || menu.open) return;
+      for (const option of modes) option.setAttribute("aria-pressed", String(automatic && option.dataset.fibMode === levelMode));
+      if (resetControl) resetControl.hidden = !automatic || !adjusted.has(adjustedKey());
+      if (off) off.hidden = !automatic;
+      menu.showModal();
+      automaticButton.setAttribute("aria-expanded", "true");
     });
     if (window.ResizeObserver) {
       resizeObserver = new ResizeObserver(redraw);
@@ -2251,6 +2286,7 @@
     attach,
     redraw,
     mountAutoLevelSettings,
+    setAutomatic,
     calculate,
     priceAt,
 

@@ -331,7 +331,7 @@ html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSectio
 
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
-<script defer src="fibonacci.js?v=20261228.rapido4"></script>
+<script defer src="fibonacci.js?v=20261228.selector12"></script>
 <script defer src="patterns.js?v=20261226.ob5"></script>
 <script defer src="patterns-bridge.js?v=1"></script>
 <script defer src="candle-pattern-marks.js?v=10"></script>
@@ -753,9 +753,18 @@ html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px}
 <div class="cl-chart-control-stack" id="clTradingControlRows">
 
 <div class="cl-control-row" id="clFullscreenIndicatorRow"><span class="cl-control-label">Indicadores</span><div id="indicatorButtons" class="indicator-buttons cl-indicator-strip">
-<button id="fibAuto" data-order-indicator="fibonacci" type="button" aria-pressed="false" aria-describedby="fibAutoStatus" disabled>Fibonacci</button><button id="fibReset" type="button" hidden>Volver a automático</button>
+<button id="fibAuto" data-order-indicator="fibonacci" type="button" aria-pressed="false" aria-haspopup="dialog" aria-controls="fibModeDialog" aria-expanded="false" disabled>Fibonacci</button>
 <button type="button" data-indicator="ema21" aria-pressed="true">EMA 21</button><button type="button" data-indicator="ma55" aria-pressed="true">MA 55</button><button type="button" data-indicator="ma100" aria-pressed="false">MA 100</button><button type="button" data-indicator="ma200" aria-pressed="false">MA 200</button><button type="button" data-indicator="rsi" aria-pressed="true">RSI</button><button type="button" data-indicator="adx" aria-pressed="false">ADX</button><button type="button" data-indicator="ao" aria-pressed="false">AO</button><button type="button" data-indicator="fvg" aria-pressed="true">FVG</button><button type="button" data-indicator="ifvg" aria-pressed="false">IFVG</button><button type="button" data-indicator="liquidity" aria-pressed="false">Liquidez</button><button type="button" data-indicator="sweeps" aria-pressed="false">Barridos</button><button type="button" data-indicator="support" aria-pressed="false">Soportes</button><button type="button" data-indicator="resistance" aria-pressed="false">Resistencias</button>
 <button type="button" data-indicator="boll">BOLL</button><button type="button" data-indicator="sar">SAR</button><button type="button" data-indicator="macd">MACD</button><button type="button" data-indicator="kdj">KDJ</button><button type="button" data-indicator="wr">WR</button><button type="button" data-indicator="cci">CCI</button><button type="button" data-indicator="skdj">SKDJ</button><button type="button" data-indicator="squeeze">Squeeze</button><button type="button" data-indicator="vwap">VWAP</button><button type="button" data-indicator="lsr">LSR · Bybit</button><button type="button" data-indicator="vol">Volumen</button><button id="clVolumeProfileIndicator" data-order-indicator="volumeprofile" type="button" aria-pressed="false" disabled title="Perfil de volumen" aria-label="Perfil de volumen">Perfil de volumen</button><button id="clMarketStructure" type="button" data-order-indicator="structure" aria-pressed="false" title="Escaleras de tendencia, BOS y CHoCH">Estructura</button></div><div id="fibAutoStatus" class="chart-control-note" role="status" hidden></div>
+<dialog id="fibModeDialog" class="cl-selector-dialog" aria-labelledby="fibModeTitle">
+  <strong id="fibModeTitle">Fibonacci</strong>
+  <p>Empieza en automático. Arrastra las cruces para ajustar los extremos.</p>
+  <button type="button" data-fib-mode="custom" aria-pressed="false">Fibonacci 1 · Personalizado</button>
+  <button type="button" data-fib-mode="quick" aria-pressed="false">Fibonacci 2 · 4 niveles</button>
+  <button id="fibReset" type="button" hidden>Volver a automático</button>
+  <button id="fibOff" type="button" hidden>Ocultar Fibonacci</button>
+  <button id="fibModeClose" type="button">Cerrar</button>
+</dialog>
 </div>
 <div class="cl-control-row" id="clFullscreenPatternRow"><span class="cl-control-label">Patrones automáticos</span><div id="patternButtons" class="indicator-buttons cl-pattern-strip">
 <button id="clCandlePatterns" type="button" class="cl-chart-layer-toggle" aria-haspopup="dialog" aria-controls="clCandlePatternMenu" aria-expanded="false" aria-pressed="false">Patrones de velas</button>
@@ -1112,7 +1121,7 @@ function renderOrderControls(type){
     let panel=null, renderInline=null, inlineCheck=null;
     function changeVisibility(visible,fromInline=false){
       check.checked=visible;
-      if(!visible&&!source.disabled&&source.getAttribute("aria-pressed")==="true")source.click();
+      if(!visible&&!source.disabled&&source.getAttribute("aria-pressed")==="true")disableChartIndicator(source);
       saveCurrentOrder();
       if(panel&&!panel.hidden&&renderInline){
         renderInline();
@@ -1201,6 +1210,10 @@ function renderOrderControls(type){
   content.append(wrap);
 }
 let hideIndicatorFrame=0;
+function disableChartIndicator(source){
+  if(source.id==="fibAuto") window.CryptolexuzFibonacci?.setAutomatic?.(false);
+  else source.click();
+}
 function enforceHiddenIndicators(){
   if(hideIndicatorFrame)return;
   hideIndicatorFrame=requestAnimationFrame(()=>{
@@ -1208,7 +1221,7 @@ function enforceHiddenIndicators(){
     const items=controlsFor("indicators"),{shown}=controlLayout("indicators",items,orderStore().indicators);
     for(const item of items){
       const id=controlId(item,"indicators");
-      if(!shown.has(id)&&!item.disabled&&item.getAttribute("aria-pressed")==="true")item.click();
+      if(!shown.has(id)&&!item.disabled&&item.getAttribute("aria-pressed")==="true")disableChartIndicator(item);
     }
   });
 }
