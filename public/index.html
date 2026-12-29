@@ -174,7 +174,21 @@ body.cl-theme-open{overflow:hidden}
 #clPatternResults h3,
 #clMercadoProHost:has(#clMarketTrend,#clMarketVolumeProfile,#clMarketDepth) #clMercadoProStatus{display:none}
 #clChartLabelControls,#clVpControls{display:none}
-#clChartVisualSettings #clChartLabelControls{display:flex;flex-wrap:wrap;gap:8px}
+#clChartVisualSettings{display:grid;gap:3px;width:min(100%,310px)}
+#clChartVisualSettings #clChartLabelControls{
+  display:grid;gap:3px;min-width:0;margin:0;padding:0;border:0;background:none
+}
+#clChartVisualSettings :is(#clChartLabelControls>label,.cl-settings-check){
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  box-sizing:border-box;min-width:0;min-height:34px;margin:0;padding:3px 5px;
+  font-size:13px;line-height:1.2;
+}
+#clChartVisualSettings #clChartLabelControls select{
+  flex:0 1 128px;min-width:0;max-width:53%;min-height:30px;margin:0;
+}
+#clChartVisualSettings input[type=checkbox]{order:1;flex:none;margin:0 2px 0 0}
+#clChartVisualSettings input[type=range]{flex:0 1 108px;min-width:0;max-width:48%;margin:0}
+
 #clVpIndicatorSettings #clVpControls{display:block;width:100%;min-width:0}#clVpIndicatorSettings #clVpControls summary{display:none}
 #clSettingsOverlay{align-items:flex-end;justify-content:flex-end;background:rgba(0,0,0,.18);backdrop-filter:none;padding-bottom:max(14px,env(safe-area-inset-bottom))}
 #clSettingsOverlay .cl-settings-sheet{max-height:min(55dvh,560px);background:rgba(18,21,34,.93)}
@@ -186,6 +200,23 @@ body.cl-theme-open{overflow:hidden}
   padding:5px 7px;border-radius:9px;text-align:left;line-height:1.12;font-size:13px;
 }
 #clSettingsOverlay .cl-settings-tile span{font-size:16px;flex:none;width:16px;text-align:center}
+#clSettingsContent .cl-indicator-help{font-size:13px;line-height:1.3;margin:4px 0 7px}
+#clSettingsOverlay.cl-gear-compact .cl-settings-sheet{width:min(100%,360px);padding:10px 12px}
+#clSettingsOverlay.cl-gear-compact .cl-settings-head{margin-bottom:3px}
+#clSettingsOverlay.cl-gear-compact #clSettingsTitle{margin:5px 0 7px;font-size:16px;line-height:1.2}
+#clSettingsOverlay.cl-gear-compact .cl-order-list.is-focused-indicator{margin:0;gap:0}
+#clSettingsOverlay.cl-gear-compact .is-focused-indicator>.cl-order-row{
+  display:block;padding:0;border:0;background:none;
+}
+#clSettingsOverlay.cl-gear-compact .is-focused-indicator>.cl-order-row[hidden]{display:none}
+#clSettingsOverlay.cl-gear-compact .is-focused-indicator>.cl-order-row>:is(.cl-order-name,.cl-order-visible,.cl-order-gear){display:none}
+#clSettingsOverlay.cl-gear-compact .cl-order-inline{padding:0;border:0}
+#clSettingsOverlay.cl-gear-compact .cl-ob-settings-grid{gap:4px;padding:4px 0}
+#clSettingsOverlay.cl-gear-compact .cl-ob-settings-grid>label{gap:3px;padding:4px 5px}
+#clSettingsOverlay.cl-gear-compact .cl-settings-check{padding-top:4px;padding-bottom:4px;min-height:30px;box-sizing:border-box}
+.cl-gear-help{font-size:13px;margin:2px 0 0}
+.cl-gear-help summary{min-height:30px;line-height:30px;cursor:pointer;color:inherit}
+.cl-gear-help p{margin:2px 0 5px;font-size:13px;line-height:1.32}
 /* Compact lists only: keep the focused indicator page and chart toolbar unchanged. */
 .cl-order-list.is-indicators:not(.is-focused-indicator),.cl-order-list.is-patterns{gap:4px;justify-items:start}
 .cl-order-list.is-indicators:not(.is-focused-indicator)>.cl-order-row,.cl-order-list.is-patterns>.cl-order-row{
@@ -1078,10 +1109,24 @@ function mountChartControls(){
     if(control&&!settings.contains(control))settings.append(control);
   }
 }
-function openSettings(page="main"){if(!overlay||!content)return;backToIndicatorList=null;if(overlay.hidden)lastFocus=document.activeElement;settingsPage=page;overlay.hidden=false;document.body.classList.add("cl-settings-open");parkChartControls();content.replaceChildren();$("clSettingsBack").hidden=page==="main";if(page==="main")settingsMain();else if(page==="indicators")settingsIndicators();else if(page==="fibonacci"){content.append(el("h2","Fibonacci · niveles del retroceso"));window.CryptolexuzFibonacci?.mountAutoLevelSettings?.(content);}else if(page==="patterns"){content.append(el("h2","Patrones automáticos"),el("p","Usa la flecha para ordenar. Desmarca En fila para ocultar el botón y apagar el patrón."));content.append(checkbox("Mostrar la fila de patrones",rowVisible("patterns"),value=>setRowVisible("patterns",value)));renderOrderControls("patterns");}else if(page==="orderblocks"){content.append(el("h2","Ajustes de Order Blocks"));if(!window.CryptolexuzPatterns?.mountOrderBlockSettings?.(content))content.append(el("p","El indicador todavía está cargando."));else content.append(el("p","Las dos mitades se distinguen por intensidad. Los bloques rotos pueden ocultarse o quedarse en gris."),button("Guardar",closeSettings,"cl-settings-save"));}else if(page==="edit")settingsEdit();else settingsOther();const heading=content.querySelector("h2");if(heading)heading.id="clSettingsTitle";const sheet=overlay.querySelector(".cl-settings-sheet");if(sheet){sheet.scrollTop=0;sheet.focus({preventScroll:true});}}
+function compactGearHelp(target,notes){
+  if(!notes.length)return;
+  let disclosure=target.querySelector(":scope > .cl-gear-help");
+  if(!disclosure){
+    disclosure=el("details");disclosure.className="cl-gear-help";
+    disclosure.append(el("summary","Ayuda"));target.append(disclosure);
+  }
+  disclosure.append(...notes);
+}
+function compactGearExtras(target){
+  for(const fib of target.querySelectorAll(".cl-fib-level-content")){
+    compactGearHelp(fib,[...fib.querySelectorAll(":scope > p")]);
+  }
+}
+function openSettings(page="main"){if(!overlay||!content)return;backToIndicatorList=null;if(overlay.hidden)lastFocus=document.activeElement;settingsPage=page;overlay.classList.toggle("cl-gear-compact",["orderblocks","edit","fibonacci"].includes(page));overlay.hidden=false;document.body.classList.add("cl-settings-open");parkChartControls();content.replaceChildren();$("clSettingsBack").hidden=page==="main";if(page==="main")settingsMain();else if(page==="indicators")settingsIndicators();else if(page==="fibonacci"){content.append(el("h2","Fibonacci · niveles del retroceso"));window.CryptolexuzFibonacci?.mountAutoLevelSettings?.(content);compactGearExtras(content);}else if(page==="patterns"){content.append(el("h2","Patrones automáticos"),el("p","Usa la flecha para ordenar. Desmarca En fila para ocultar el botón y apagar el patrón."));content.append(checkbox("Mostrar la fila de patrones",rowVisible("patterns"),value=>setRowVisible("patterns",value)));renderOrderControls("patterns");}else if(page==="orderblocks"){content.append(el("h2","Ajustes de Order Blocks"));if(!window.CryptolexuzPatterns?.mountOrderBlockSettings?.(content))content.append(el("p","El indicador todavía está cargando."));else{compactGearHelp(content,[el("p","Las dos mitades se distinguen por intensidad. Los bloques rotos pueden ocultarse o quedarse en gris.")]);content.append(button("Guardar",closeSettings,"cl-settings-save"));}}else if(page==="edit")settingsEdit();else settingsOther();const heading=content.querySelector("h2");if(heading)heading.id="clSettingsTitle";const sheet=overlay.querySelector(".cl-settings-sheet");if(sheet){sheet.scrollTop=0;sheet.focus({preventScroll:true});}}
 function closeSettings(){backToIndicatorList=null;if(overlay)overlay.hidden=true;parkChartControls();document.body.classList.remove("cl-settings-open");persist();notify();if(lastFocus&&typeof lastFocus.focus==="function")lastFocus.focus({preventScroll:true});lastFocus=null;requestAnimationFrame(()=>requestAnimationFrame(()=>window.CryptolexuzChart?.resize?.()));}
-function settingsMain(){content.append(el("h2","Configuración del gráfico"));const grid=el("div");grid.className="cl-settings-grid";for(const [name,icon,page] of [["Indicadores","▧","indicators"],["Patrones automáticos","⌁","patterns"],["Dibujo","✎","drawing"],["Interfaz","⚙","interface"],["Guía de velas","▣","guide"]]){const tile=button(name,()=>openSettings(page),"cl-settings-tile");tile.prepend(el("span",icon));grid.append(tile);}content.append(grid,el("h3","Visualización del gráfico"));const visual=el("div");visual.id="clChartVisualSettings";content.append(visual);mountChartControls();for(const [name,key] of [["Cuenta regresiva","countdown"],["Cambios multiperíodo","multiperiod"],["Precios de compra y venta","bidask"]])content.append(checkbox(name,Boolean(prefs.options[key]),value=>{prefs.options[key]=value;persist();notify();}));content.append(el("h3","Altura de la gráfica"));const range=el("input");range.type="range";range.min="240";range.max="600";range.step="20";range.value=prefs.height;range.style.width="100%";const heightText=el("p",String(prefs.height)+" px");heightText.className="cl-settings-hint";range.addEventListener("input",()=>heightText.textContent=range.value+" px");range.addEventListener("change",()=>{prefs.height=Number(range.value);if($("chart"))$("chart").style.height=prefs.height+"px";persist();notify();refreshCharts();});content.append(range,heightText,button("Guardar",closeSettings,"cl-settings-save"));}
-function settingsIndicators(){content.append(el("h2","Indicadores"),el("p","Desmarca En barra para ocultar y apagar el indicador. Si lo vuelves a mostrar, solo regresa el botón. Usa el asa para ordenar o el engrane para configurar."));content.append(checkbox("Mostrar la fila de indicadores",rowVisible("indicators"),value=>setRowVisible("indicators",value)));renderOrderControls("indicators");}
+function settingsMain(){content.append(el("h2","Configuración del gráfico"));const grid=el("div");grid.className="cl-settings-grid";for(const [name,icon,page] of [["Indicadores","▧","indicators"],["Patrones automáticos","⌁","patterns"],["Dibujo","✎","drawing"],["Interfaz","⚙","interface"],["Guía de velas","▣","guide"]]){const tile=button(name,()=>openSettings(page),"cl-settings-tile");tile.prepend(el("span",icon));grid.append(tile);}content.append(grid,el("h3","Visualización del gráfico"));const visual=el("div");visual.id="clChartVisualSettings";content.append(visual);mountChartControls();for(const [name,key] of [["Cuenta regresiva","countdown"],["Cambios multiperíodo","multiperiod"],["Precios de compra y venta","bidask"]])visual.append(checkbox(name,Boolean(prefs.options[key]),value=>{prefs.options[key]=value;persist();notify();}));content.append(el("h3","Altura de la gráfica"));const range=el("input");range.type="range";range.min="240";range.max="600";range.step="20";range.value=prefs.height;range.style.width="100%";const heightText=el("p",String(prefs.height)+" px");heightText.className="cl-settings-hint";range.addEventListener("input",()=>heightText.textContent=range.value+" px");range.addEventListener("change",()=>{prefs.height=Number(range.value);if($("chart"))$("chart").style.height=prefs.height+"px";persist();notify();refreshCharts();});content.append(range,heightText,button("Guardar",closeSettings,"cl-settings-save"));}
+function settingsIndicators(){const help=el("p","Desmarca «En barra» para ocultar el botón y apagar el indicador. Al marcarla, solo vuelve el botón. Asa: ordenar. Engrane: ajustar.");help.className="cl-indicator-help";content.append(el("h2","Indicadores"),help);content.append(checkbox("Mostrar la fila de indicadores",rowVisible("indicators"),value=>setRowVisible("indicators",value)));renderOrderControls("indicators");}
 function orderStore(){try{return JSON.parse(CLPanelPrefs.getItem("cryptolexuz-control-order-v1")||"{}")||{};}catch{return {};}}
 function saveOrderStore(value){try{CLPanelPrefs.setItem("cryptolexuz-control-order-v1",JSON.stringify(value));}catch(e){console.warn("Orden de controles:",e);}}
 function beginOrderDrag(event,row,wrap,save){if(event.button!==undefined&&event.button!==0)return;event.preventDefault();activeOrderDrag={pointerId:event.pointerId,row,wrap,save};row.classList.add("is-dragging");try{event.currentTarget.setPointerCapture?.(event.pointerId);}catch{}}
@@ -1179,6 +1224,7 @@ function renderOrderControls(type){
         if(inlineCheck)inlineCheck.setAttribute("aria-label","Mostrar botón de "+label+" en la barra");
         panel.append(visibility);
         renderOrderIndicatorSettings(id,panel,renderInline);
+        compactGearExtras(panel);
       };
       let opener=null,sheet=null,returnScroll=0,sectionTitle=null,priorTitle="",hiddenElements=[];
       function toggleDetails(event){
@@ -1193,6 +1239,7 @@ function renderOrderControls(type){
         for(const node of hiddenElements)node.hidden=true;
         for(const other of wrap.children)other.hidden=other!==row;
         wrap.classList.add("is-focused-indicator");
+        overlay.classList.add("cl-gear-compact");
         if(sectionTitle)sectionTitle.textContent="Ajustes de "+label;
         panel.hidden=false;gear.setAttribute("aria-expanded","true");name.setAttribute("aria-expanded","true");
         renderInline();closeExpanded=closeThis;backToIndicatorList=closeThis;
@@ -1205,6 +1252,7 @@ function renderOrderControls(type){
         for(const node of hiddenElements)node.hidden=false;
         for(const other of wrap.children)other.hidden=false;
         wrap.classList.remove("is-focused-indicator");
+        overlay.classList.remove("cl-gear-compact");
         if(sectionTitle)sectionTitle.textContent=priorTitle;
         if(closeExpanded===closeThis)closeExpanded=null;
         if(backToIndicatorList===closeThis)backToIndicatorList=null;
@@ -1259,7 +1307,7 @@ function applyControlOrder(type){
 }
 function applyAllControlOrders(){applyControlOrder("indicators");applyControlOrder("patterns");}
 function settingsIndicatorsOrPatterns(type){if(type==="indicators")openSettings("indicators");else openSettings("patterns");}
-function settingsEdit(target=content, renderAgain=()=>openSettings("edit"), editNameOverride=editName){const editName=editNameOverride;target.append(el("h2",editName));if(editName==="MA"||editName==="EMA"){const isEMA=editName==="EMA",key=isEMA?"emaLines":"maLines",defaults=isEMA?defaultEMA:defaultMA,lines=prefs[key],grid=el("div");grid.className="cl-ma-grid";for(const title of ["Línea","Valor","Ancho","Color"])grid.append(el("small",title));lines.forEach((line,index)=>{const label=el("label",editName+(index+1));label.className="cl-ma-label";const enabled=el("input");enabled.type="checkbox";enabled.checked=Boolean(line.enabled);const source=controlsFor("indicators").find(item=>controlId(item,"indicators")===(isEMA?"ema":"ma")+line.period);enabled.disabled=Boolean(source?.hidden);if(enabled.disabled)enabled.title="Vuelve a mostrar el botón en la barra antes de activarlo";enabled.addEventListener("change",()=>{line.enabled=enabled.checked;persist();notify();});label.prepend(enabled);const period=el("input");period.type="number";period.min="1";period.max="1000";period.value=line.period;period.addEventListener("change",()=>{line.period=Math.max(1,Math.min(1000,Math.round(Number(period.value)||21)));period.value=line.period;persist();notify();});const width=el("select");for(const v of [1,2,3,4,5]){const o=el("option",v+" px");o.value=v;width.append(o);}width.value=String(line.width);width.addEventListener("change",()=>{line.width=Number(width.value);persist();notify();});const color=el("input");color.type="color";color.value=/^#[0-9a-f]{6}$/i.test(line.color)?line.color:"#bb52ff";color.addEventListener("change",()=>{line.color=color.value;persist();notify();});grid.append(label,period,width,color);
+function settingsEdit(target=content, renderAgain=()=>openSettings("edit"), editNameOverride=editName){const editName=editNameOverride;if(target===content)target.append(el("h2",editName));if(editName==="MA"||editName==="EMA"){const isEMA=editName==="EMA",key=isEMA?"emaLines":"maLines",defaults=isEMA?defaultEMA:defaultMA,lines=prefs[key],grid=el("div");grid.className="cl-ma-grid";for(const title of ["Línea","Valor","Ancho","Color"])grid.append(el("small",title));lines.forEach((line,index)=>{const label=el("label",editName+(index+1));label.className="cl-ma-label";const enabled=el("input");enabled.type="checkbox";enabled.checked=Boolean(line.enabled);const source=controlsFor("indicators").find(item=>controlId(item,"indicators")===(isEMA?"ema":"ma")+line.period);enabled.disabled=Boolean(source?.hidden);if(enabled.disabled)enabled.title="Vuelve a mostrar el botón en la barra antes de activarlo";enabled.addEventListener("change",()=>{line.enabled=enabled.checked;persist();notify();});label.prepend(enabled);const period=el("input");period.type="number";period.min="1";period.max="1000";period.value=line.period;period.addEventListener("change",()=>{line.period=Math.max(1,Math.min(1000,Math.round(Number(period.value)||21)));period.value=line.period;persist();notify();});const width=el("select");for(const v of [1,2,3,4,5]){const o=el("option",v+" px");o.value=v;width.append(o);}width.value=String(line.width);width.addEventListener("change",()=>{line.width=Number(width.value);persist();notify();});const color=el("input");color.type="color";color.value=/^#[0-9a-f]{6}$/i.test(line.color)?line.color:"#bb52ff";color.addEventListener("change",()=>{line.color=color.value;persist();notify();});grid.append(label,period,width,color);
 if(isEMA){
   const row=el("label","Temporalidad de cálculo"),pick=el("select");
   row.style.gridColumn="1 / -1";row.style.marginBottom="8px";
@@ -1269,7 +1317,7 @@ if(isEMA){
   pick.addEventListener("change",()=>{line.calcTf=pick.value;persist();notify();});
   row.append(pick);grid.append(row);
 }
-});target.append(grid);const actions=el("div");actions.className="cl-settings-actions";actions.append(button("Restablecer",()=>{prefs[key]=cloneLines(defaults);persist();notify();renderAgain();}),button("Agregar",()=>{if(prefs[key].length>=12)return;prefs[key].push({period:isEMA?9:50,color:isEMA?"#bb52ff":"#479eff",width:2,enabled:true});persist();notify();renderAgain();}),button("Eliminar",()=>{if(prefs[key].length>1)prefs[key].pop();persist();notify();renderAgain();}));target.append(actions);const hint=el("p","Cada línea tiene período, grosor, color e interruptor independiente.");hint.className="cl-settings-hint";target.append(hint);}else if(availableIndicators.has(editName)||Object.values(indicatorConfig).includes(editName)){const chartButton=controlsFor("indicators").find(item=>indicatorConfig[controlId(item,"indicators")]===editName);const label=chartButton?.textContent.trim()||editName;const activeControl=checkbox("Activar "+label+" en la gráfica",chartButton?chartButton.getAttribute("aria-pressed")==="true":Boolean(prefs.indicators[editName]),value=>{prefs.indicators[editName]=value;persist();notify();syncPanels();});if(chartButton?.hidden){activeControl.querySelector("input").disabled=true;target.append(el("p","Vuelve a mostrar este botón en Indicadores antes de activarlo."));}target.append(activeControl);if(editName==="AO")target.append(el("p","AO: diferencia entre medias simples de cinco y treinta y cuatro períodos del precio medio."));}else{const warning=el("p","Este indicador todavía no está integrado.");warning.className="cl-settings-disabled-note";target.append(warning);}if(editName==="FVG"||editName==="IFVG"){
+});target.append(grid);const actions=el("div");actions.className="cl-settings-actions";actions.append(button("Restablecer",()=>{prefs[key]=cloneLines(defaults);persist();notify();renderAgain();}),button("Agregar",()=>{if(prefs[key].length>=12)return;prefs[key].push({period:isEMA?9:50,color:isEMA?"#bb52ff":"#479eff",width:2,enabled:true});persist();notify();renderAgain();}),button("Eliminar",()=>{if(prefs[key].length>1)prefs[key].pop();persist();notify();renderAgain();}));target.append(actions);const hint=el("p","Cada línea tiene período, grosor, color e interruptor independiente.");hint.className="cl-settings-hint";target.append(hint);}else if(availableIndicators.has(editName)||Object.values(indicatorConfig).includes(editName)){const chartButton=controlsFor("indicators").find(item=>indicatorConfig[controlId(item,"indicators")]===editName);const label=chartButton?.textContent.trim()||editName;const activeControl=checkbox("Activar "+label+" en la gráfica",chartButton?chartButton.getAttribute("aria-pressed")==="true":Boolean(prefs.indicators[editName]),value=>{prefs.indicators[editName]=value;persist();notify();syncPanels();});if(chartButton?.hidden){activeControl.querySelector("input").disabled=true;const warning=el("p","Vuelve a mostrar este botón en Indicadores antes de activarlo.");warning.className="cl-settings-disabled-note";target.append(warning);}target.append(activeControl);if(editName==="AO")target.append(el("p","AO: diferencia entre medias simples de cinco y treinta y cuatro períodos del precio medio."));}else{const warning=el("p","Este indicador todavía no está integrado.");warning.className="cl-settings-disabled-note";target.append(warning);}if(editName==="FVG"||editName==="IFVG"){
   const prefix=editName==="IFVG"?"ifvg":"fvg";
   const grid=el("div");grid.className="cl-ob-settings-grid";
   for(const [label,center] of [["Grosor del contorno",false],["Grosor de la línea central",true]]){
@@ -1328,13 +1376,16 @@ if(parameters){
 }
 const explanation=window.CryptolexuzIndicatorStudy;
 const voice=window.CryptolexuzVoiceButton;
-if(explanation&&voice){
-  const name=editName;
-  target.append(el("p",explanation(name)),voice(()=>explanation(name),"Escuchar "+name));
+const notes=[...target.querySelectorAll(":scope > p:not(.cl-settings-disabled-note)")];
+if(explanation){
+  const name=editName, info=explanation(name);
+  if(info)notes.push(el("p",info));
+  if(voice&&info)target.append(voice(()=>explanation(name),"Escuchar "+name));
 }
+compactGearHelp(target,notes);
 if(target===content)target.append(button("Guardar",closeSettings,"cl-settings-save"));}
 function settingsOther(){const names={drawing:"Herramientas de dibujo",interface:"Interfaz",guide:"Guía de velas japonesas"};content.append(el("h2",names[settingsPage]||"Configuración"));if(settingsPage==="interface")content.append(checkbox("Movimiento de galaxia",!document.documentElement.hasAttribute("data-cl-galaxy-still"),value=>clSetGalaxyMotion(value,true)));if(settingsPage==="drawing"){content.append(button("Cajas de rangos",()=>{closeSettings();document.querySelector("[data-chart-view=graph]")?.click();const trigger=$("clRangeBoxesIndicator");if(trigger?.getAttribute("aria-expanded")!=="true")trigger?.click();trigger?.focus();}));}else content.append(el("p",settingsPage==="interface"?"La interfaz conserva el fondo oscuro y los colores de velas verde y rojo.":"Guía de velas japonesas pendiente de completar."));content.append(button("Volver",()=>openSettings("main"),"cl-settings-save"));}
-$("clChartSettings")?.addEventListener("click",()=>openSettings("main"));$("clSettingsClose")?.addEventListener("click",closeSettings);$("clSettingsBack")?.addEventListener("click",()=>{if(backToIndicatorList){backToIndicatorList();return;}openSettings(settingsPage==="orderblocks"?"patterns":["edit","fibonacci"].includes(settingsPage)?"indicators":"main");});overlay?.addEventListener("click",e=>{if(e.target===overlay)closeSettings();});
+$("clChartSettings")?.addEventListener("click",()=>openSettings("main"));$("clSettingsClose")?.addEventListener("click",closeSettings);$("clSettingsBack")?.addEventListener("click",()=>{if(backToIndicatorList){backToIndicatorList();return;}openSettings(settingsPage==="orderblocks"?"patterns":["edit","fibonacci"].includes(settingsPage)?"indicators":"main");});overlay?.addEventListener("click",e=>{if(e.target===overlay)closeSettings();});overlay?.addEventListener("change",()=>{if(overlay.classList.contains("cl-gear-compact"))compactGearExtras(content);});
 overlay?.addEventListener("keydown",event=>{if(event.key!=="Tab")return;const focusable=qa('#clSettingsOverlay button:not([disabled]):not([hidden]),#clSettingsOverlay input:not([disabled]):not([hidden]),#clSettingsOverlay select:not([disabled]):not([hidden])').filter(x=>x.getClientRects().length);if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
 window.addEventListener("cryptolexuz:indicator-state-updated",event=>{
   const next=event.detail?.settings;if(!next||typeof next!=="object")return;
