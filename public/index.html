@@ -180,6 +180,27 @@ body.cl-theme-open{overflow:hidden}
 #clSettingsOverlay .cl-settings-sheet{max-height:min(55dvh,560px);background:rgba(18,21,34,.93)}
 #clChartVisualSettings label{max-width:100%}
 .cl-ob-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px 0}.cl-ob-settings-grid>label{display:grid;align-content:start;gap:5px;min-width:0;padding:8px;border:1px solid #343b50;border-radius:10px;font-size:12px}.cl-ob-settings-grid input,.cl-ob-settings-grid select{max-width:100%;min-width:0;box-sizing:border-box}.cl-ob-settings-grid select,.cl-ob-settings-grid input[type=range]{width:100%!important}.cl-ob-settings-grid output{font-variant-numeric:tabular-nums}.cl-order-row.cl-ob-order-row{grid-template-columns:minmax(58px,1fr) auto 36px 36px;gap:5px}.cl-order-list:not(.is-indicators) .cl-order-name{touch-action:pan-y;cursor:default}.cl-order-list{display:grid;gap:8px;margin:12px 0}.cl-order-row{display:grid;grid-template-columns:minmax(80px,1fr) auto 38px;align-items:center;gap:8px;padding:9px 10px;border:1px solid #343b50;border-radius:12px;background:rgba(25,31,47,.8)}.cl-order-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:none;cursor:grab}.cl-order-visible{display:flex;align-items:center;gap:3px;font-size:12px}.cl-order-handle{width:36px;height:36px;border:1px solid #48516b;border-radius:9px;background:#202638;color:#d9c5ff;font-size:20px;touch-action:none;cursor:grab}.cl-order-row.is-dragging{opacity:.55;border-color:#bb52ff}.cl-order-row{touch-action:pan-y}.cl-order-list.is-indicators .cl-order-row{grid-template-columns:minmax(58px,1fr) auto 36px 36px;gap:5px;padding:6px}.cl-order-gear{width:36px;height:36px;border:1px solid #48516b;border-radius:9px;background:#202638;color:#f4eaff;font-size:17px;touch-action:manipulation}.cl-order-list.is-indicators .cl-order-name{touch-action:pan-y;cursor:default}.cl-order-handle[disabled]{opacity:.45;cursor:default}.cl-order-visible input{accent-color:#a56cff}.cl-order-inline{grid-column:1/-1;min-width:0;border-top:1px solid #3f3857;padding:6px 4px 2px}.cl-order-inline h3{margin:5px 0 8px;font-size:15px}.cl-order-inline .cl-settings-check{padding:6px 4px}.cl-order-gear[aria-expanded="true"]{background:#482368;border-color:#b77af0}.cl-order-name-button{display:block;width:100%;border:0;padding:6px 0;text-align:left;background:transparent;color:inherit;font:inherit;touch-action:manipulation;cursor:pointer}.cl-order-list.is-focused-indicator .cl-order-row{grid-template-columns:minmax(58px,1fr) auto 36px}.cl-order-list.is-focused-indicator .cl-order-handle{display:none}
+#clSettingsOverlay .cl-settings-grid{width:min(100%,370px);gap:6px}
+#clSettingsOverlay .cl-settings-tile{
+  min-height:46px;flex-direction:row;justify-content:flex-start;gap:6px;
+  padding:5px 7px;border-radius:9px;text-align:left;line-height:1.12;font-size:13px;
+}
+#clSettingsOverlay .cl-settings-tile span{font-size:16px;flex:none;width:16px;text-align:center}
+/* Compact lists only: keep the focused indicator page and chart toolbar unchanged. */
+.cl-order-list.is-indicators:not(.is-focused-indicator),.cl-order-list.is-patterns{gap:4px;justify-items:start}
+.cl-order-list.is-indicators:not(.is-focused-indicator)>.cl-order-row,.cl-order-list.is-patterns>.cl-order-row{
+  box-sizing:border-box;width:min(100%,252px);min-height:44px;
+  grid-template-columns:minmax(0,1fr) max-content 36px 36px;gap:4px;padding:3px 7px;
+}
+.cl-order-list.is-patterns>.cl-order-row:not(.cl-ob-order-row){grid-template-columns:minmax(0,1fr) max-content 36px}
+.cl-order-list.is-indicators:not(.is-focused-indicator) .cl-order-name-button,.cl-order-list.is-patterns .cl-order-name{
+  min-height:36px;white-space:normal;overflow-wrap:anywhere;line-height:1.15;
+}
+.cl-order-list.is-patterns .cl-order-name{display:flex;align-items:center}
+.cl-order-list.is-indicators:not(.is-focused-indicator) .cl-order-visible,.cl-order-list.is-patterns .cl-order-visible{
+  min-height:36px;white-space:nowrap;
+}
+
 
 /* Barra compacta de temporalidad y acciones, en una sola línea. */
 #clChartActionBar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;margin:8px 0 10px;position:relative;z-index:20}
@@ -1098,7 +1119,7 @@ function renderOrderIndicatorSettings(id,target,renderAgain){
 function renderOrderControls(type){
   const list=controlsFor(type),isIndicators=type==="indicators";
   const {order,shown}=controlLayout(type,list,orderStore()[type]);
-  const wrap=el("div");wrap.className="cl-order-list"+(isIndicators?" is-indicators":"");
+  const wrap=el("div");wrap.className="cl-order-list"+(isIndicators?" is-indicators":" is-patterns");
   let closeExpanded=null;
   function saveCurrentOrder(){
     const next=orderStore(),requested=[...wrap.children].map(row=>row.dataset.orderId);
