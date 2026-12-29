@@ -1001,10 +1001,12 @@
       if (node.hidden) continue;
       const upper = corner.startsWith("top");
       const point = result[upper === result.rising ? "b" : "a"];
-      const x = corner.endsWith("left") ? plot.left : plot.right;
+      const onLeft = corner.endsWith("left");
+      const x = (onLeft ? plot.left : plot.right) + (onLeft ? -7 : 7);
       const y = candle.priceToCoordinate(point.price);
+      const visualY = (Number.isFinite(y) ? y : height / 2) + (upper ? -8 : 8);
       node.style.left = Math.min(right - 16, Math.max(16, x)) + "px";
-      node.style.top = Math.min(height - 24, Math.max(16, Number.isFinite(y) ? y : height / 2)) + "px";
+      node.style.top = Math.min(height - 24, Math.max(16, visualY)) + "px";
     }
   }
 
@@ -1071,7 +1073,7 @@
     const edge = width - scaleWidth - 7;
     if (edge < 100) return null;
     const isBoxLevel = value => showInterestZone && BOX_RATIOS.includes(value);
-    const textOf = l => formatLevel(l.value) + " · " + formatPrice(l.price);
+    const textOf = l => formatLevel(l.value) + " · " + compactBoxPrice(l.price);
     ctx.save();
     ctx.font = "bold 11px system-ui";
     const labelWidth = Math.max(0, ...result.levels.map(level => ctx.measureText(textOf(level)).width + 8));
@@ -1079,8 +1081,12 @@
     const bound = onLeft ? edge : edge - labelWidth - 9;
     const start = onLeft ? labelWidth + 9 : 3;
     if (bound - start < 45) { ctx.restore(); return null; }
-    const { left, right } = horizontalBounds(result, bound, start, onLeft && showInterestZone ? 64 : 32);
-    const axisX = onLeft ? left : right, labelX = axisX + (onLeft ? -5 : 5);
+    const { left, right: anchorRight } = horizontalBounds(result, bound, start, onLeft && showInterestZone ? 64 : 32);
+    // Project the drawing four bar slots beyond the last candle, independently of the editable anchors.
+    const last = rows().length - 1;
+    const projected = last >= 0 ? chart.timeScale().logicalToCoordinate(last + 4) : null;
+    const right = Number.isFinite(projected) ? Math.max(anchorRight, Math.min(edge, projected)) : anchorRight;
+    const axisX = onLeft ? left : Math.min(bound, right), labelX = axisX + (onLeft ? -5 : 5);
     const boxY = result.box.map(price => candle.priceToCoordinate(price));
     let box = null, badges = [];
     if (showInterestZone && boxY.every(Number.isFinite)) {
@@ -1114,13 +1120,18 @@
       if (Math.abs(nextY - pos) > 2) {
         ctx.beginPath(); ctx.moveTo(axisX, pos); ctx.lineTo(axisX + (onLeft ? -4 : 4), nextY); ctx.stroke();
       }
+      if (!onLeft && right > labelX) {
+        ctx.fillStyle = "rgba(12, 10, 20, .84)";
+        ctx.fillRect(labelX - 1, nextY - 6, ctx.measureText(textOf(l)).width + 3, 12);
+        ctx.fillStyle = l.color;
+      }
       ctx.fillText(textOf(l), labelX, nextY);
       previous = nextY;
       index++;
     });
     if (box) drawInnerBoxLabels(ctx, badges, box, height, result.rising, onLeft);
     ctx.restore();
-    return { left, right };
+    return { left, right: anchorRight };
   }
 
   function calculate() {
