@@ -21,17 +21,17 @@
     const info=document.getElementById("clInfoContent"), symbol=document.getElementById("symbol");
     if(!info||!symbol||document.getElementById("clHeatmap"))return;
     const box=document.createElement("section");box.id="clHeatmap";box.className="cl-module";box.hidden=true;
-    box.innerHTML=`<style>${styles}</style><button type="button" data-open aria-expanded="false" aria-controls="clHeatmapView">${OPEN}</button><section id="clHeatmapView" hidden><header><h3>${OPEN}</h3><span data-space></span><label>Periodo <select aria-label="Periodo del mapa"><option>12h</option><option>1d</option><option>1w</option><option selected>1M</option><option>3M</option><option>1y</option></select></label><button type="button" data-expand aria-pressed="false" aria-label="Ampliar mapa"></button><button type="button" data-close aria-label="Cerrar mapa de liquidaciones">×</button></header><p data-status role="status"></p><div data-figure hidden><canvas aria-label="Mapa de calor por precio y tiempo"></canvas></div><footer><small>Fuente: BingX · Intensidad relativa, no dólares ni liquidaciones ejecutadas.</small> <a href="https://bingx.com/en/perpetual/BTC-USDT" target="_blank" rel="noopener noreferrer">Ver en BingX</a></footer></section>`;
+    box.innerHTML=`<style>${styles}</style><button type="button" data-open aria-expanded="false" aria-controls="clHeatmapView">${OPEN}</button><section id="clHeatmapView" hidden><header><h3>${OPEN}</h3><span data-space></span><label>Periodo <select aria-label="Periodo del mapa"><option>12h</option><option>1d</option><option>1w</option><option selected>1M</option><option>3M</option><option>1y</option></select></label><button type="button" data-expand aria-pressed="false" aria-label="Ampliar mapa"></button><button type="button" data-close aria-label="Cerrar mapa de liquidaciones">×</button></header><p data-status role="status"></p><div data-figure hidden><canvas aria-label="Mapa de calor por precio y tiempo"></canvas></div><footer><small>Fuente: BingX · Intensidad relativa, no dólares ni liquidaciones ejecutadas.</small> <a data-source href="https://bingx.com/en/perpetual/BTC-USDT" target="_blank" rel="noopener noreferrer">Ver en BingX</a></footer></section>`;
     const anchor=document.getElementById("clBtcCostBasis")||info.firstElementChild;
     anchor?anchor.after(box):info.append(box);
     const open=box.querySelector("[data-open]"), panel=box.querySelector("#clHeatmapView"), expand=box.querySelector("[data-expand]"),
       close=box.querySelector("[data-close]"), status=box.querySelector("[data-status]"), figure=box.querySelector("[data-figure]"),
       chart=box.querySelector("canvas"), period=box.querySelector("select"), g=chart.getContext("2d");
     const icon=document.querySelector("#clChartFullscreen svg");if(icon)expand.append(icon.cloneNode(true));else expand.textContent="⛶";
-    let data=null, request=null, map=null, selected=null;
+    let data=null, request=null, map=null, selected=null, supported=null, listing=null;
     const priceFmt=new Intl.NumberFormat("es-MX",{maximumFractionDigits:2});
     const stamp=t=>new Date(t).toLocaleString("es-MX",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
-    const supports=()=>/^BTC-USDT$/i.test(symbol.value);
+    const candidate=()=>/^[A-Z0-9]{2,20}-USDT$/.test(symbol.value) && !symbol.value.startsWith("NCC") && !symbol.value.startsWith("NCS");
     function setExpanded(on){
       panel.toggleAttribute("data-expanded",on);
       if(on&&typeof panel.showPopover==="function"){
@@ -46,12 +46,22 @@
       request?.abort();request=null;setExpanded(false);panel.hidden=true;open.hidden=false;open.setAttribute("aria-expanded","false");
       if(restore)open.focus({preventScroll:true});
     }
-    function sync(){box.hidden=!supports(); if(box.hidden||info.hidden)dismiss();}
+    function sync(){
+      box.hidden=!candidate() || (supported!==null && !supported.includes(symbol.value));
+      if(box.hidden||info.hidden)dismiss();
+      if(!box.hidden && !info.hidden && supported===null && !listing){
+        listing=fetch("/api/bingx/liquidation-heatmap/symbols").then(async r=>{
+          const body=await r.json();if(!r.ok||!Array.isArray(body.symbols))return;
+          supported=body.symbols;sync();
+        }).catch(()=>{}).finally(()=>{listing=null;});
+      }
+    }
     async function load(){
       request?.abort();const active=new AbortController();request=active;
+      const pair=symbol.value;box.querySelector("[data-source]").href="https://bingx.com/en/perpetual/"+encodeURIComponent(pair);
       data=null;selected=null;map=null;figure.hidden=true;status.textContent="Cargando mapa de BingX…";
       try{
-        const r=await fetch("/api/bingx/liquidation-heatmap?interval="+encodeURIComponent(period.value),{signal:active.signal});
+        const r=await fetch("/api/bingx/liquidation-heatmap?interval="+encodeURIComponent(period.value)+"&symbol="+encodeURIComponent(pair),{signal:active.signal});
         const result=await r.json();
         if(request!==active)return;
         if(!r.ok)throw Error(result.error||"Mapa no disponible.");
@@ -108,7 +118,7 @@
     });
     open.addEventListener("click",()=>{panel.hidden=false;open.hidden=true;open.setAttribute("aria-expanded","true");close.focus();load();});
     close.addEventListener("click",()=>dismiss(true)); expand.addEventListener("click",()=>setExpanded(!panel.hasAttribute("data-expanded")));
-    period.addEventListener("change",load);symbol.addEventListener("change",sync);
+    period.addEventListener("change",load);symbol.addEventListener("change",()=>{dismiss();sync();});
     box.addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden){e.preventDefault();if(panel.hasAttribute("data-expanded"))setExpanded(false);else dismiss(true);}});
     new ResizeObserver(render).observe(figure);
     new MutationObserver(sync).observe(info,{attributes:true,attributeFilter:["hidden"]});
