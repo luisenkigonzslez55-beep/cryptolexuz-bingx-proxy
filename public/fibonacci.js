@@ -114,6 +114,27 @@
   const AUTO_DEFAULTS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 0.88, 1];
   const BOX_RATIOS = [0.618, 0.786];
   const QUICK_RATIOS = [0, ...BOX_RATIOS, 1];
+  const SAVED_ZONE_KEY = "cryptolexuz_fib_saved_zone_v1";
+  let savedZones = {};
+  try {
+    const values = JSON.parse(CLPanelPrefs.getItem(SAVED_ZONE_KEY) || "{}");
+    for (const [key, zone] of Object.entries(values).slice(-120)) {
+      if (zone && Array.isArray(zone.prices) && zone.prices.length === 2 &&
+          zone.prices.every(Number.isFinite) && zone.prices[0] !== zone.prices[1] &&
+          Number.isFinite(zone.time) && typeof zone.rising === "boolean") savedZones[key] = zone;
+    }
+  } catch (_) {}
+  function zoneKey() {
+    const s = selection();
+    return [s.exchange, s.market, s.symbol].join("|");
+  }
+  function storeZone(zone) {
+    const key = zoneKey();
+    delete savedZones[key];
+    if (zone) savedZones[key] = zone;
+    try { CLPanelPrefs.setItem(SAVED_ZONE_KEY, JSON.stringify(Object.fromEntries(Object.entries(savedZones).slice(-120)))); } catch (_) {}
+    redraw();
+  }
   let levelMode = "custom";
   let showInterestZone = true;
   let labelSide = "right";
@@ -1068,6 +1089,28 @@
     }
   }
 
+  function paintSavedZone(ctx, zone, width, height) {
+    const data = rows();
+    if (!zone || !data.length || latestContext !== currentKey()) return;
+    const scale = chart.timeScale();
+    const edge = width - (Number(chart.priceScale?.("right")?.width?.()) || 0) - 7;
+    const last = data.length - 1;
+    const i = Math.max(0, data.findLastIndex(row => timeNumber(row.time) <= zone.time));
+    const origin = scale.logicalToCoordinate(i);
+    const projected = scale.logicalToCoordinate(last + 4);
+    const coords = zone.prices.map(price => candle.priceToCoordinate(price));
+    if (![origin, projected, ...coords].every(Number.isFinite)) return;
+    const right = Math.min(edge, projected);
+    const left = Math.max(3, origin);
+    if (right <= left || Math.min(...coords) > height || Math.max(...coords) < 0) return;
+    const box = {left, right, top:Math.min(...coords), bottom:Math.max(...coords)};
+    ctx.save();
+    ctx.fillStyle = zone.rising ? "rgba(28, 196, 82, .34)" : "rgba(232, 39, 87, .38)";
+    ctx.fillRect(box.left,box.top,box.right-box.left,box.bottom-box.top);
+    drawInnerBoxLabels(ctx, zone.prices.map((price,i)=>({y:coords[i],text:compactBoxPrice(price,zone.prices[1-i])})), box, height, zone.rising, labelSide==="left");
+    ctx.restore();
+  }
+
   function paintAutomatic(ctx, result, width, height) {
     const scaleWidth = Number(chart.priceScale?.("right")?.width?.()) || 0;
     const edge = width - scaleWidth - 7;
@@ -1346,6 +1389,8 @@
     ctx.clip();
 
     const result = autoResult();
+    const zone = savedZones[zoneKey()];
+    if (zone && !(showInterestZone && result && zone.prices.every((p,i)=>p===result.box[i]))) paintSavedZone(ctx, zone, width, height);
     const plot = result ? paintAutomatic(ctx, result, width, height) : null;
     renderAnchorHandles(result, width, height, plot);
     const message = !automatic ? "Pulsa para mostrar el retroceso automático."
@@ -2003,6 +2048,14 @@
     const menu = $("fibModeDialog");
     const modes = [...(menu?.querySelectorAll("[data-fib-mode]") || [])];
     const off = $("fibOff");
+    const saveZone = $("fibSaveZone"), removeZone = $("fibRemoveZone");
+    saveZone?.addEventListener("click", () => {
+      const result = autoResult();
+      if (!result || !showInterestZone) return;
+      storeZone({prices:[...result.box],time:result.b.time,rising:result.rising});
+      menu?.close();
+    });
+    removeZone?.addEventListener("click", () => {storeZone(null);menu?.close();});
     resetControl?.addEventListener("click", () => {
       saveAdjusted(currentKey(), null);
       anchorDrag = null;
@@ -2036,6 +2089,11 @@
       for (const option of modes) option.setAttribute("aria-pressed", String(automatic && option.dataset.fibMode === levelMode));
       if (resetControl) resetControl.hidden = !automatic || !adjusted.has(adjustedKey());
       if (off) off.hidden = !automatic;
+      if (saveZone) {
+        saveZone.hidden = !showInterestZone || !autoResult();
+        saveZone.textContent = savedZones[zoneKey()] ? "Actualizar zona guardada" : "Guardar zona de interés";
+      }
+      if (removeZone) removeZone.hidden = !savedZones[zoneKey()];
       menu.showModal();
       automaticButton.setAttribute("aria-expanded", "true");
     });

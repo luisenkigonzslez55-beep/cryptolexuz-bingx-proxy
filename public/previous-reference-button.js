@@ -93,10 +93,10 @@
         html[data-cl-appearance="light"] #clReferenceV2Menu{background:#fff;color:#172033}html[data-cl-appearance="light"] #clReferenceV2Menu button[aria-pressed="true"]{color:#172033}
         #clReferenceV2Canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
       `;
-      document.head.append(style);document.body.append(menu);
+      document.head.append(style);(byId("chartSection")||document.body).append(menu);
       document.addEventListener("click",ev=>{if(!menu.hidden&&!menu.contains(ev.target)&&!b.contains(ev.target))close();});
       document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!menu.hidden){close();b.focus({preventScroll:true});}});
-      window.addEventListener("resize",()=>{layout();drawSoon();});window.addEventListener("scroll",layout,{passive:true});
+      document.addEventListener("fullscreenchange",()=>{close();drawSoon();});window.addEventListener("resize",()=>{layout();drawSoon();});window.addEventListener("scroll",layout,{passive:true});
     }
     const node=byId("chart");
     if(node&&host!==node){
@@ -156,7 +156,7 @@
     const spacing=scale.options().barSpacing;
     const ahead=followOpen?currentX+4*(Number.isFinite(spacing)&&spacing>0?spacing:0):null;
     const safeRight=pane-labelWidth;
-    const followEnd=followOpen&&safeRight>=currentX?Math.min(ahead,safeRight):ahead;
+    const followEnd=followOpen?Math.min(ahead,Math.max(1,safeRight)):null;
     const dedupe=new Set();
     const marker=levels.flatMap(a=>{
       const key=a.time+"|"+a.price;
@@ -170,7 +170,7 @@
     g.save();g.beginPath();g.rect(0,0,pane,h);g.clip();g.font="600 9px system-ui";g.textBaseline="middle";
     const labels=[];
     for(const m of marker){
-      const to=Math.min(pane,m.end);
+      const to=Math.min(prefs.labels?Math.max(1,safeRight):pane,m.end);
       if(prefs.lines){g.strokeStyle=m.color;g.setLineDash(m.mid?[3,4]:[]);g.beginPath();g.moveTo(m.x,m.y);g.lineTo(to,m.y);g.stroke();}
       const width=g.measureText(m.text).width;
       const left=to+labelGap;

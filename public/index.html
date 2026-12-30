@@ -260,7 +260,7 @@ body.cl-theme-open{overflow:hidden}
 html.cl-chart-expanded,html.cl-chart-expanded body{overflow:hidden;overscroll-behavior:none}
 #chartSection.cl-chart-fullscreen{position:fixed!important;z-index:2147483000;inset:0;width:100%;height:100vh;height:100dvh;height:var(--cl-chart-viewport,100dvh);box-sizing:border-box;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:#000!important;display:flex;flex-direction:column;overflow:hidden}
 #chartSection.cl-chart-fullscreen:fullscreen{width:100%;height:100%}
-#chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clChartTabs):not(#clGraphContent):not(#clSettingsOverlay):not(#clMultiChart):not(#clPriceActionPanel):not(#clInfoContent):not(#clGraphNebula):not(#clPreviousCandleMenu):not(#clSweepModes):not(.cl-draw-toolbar),
+#chartSection.cl-chart-fullscreen>:not(.chart-heading):not(#clChartActionBar):not(#clChartTabs):not(#clGraphContent):not(#clSettingsOverlay):not(#clMultiChart):not(#clPriceActionPanel):not(#clInfoContent):not(#clGraphNebula):not(#clPreviousCandleMenu):not(#clReferenceV2Menu):not(#clSweepModes):not(.cl-draw-toolbar),
 #chartSection.cl-chart-fullscreen #clGraphContent>:not(#clChartViewport):where(:not(#clRangeQuickChoices):not(#clTrendChoices)),
 #chartSection.cl-chart-fullscreen .chart-heading small,
 #chartSection.cl-chart-fullscreen .cl-chart-action-right button:not(#clChartSettings):not(#refresh):not(#clMultiChartOpen){display:none!important}
@@ -383,7 +383,7 @@ html:not([data-cl-appearance="light"]):not([data-cl-compare-panel]) #chartSectio
 
 </style>
 <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
-<script defer src="fibonacci.js?v=20261229.etiqueta-nivel"></script>
+<script defer src="fibonacci.js?v=20261230.zona-guardada"></script>
 <script defer src="patterns.js?v=20261226.ob5"></script>
 <script defer src="patterns-bridge.js?v=1"></script>
 <script defer src="candle-pattern-marks.js?v=10"></script>
@@ -658,7 +658,7 @@ html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px}
 .cl-page-pull-hint[hidden]{display:none!important}
 </style>
 <script defer src="pull-to-refresh.js?v=2"></script>
-<script defer src="previous-reference-button.js?v=20261228.cuatro-velas"></script>
+<script defer src="previous-reference-button.js?v=20261230.menu-visible"></script>
 <script defer src="btc-cost-basis.js?v=20261228.urpd-volver-grafica"></script>
 <script defer src="bingx-heatmap-panel.js?v=20261228.liquidaciones"></script>
 </head>
@@ -814,6 +814,8 @@ html #clCandlePatternMenu>button{display:block;width:100%;min-height:36px}
   <button type="button" data-fib-mode="custom" aria-pressed="false">Fibonacci 1 · Personalizado</button>
   <button type="button" data-fib-mode="quick" aria-pressed="false">Fibonacci 2 · 4 niveles</button>
   <button id="fibReset" type="button" hidden>Volver a automático</button>
+  <button id="fibSaveZone" type="button" hidden>Guardar zona de interés</button>
+  <button id="fibRemoveZone" type="button" hidden>Quitar zona guardada</button>
   <button id="fibOff" type="button" hidden>Ocultar Fibonacci</button>
   <button id="fibModeClose" type="button">Cerrar</button>
 </dialog>
