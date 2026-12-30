@@ -31,7 +31,7 @@
     let data=null, request=null, map=null, selected=null, supported=null, listing=null;
     const priceFmt=new Intl.NumberFormat("es-MX",{maximumFractionDigits:2});
     const stamp=t=>new Date(t).toLocaleString("es-MX",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
-    const candidate=()=>/^[A-Z0-9]{2,20}-USDT$/.test(symbol.value) && !symbol.value.startsWith("NCC") && !symbol.value.startsWith("NCS");
+    const candidate=()=>/^[A-Z0-9]{2,20}-USDT$/.test(symbol.value);
     function setExpanded(on){
       panel.toggleAttribute("data-expanded",on);
       if(on&&typeof panel.showPopover==="function"){
