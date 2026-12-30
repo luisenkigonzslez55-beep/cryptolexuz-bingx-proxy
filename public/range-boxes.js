@@ -1877,7 +1877,14 @@
   }
 
   function pivotZones(resistance = false, candles = closedRows(), prioritizeStrength = false) {
-    const data = candles.slice(-Math.max(120, config.autoLookback * 2));
+    const baseLookback = Math.max(120, config.autoLookback * 2);
+    const tf = selection().tf;
+    // Use more already-loaded history on fast charts; do not increase API load.
+    // Keep comparison tools and other timeframes on their existing limits.
+    const historyLimit = prioritizeStrength
+      ? Math.max(baseLookback, tf === "5m" ? 700 : tf === "15m" ? 576 : baseLookback)
+      : baseLookback;
+    const data = candles.slice(-historyLimit);
     if (data.length < 20) return [];
     const magnitude = data.at(-1).close;
     const current = resistance ? -magnitude : magnitude;
@@ -1913,7 +1920,29 @@
       const latest = candidates.reduce((a,b)=>a.index>b.index?a:b);
       const low=latest.low,high=latest.bodyEdge;
       if (prioritizeStrength && bars.slice(latest.index + 1).some(bar => bar.close < low)) return null;
-      return {start:latest.time,end:data.at(-1).time,high,low,recent:latest.index,
+      // Keep the latest wick's price boundaries and ranking. Only extend the
+      // time anchor to an earlier reaction of this same, unbroken zone.
+      let origin = latest;
+      if (prioritizeStrength) {
+        const earlier = candidates.filter(point =>
+          point.index < latest.index &&
+          point.low <= high && point.bodyEdge >= low &&
+          (point.reaction >= .014 || group.points.length >= 2) &&
+          !bars.slice(point.index + 1, latest.index + 1).some(bar => bar.close < low)
+        ).sort((a,b)=>a.index-b.index);
+        if (earlier.length) origin = earlier[0];
+      }
+      // On fast charts cap the visible span, not the price width. Only
+      // start at a real reaction within that span, never at an invented time.
+      const span = tf === "5m" ? 240 : tf === "15m" ? 192 : Infinity;
+      if (latest.index - origin.index > span) {
+        origin = candidates.filter(point =>
+          point.index >= latest.index - span && point.index <= latest.index &&
+          point.low <= high && point.bodyEdge >= low &&
+          !bars.slice(point.index + 1, latest.index + 1).some(bar => bar.close < low)
+        ).sort((a,b)=>a.index-b.index)[0] || latest;
+      }
+      return {start:origin.time,end:data.at(-1).time,high,low,recent:latest.index,
         distance:Math.max(0,current-high),touches:group.points.length,reaction};
     }).filter(zone => zone && zone.low < current)
       .sort((a,b)=>prioritizeStrength
