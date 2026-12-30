@@ -4,7 +4,7 @@
 'use strict';
 
 (() => {
-  const VERSION = '2.0.0';
+  const VERSION = '2.1.0';
   if (window.CryptolexuzSignalsEngine?.version === VERSION) return;
 
   const TF = Object.freeze({
@@ -37,7 +37,7 @@
   });
 
   const REQUIRED = Object.freeze([
-    'alignment', 'adx', 'volume', 'breakout', 'atr'
+    'alignment', 'trend1h', 'adx', 'volume', 'breakout', 'atr'
   ]);
 
   const LABELS = Object.freeze({
@@ -322,9 +322,13 @@
       return result;
     }
 
+    const triggerCandle = closedCandles(candlesByTf?.[triggerTf], triggerTf, asOf).at(-1);
+    const decisionTime = triggerCandle ? Math.min(asOf, candleEnd(triggerCandle.time, triggerTf) + 2) : asOf;
     for (const tf of ['1h', '15m', '5m', '1m']) {
-      const candles = closedCandles(candlesByTf?.[tf], tf, asOf);
-      const metrics = analyzeClosedCandles(candles, tf);
+      const candles = closedCandles(candlesByTf?.[tf], tf, decisionTime);
+      const expected = Math.floor((decisionTime - 2) / TF[tf]) * TF[tf] - TF[tf];
+      const fresh = candles.at(-1)?.time === expected;
+      const metrics = fresh ? analyzeClosedCandles(candles, tf) : null;
       result.metrics[tf] = metrics;
       result.dataByTf[tf] = {
         closedCandles: candles.length,
@@ -336,7 +340,7 @@
         result.reasons.push(
           candles.length < CONFIG.minClosedCandles
             ? `${tf}: ${candles.length}/${CONFIG.minClosedCandles} velas cerradas válidas.`
-            : `${tf}: indicadores no disponibles.`
+            : !fresh ? `${tf}: falta el cierre correspondiente a la señal.` : `${tf}: indicadores no disponibles.`
         );
       }
     }
@@ -426,6 +430,71 @@
     };
   }
 
+  // Legacy records keep their original start; new signals cannot activate before they are reported.
+  function activationStart(signal) {
+    const closedAt = signal.created + (TF[signal.tf] || 300);
+    const publishedAt = signal.publishedAt;
+    return Number.isFinite(publishedAt)
+      ? Math.max(closedAt, Math.floor(publishedAt / 60) * 60 + 60)
+      : closedAt;
+  }
+
+  function verifyOutcome(signal, candles) {
+    const start = activationStart(signal);
+    const previous = signal.verifiedMinute ?? start - 60;
+    let changed = false;
+    let expected = previous + 60;
+    for (const candle of candles) {
+      if (candle.time < expected) continue;
+      if (candle.time !== expected) {
+        signal.state = 'NO VERIFICABLE';
+        signal.ended = expected;
+        return true;
+      }
+      if (signal.verifiedMinute == null) {
+        signal.state = 'PENDIENTE';
+        signal.activated = null;
+      }
+      signal.verifiedMinute = candle.time;
+      expected += 60;
+      changed = true;
+      let entering = false;
+      if (signal.state === 'PENDIENTE') {
+        if (candle.time >= start + 30 * 60) {
+          signal.state = 'NO ACTIVADA';
+          signal.ended = candle.time;
+          break;
+        }
+        if (candle.low > signal.entry || candle.high < signal.entry) continue;
+        signal.state = 'ACTIVADA';
+        signal.activated = candle.time;
+        entering = candle.open !== signal.entry;
+      }
+      const long = signal.direction === 'LONG';
+      const reaches = price => Number.isFinite(price) && price > 0 &&
+        (long ? candle.high >= price : candle.low <= price);
+      const stop = long ? candle.low <= signal.stop : candle.high >= signal.stop;
+      const second = reaches(signal.target);
+      const targetAfterEntry = !entering || (long ? candle.open < signal.entry : candle.open > signal.entry);
+      const first = reaches(signal.tp1) &&
+        (long ? signal.tp1 > signal.entry && signal.tp1 < signal.target
+              : signal.tp1 < signal.entry && signal.tp1 > signal.target);
+      if ((stop && (entering || second || (first && signal.tp1HitAt == null))) ||
+          (second && !targetAfterEntry)) {
+        signal.state = 'NO VERIFICABLE';
+        signal.ended = candle.time;
+        break;
+      }
+      if (first && targetAfterEntry && signal.tp1HitAt == null) signal.tp1HitAt = candle.time;
+      if (stop || second) {
+        signal.state = second ? 'OBJETIVO' : 'STOP';
+        signal.ended = candle.time;
+        break;
+      }
+    }
+    return changed;
+  }
+
   window.CryptolexuzSignalsEngine = Object.freeze({
     version: VERSION,
     CONFIG,
@@ -438,7 +507,7 @@
     atr,
     awesomeOscillator: ao,
     analyzeTimeframe,
-    evaluateSignal
+    evaluateSignal, activationStart, verifyOutcome
   });
 
   window.dispatchEvent(new CustomEvent('cryptolexuz:signals-engine-ready', {
